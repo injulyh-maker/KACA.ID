@@ -72,7 +72,12 @@ jobs:
           finally:
               con.close()
           PY
-          python3 -m py_compile "$STAGING/cloud_control/server.py"
+          python3 - "$STAGING/cloud_control/server.py" <<'PY'
+          import sys
+          from pathlib import Path
+          source = Path(sys.argv[1])
+          compile(source.read_bytes(), str(source), "exec")
+          PY
           echo "STAGING PYTHON: OK"
           echo "READ-ONLY CHECK COMPLETE. No production files changed."
           REMOTE
