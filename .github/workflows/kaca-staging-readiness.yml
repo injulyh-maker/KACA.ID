@@ -1,0 +1,82 @@
+name: KACA.ID staging readiness
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaca-staging-readiness
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate staging SSH configuration
+        env:
+          HOST: ${{ secrets.KACA_STAGING_HOST }}
+          USER: ${{ secrets.KACA_STAGING_USER }}
+          KEY: ${{ secrets.KACA_STAGING_SSH_KEY }}
+          HOST_KEY: ${{ secrets.KACA_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for value in "$HOST" "$USER" "$KEY" "$HOST_KEY"; do
+            if [ -z "$value" ]; then
+              echo "::error::Staging SSH secrets are not yet configured. No VPS changes made."
+              exit 1
+            fi
+          done
+
+      - name: Configure SSH without disabling host verification
+        env:
+          KEY: ${{ secrets.KACA_STAGING_SSH_KEY }}
+          HOST_KEY: ${{ secrets.KACA_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/kaca_staging
+          chmod 600 ~/.ssh/kaca_staging
+          printf '%s\n' "$HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Read-only check of isolated VPS staging
+        env:
+          HOST: ${{ secrets.KACA_STAGING_HOST }}
+          USER: ${{ secrets.KACA_STAGING_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/kaca_staging -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$USER@$HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          STAGING=/opt/kaca-id/license-test
+          DATA="$STAGING/fresh-admin-test"
+          test -d "$STAGING"
+          test -f "$STAGING/cloud_control/server.py"
+          test -f "$DATA/cloud.sqlite3"
+          test -f "$DATA/ed25519-private.pem"
+          python3 - "$DATA/cloud.sqlite3" <<'PY'
+          import sqlite3
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1]).resolve()
+          con = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+          try:
+              assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              count = con.execute("SELECT count(*) FROM users WHERE role=?", ("superadmin",)).fetchone()[0]
+              assert count >= 1, "Missing preview superadmin"
+              print("STAGING DATABASE: OK")
+              print("STAGING SUPERADMIN: PRESENT")
+              print("STAGING PRIVATE KEY: PRESENT")
+          finally:
+              con.close()
+          PY
+          python3 -m py_compile "$STAGING/cloud_control/server.py"
+          echo "STAGING PYTHON: OK"
+          echo "READ-ONLY CHECK COMPLETE. No production files changed."
+          REMOTE
+
+      - name: Remove temporary SSH material
+        if: always()
+        run: rm -f ~/.ssh/kaca_staging ~/.ssh/known_hosts
