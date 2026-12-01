@@ -1006,7 +1006,12 @@ frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
  const frameImageCards=[...frameGrid.querySelectorAll('img[data-src]')];
  const unavailableCard=(img)=>{img.alt='Frame gagal dimuat — pilih lain';img.dataset.frameUnavailable='true';img.removeAttribute('data-src');};
  const loadThumbCard=(img)=>new Promise(resolve=>{
-   const url=img.dataset.src;if(!url){resolve(false);return;}
+   // Reuse thumbnails already loaded in the initial gate when entering the
+   // frame chooser again after Voucher/QRIS. Failed cards remain retryable.
+   if(img.complete&&img.naturalWidth>0){resolve(true);return;}
+   const url=img.dataset.src||img.dataset.frameSource;
+   if(!url){resolve(false);return;}
+   img.dataset.frameSource=url;
    let settled=false;
    const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);
      img.onload=null;img.onerror=null;
@@ -1020,11 +1025,12 @@ frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
    img.decoding='async';
    img.onload=()=>{
      if(img.naturalWidth<1)return finish(false);
+     delete img.dataset.frameUnavailable;
      if(typeof img.decode==='function')Promise.resolve(img.decode()).then(()=>finish(true),()=>finish(true));
      else finish(true);
    };
    img.onerror=()=>finish(false);
-   img.src=url;
+   img.src=url+(img.dataset.frameUnavailable?'?retry='+Date.now():'');
    img.removeAttribute('data-src');
  });
  let frameReadyPromise=null,frameLoadRunning=false,frameLoadedCount=0,framePreloadedSuccessfully=false;
