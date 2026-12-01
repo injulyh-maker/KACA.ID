@@ -2432,6 +2432,23 @@ def _render_session_worker(session_id):
                     if original_image is not None:
                         cv2.imwrite(edited_path,apply_filter(original_image,filter_name),[int(cv2.IMWRITE_JPEG_QUALITY),max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))])
             compose_output(snapshot,selected or None,mark_finished=False)
+            # Publish the completed still JPG immediately. Live Photo/GIF conversion
+            # can continue for minutes; the result screen must not hide the text
+            # already rendered in output.jpg while those assets are processing.
+            with render_jobs_lock:
+                current_job=render_jobs.get(session_id)
+                if not current_job: return
+                if current_job['version'] != version:
+                    continue
+                latest_manifest=read_manifest(session_id) or {}
+                for cloud_key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
+                                  'drive_share_warning','drive_error','drive_uploaded_assets',
+                                  'drive_upload_manifest_complete','web_url','share_url'):
+                    if cloud_key in latest_manifest:
+                        snapshot[cloud_key]=latest_manifest[cloud_key]
+                snapshot['still_render_status']='ready'
+                snapshot['render_status']='processing'
+                write_manifest(snapshot)
             by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
             selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
             live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
@@ -4136,7 +4153,7 @@ class Handler(BaseHTTPRequestHandler):
                     write_manifest(manifest)
             qr_available=bool(share_url and manifest.get('qr_url_fingerprint')==qr_fingerprint and any(
                 os.path.isfile(candidate) and os.path.getsize(candidate)>0 for candidate in qr_candidates))
-            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':bool(still_ready and manifest.get('render_status')=='ready' and (not manifest.get('print_text_revision') or manifest.get('output_text_revision')==manifest.get('print_text_revision'))),'output_rendered_at':manifest.get('output_rendered_at'), 'print_text_rendered':bool(manifest.get('print_text_rendered')), 'print_text_expected':bool(manifest.get('print_text')), 'print_text_revision':manifest.get('print_text_revision'), 'output_text_revision':manifest.get('output_text_revision'), 'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(manifest.get('drive_qr_enabled') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
+            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':bool(still_ready and (manifest.get('still_render_status')=='ready' or manifest.get('render_status')=='ready') and (not manifest.get('print_text_revision') or manifest.get('output_text_revision')==manifest.get('print_text_revision'))),'output_rendered_at':manifest.get('output_rendered_at'), 'print_text_rendered':bool(manifest.get('print_text_rendered')), 'print_text_expected':bool(manifest.get('print_text')), 'print_text_revision':manifest.get('print_text_revision'), 'output_text_revision':manifest.get('output_text_revision'), 'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(manifest.get('drive_qr_enabled') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
         if path.startswith('/api/session/') and path.endswith('/drive-diagnostic'):
             sid=path.split('/')[-2]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
