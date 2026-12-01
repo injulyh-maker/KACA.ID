@@ -31,6 +31,7 @@ assert(!app.includes('images[Math.min(v.photoIndex,images.length-1)]'));
 assert(app.includes('data-choose-slot='));
 assert(app.includes("selectedNumbers.every(n=>Number.isInteger(n)&&n>0)"));
 assert(app.includes('retakePending&&mode===\'timed\''));
+assert(app.includes('retakeSavedSlots=selectedNumbers.map('), 'Non-retaken slots must survive one replacement capture');
 // Regression: targeted retake must survive filter stage and permit one new capture.
 assert(app.includes('photo_number:photoNumber'));
 assert(server.includes("requested_number=data.get('photo_number')"));
