@@ -9,6 +9,7 @@ const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('cry
 const DEFAULT_CLOUD_ORIGIN='https://kacastudio.id';
 const http=require('http'),https=require('https'),{execFileSync}=require('child_process');
 const {BrowserWindow,dialog,ipcMain,nativeImage}=require('electron');
+const {createManualFrameLibrary}=require('./frame_manual'); // KACA_MANUAL_FRAME_V095
 
 const ALLOWED_KEYS=new Set(['sessionPrice','countdown','captureInterval','sessionMode','sessionDurationMinutes',
  'enablePhotoMode','enableVideoMode','livePhotoEnabled','livePhotoDuration','printCopies',
@@ -125,6 +126,11 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
  async function localJSON(route,{method='GET',json=null}={}){
   return httpJSON('http://127.0.0.1:8765'+route,{method,json,timeout:4200});
  }
+ const manualFrames=createManualFrameLibrary({
+  userDir,configProvider:()=>config,cloud,localJSON,log
+ });
+ ipcMain.handle('cloud:frames-list',async()=>manualFrames.list());
+ ipcMain.handle('cloud:frames-import',async(_event,payload)=>manualFrames.importFrames(payload));
  async function sessionsFromLocal(){
   const response=await localJSON('/api/sessions');
   const samples=Array.isArray(response.sessions)?response.sessions:[];
