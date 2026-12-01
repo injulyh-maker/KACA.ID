@@ -1185,7 +1185,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const slots=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length?settings.layoutSlots:list.map((_,i)=>{const cols=String(settings.paperSize||'').includes('2R')?1:(list.length>1?2:1),rows=Math.ceil(list.length/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows};});
   const frameScale=frameImg?Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight):1;
   const fitW=frameImg?frameImg.naturalWidth*frameScale:baseW,fitH=frameImg?frameImg.naturalHeight*frameScale:baseH,offX=(baseW-fitW)/2,offY=(baseH-fitH)/2;
-  const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
+  const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:selectionMode?i:(Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i)}));
   previewSlotRects=renderSlots;
   for(let i=0;i<renderSlots.length;i++){
    const v=renderSlots[i],im=images[v.photoIndex];if(!im)continue;
@@ -1219,7 +1219,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  // Siapkan hasil foto dan Live Photo ketika pelanggan masih berada di slide Filter.
  // Debounce pilihan agar klik filter/foto yang berdekatan tidak membuat render bertumpuk.
  let backgroundRenderTimer=null,backgroundRenderPromise=Promise.resolve(),backgroundRenderRevision=0,backgroundRenderRequested=false;
- const buildRenderPayload=()=>({selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map(v=>({...v})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},filter:selectedFilter,print_text:settings.customerPrintTextEnabled===true?printText:null});
+ const buildRenderPayload=()=>({selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map((v,i)=>({...v,photo_index:selectionMode?i:(Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i)})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},filter:selectedFilter,print_text:settings.customerPrintTextEnabled===true?printText:null});
  const scheduleBackgroundRender=()=>{
   if(backgroundRenderTimer)clearTimeout(backgroundRenderTimer);
   if(!session||flowStep!==4)return;
