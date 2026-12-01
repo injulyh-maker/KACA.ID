@@ -1531,7 +1531,7 @@ def _safe_print_text(value):
 
 def _paint_print_text(canvas,raw):
     spec=_safe_print_text(raw)
-    if not spec:return
+    if not spec:return False
     try:
         from PIL import Image,ImageDraw,ImageFont
         import numpy as np
@@ -1558,8 +1558,10 @@ def _paint_print_text(canvas,raw):
                       stroke_width=0)
         except ValueError:draw.text((x,y),spec['text'],fill=rgb,font=font)
         canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
+        return True
     except Exception as exc:
         print('[KACA_PRINT_TEXT_ERROR]',repr(exc),flush=True)
+        raise RuntimeError('Teks pada frame gagal digambar: '+str(exc)) from exc
 
 def compose_output(session, selected_numbers=None, mark_finished=True):
     photos = session.get('photos', [])
@@ -1589,7 +1591,9 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
         canvas[y:min(H,y+ch),x:min(W,x+cw)] = resized[oy:oy+min(ch,H-y),ox:ox+min(cw,W-x)]
     _blend_frame_png(canvas,session)
-    _paint_print_text(canvas,session.get('print_text'))
+    session['print_text_rendered']=_paint_print_text(canvas,session.get('print_text'))
+    if session.get('print_text') and not session['print_text_rendered']:
+        raise RuntimeError('Teks foto belum tergambar; hasil tidak boleh ditandai siap cetak.')
     # Session QR is rendered only in the result UI; never burn it into customer photo files.
     out=os.path.join(SESSIONS_DIR,session['id'],'output.jpg')
     if not cv2.imwrite(out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),int((session.get('settings',{}) or {}).get('jpegQuality',100))]): raise RuntimeError('Gagal menyimpan hasil komposisi.')
@@ -5245,7 +5249,11 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 if data.get('filter'): active_session['filter']=data.get('filter')
                 if data.get('frame_id') is not None: active_session['frame_id']=data.get('frame_id')
                 if data.get('layout_slots'): active_session['layout_slots']=data.get('layout_slots')
-                if 'print_text' in data: active_session['print_text']=_safe_print_text(data.get('print_text'))
+                if 'print_text' in data:
+                    raw_text=data.get('print_text')
+                    active_session['print_text']=_safe_print_text(raw_text)
+                    if isinstance(raw_text,dict) and str(raw_text.get('text') or '').strip() and not active_session['print_text']:
+                        return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
                 if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                 if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
                 if data.get('frame_slots') is not None: active_session['frame_slots']=max(1,min(8,int(data.get('frame_slots'))))
@@ -5298,7 +5306,11 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['live_recording']=False
                     active_session['capture_open']=False
                     active_session['recording']=False
-                    if 'print_text' in data: active_session['print_text']=_safe_print_text(data.get('print_text'))
+                    if 'print_text' in data:
+                        raw_text=data.get('print_text')
+                        active_session['print_text']=_safe_print_text(raw_text)
+                        if isinstance(raw_text,dict) and str(raw_text.get('text') or '').strip() and not active_session['print_text']:
+                            return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)
