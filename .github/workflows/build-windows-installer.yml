@@ -60,6 +60,7 @@ jobs:
           node --check src/app.js
           node --check src/operator_gallery.js
           node tests/operator_gallery_contract_test.js
+          node tests/camera_recovery_customer_flow_test.js
           node --check preload.js
           node --check cloud_control/agent.js
           ./runtime/python/python.exe -I -m py_compile cloud_control/web_gallery.py backend/camera_server.py
