@@ -935,7 +935,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
  root.insertAdjacentHTML('beforeend',`<section class="filter-review-panel" id="flowFilterPanel" hidden><div class="filter-review-head"><div><div class="eyebrow2">KACA.ID / FILTER STUDIO</div><h3>Atur Nuansa Foto</h3><p>Pilih filter di kanan. Pratinjau di kiri menampilkan foto yang sudah tersusun di dalam frame.</p></div></div><div class="filter-review-layout"><div class="filter-preview-column"><div class="filter-preview-frame"><canvas id="filterPreviewCanvas" aria-label="Pratinjau foto dalam frame"></canvas><div id="filterPreviewEmpty" hidden>Foto akan tampil di sini setelah sesi pemotretan.</div></div><div class="filter-preview-caption" id="filterPreviewCaption">PREVIEW HASIL CETAK · PROPORSI FRAME DIPERTAHANKAN</div></div><div class="filter-photo-column"><div class="filter-picker-title">PILIH FOTO</div><div class="filter-photo-picker" id="filterPhotoPicker" hidden></div></div><div class="filter-picker-column"><div class="filter-actions-sticky"><button type="button" class="btn secondary filter-retake-button" id="filterRetake">↶ ULANGI FOTO TERAKHIR</button></div><div class="filter-picker-title">PILIH FILTER</div><div class="filter-picker-scroll"><div class="filter-picker-grid" id="flowFilterChoices"></div></div><div id="kacaPrintTextTools" class="kaca-print-text-tools" hidden>
 <h4>Teks pada Frame</h4><label class="field">Tulisan<input id="kacaPrintText" maxlength="100" placeholder="Nama / ucapan…"></label>
 <div class="field"><label>Font</label><select id="kacaPrintFont"><option value="sans">Arial</option><option value="serif">Georgia</option><option value="mono">Consolas</option><option value="script">Italic</option></select></div>
-<div class="field"><label>Warna</label><input id="kacaPrintColor" type="color" value="#ffffff"></div>
+<div class="field"><label>Warna</label><input id="kacaPrintColor" type="color" value="#24201b"></div>
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
@@ -1225,7 +1225,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  let selectedFilter=filterDefs.some(f=>f.id===settings.defaultFilter)?settings.defaultFilter:'original';
  const activeFilter=()=>filterDefs.find(f=>f.id===selectedFilter)||filterDefs[0];
  let filterPreviewRevision=0;
- let printText={text:'',font:'sans',color:'#ffffff',size:.05,x:.5,y:.88};
+ let printText={text:'',font:'sans',color:'#24201b',size:.05,x:.5,y:.82};
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
@@ -1677,16 +1677,13 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    let resultTimer=null,renderPoll=null;let resultLeaving=false;let liveLoadWatchdog=null;const returnToDashboard=()=>{if(liveLoadWatchdog){clearTimeout(liveLoadWatchdog);liveLoadWatchdog=null;}const live=$cap("#resultLiveVideo");if(live){try{live.pause();live.removeAttribute("src");live.load();}catch{}}if(resultLeaving)return;resultLeaving=true;if(resultTimer){clearInterval(resultTimer);resultTimer=null;}if(renderPoll){clearInterval(renderPoll);renderPoll=null;}try{stopTimer();}catch(e){console.warn('[KACA_RESULT_STOP_TIMER]',e);}photos=[];selectedNumbers=[];try{const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='';}catch(e){console.warn('[KACA_RESULT_CLEAR]',e);}api(`/api/session/${sid}/cleanup-previews`,{method:'POST',body:'{}'}).catch(e=>console.warn('[KACA_RESULT_PREVIEW_CLEANUP]',e));Promise.resolve(go('dashboard')).then(ok=>{
   if(ok!==false&&sessionLifecycle?.snapshot().state==='RESULT')sessionLifecycle.transition('IDLE');
   if(ok===false)console.error('[KACA_RESULT_DASHBOARD_NAV] Dashboard did not confirm navigation.');
-}).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}let resultCountdownSeconds=Math.max(settings.driveQrEnabled?45:5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
- // Web upload may require multiple cloud sync cycles. Keep QR scanning available
- // longer while retaining the operator's explicit Selesai button.
+}).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}const resultCountdownSeconds=Math.max(5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
+ // Storage and sharing must not override the operator's result timeout.
+ // Upload/QR continue independently; after timeout results remain in the archive.
  const cloudMediaState=window.kaca.cloudStatus().then(state=>{
    if(state.shareProvider==='web'&&['web','both'].includes(state.storageMode)){
-     resultCountdownSeconds=Math.max(resultCountdownSeconds,150);
-     if(resultCountdownStarted){resultDeadline=Math.max(resultDeadline,Date.now()+150000);updateResultCountdown();}
-     else if($cap('#resultReturnCountdown'))$cap('#resultReturnCountdown').textContent=String(resultCountdownSeconds);
      const qrNote=$cap('#driveQrStatus');
-     if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID. QR akan muncul setelah unggahan pertama selesai.';
+     if(qrNote&&!qrNote.textContent?.trim())qrNote.textContent='Menyiapkan link Galeri Web KACA.ID.';
    }
  }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
  const makePrintRequest=async(copies,automatic=false)=>{
@@ -1767,11 +1764,7 @@ const showLiveMedia=kind=>{
   if(videoReady){
     liveFinished=true;
     hideFlowSlideLoading();
-    if(resultCountdownStarted&&liveVid&&!liveVid.dataset.countdownExtended){
-      liveVid.dataset.countdownExtended='1';
-      resultDeadline=Math.max(resultDeadline,Date.now()+Math.min(20,resultCountdownSeconds)*1000);
-      updateResultCountdown();
-    }
+    // A playable Live Photo does not restart or extend the operator's timer.
   }
 };
 const displayLiveFailure=msg=>{
@@ -1862,11 +1855,7 @@ let renderPollBusy=false;const pollResultStatus=async()=>{if(renderPollBusy)retu
 // Always request the local QR endpoint, even when Drive status/manifest flags are stale.
 // This mirrors v0.9.44's working endpoint flow while allowing an archive-path fallback.
 if(qrImage&&!qrImage.dataset.qrLoaded){if(!qrImage.dataset.qrRequest||qrImage.dataset.qrRequestAt<Date.now()-2500){qrImage.dataset.qrRequest='1';qrImage.dataset.qrRequestAt=String(Date.now());qrImage.onload=()=>{qrImage.hidden=false;qrImage.dataset.qrLoaded='1';qrImage.dataset.qrFailed='';hideFlowSlideLoading();maybeStartResultCountdown();
- if(resultCountdownStarted&&!qrImage.dataset.qrScanDeadlineExtended){
-  qrImage.dataset.qrScanDeadlineExtended='1';
-  resultDeadline=Math.max(resultDeadline,Date.now()+resultCountdownSeconds*1000);
-  updateResultCountdown();
- }if(qrStatus)qrStatus.textContent=st.share_url?'QR Code siap dipindai. Hasil digital tersimpan pada metode berbagi yang dipilih.':'QR lokal berhasil dimuat.';};qrImage.onerror=async()=>{qrImage.hidden=true;qrImage.dataset.qrLoaded='';qrImage.dataset.qrFailed='1';hideFlowSlideLoading();maybeStartResultCountdown();try{const response=await fetch(`${base}/qr.png?diagnostic=${Date.now()}`,{cache:'no-store'});let detail='QR belum tersedia pada backend.';if(!response.ok){try{const body=await response.json();detail=body.error||detail;}catch{detail=`HTTP ${response.status}`;}}if(qrStatus)qrStatus.textContent=detail;}catch(err){if(qrStatus)qrStatus.textContent='Tidak dapat memuat QR lokal: '+err.message;}};qrImage.src=`${base}/qr.png?local=${Date.now()}`;qrImage.hidden=false;}}
+ // QR readiness must not restart or extend the result timer.if(qrStatus)qrStatus.textContent=st.share_url?'QR Code siap dipindai. Hasil digital tersimpan pada metode berbagi yang dipilih.':'QR lokal berhasil dimuat.';};qrImage.onerror=async()=>{qrImage.hidden=true;qrImage.dataset.qrLoaded='';qrImage.dataset.qrFailed='1';hideFlowSlideLoading();maybeStartResultCountdown();try{const response=await fetch(`${base}/qr.png?diagnostic=${Date.now()}`,{cache:'no-store'});let detail='QR belum tersedia pada backend.';if(!response.ok){try{const body=await response.json();detail=body.error||detail;}catch{detail=`HTTP ${response.status}`;}}if(qrStatus)qrStatus.textContent=detail;}catch(err){if(qrStatus)qrStatus.textContent='Tidak dapat memuat QR lokal: '+err.message;}};qrImage.src=`${base}/qr.png?local=${Date.now()}`;qrImage.hidden=false;}}
 if(qrOpen){qrOpen.hidden=!st.share_url;if(st.share_url){qrOpen.href=st.share_url;qrOpen.textContent=st.web_url&&st.share_url===st.web_url?'Buka hasil Galeri Web':'Buka folder Google Drive';}}
 if(qrStatus&&!qrImage?.dataset.qrLoaded&&!st.share_url){
  qrStatus.textContent=st.web_url?'Link Web sudah dibuat; menyiapkan QR…':
