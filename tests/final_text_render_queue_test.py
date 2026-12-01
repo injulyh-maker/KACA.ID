@@ -1,6 +1,7 @@
 """Regression: final text must invalidate an in-flight preview render job."""
 import ast
 import copy
+import datetime
 from pathlib import Path
 import threading
 import unittest
@@ -23,6 +24,7 @@ class DummyThreading:
 render_jobs = {}
 namespace = {
     "copy": copy,
+    "datetime": datetime,
     "render_jobs": render_jobs,
     "render_jobs_lock": threading.RLock(),
     "threading": DummyThreading,
