@@ -1643,12 +1643,21 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   if(busy){status.textContent='Menunggu proses foto terakhir selesai…';const waitUntil=Date.now()+15000;while(busy&&Date.now()<waitUntil)await new Promise(resolve=>setTimeout(resolve,100));if(busy)throw new Error('Proses foto masih sibuk setelah 15 detik. Tunggu sampai penyimpanan foto selesai, lalu coba lagi.');}
   if(!session){status.textContent='Memeriksa status sesi pemotretan…';const recovered=await api('/api/session/active');if(!recovered?.active||!recovered.session?.id)throw new Error('Sesi aktif tidak ditemukan di aplikasi maupun backend. Kembali ke Dashboard, mulai sesi baru, lalu ambil foto kembali.');session=recovered.session;photos=Array.isArray(recovered.photos)?recovered.photos:(Array.isArray(session.photos)?session.photos:[]);if(!photos.length)throw new Error('Sesi ditemukan, tetapi daftar foto kosong. Periksa kembali hasil pengambilan foto.');}
   busy=true;update();
+  // Take a definitive snapshot of text immediately before /finish.
+  // The backend assigns the final render revision from this same payload.
+  const finalInput=$('#kacaPrintText');
+  if(finalInput&&settings.customerPrintTextEnabled===true){
+    printText={...printText,text:String(finalInput.value||'').replace(/[\\r\\n]/g,' ').trim().slice(0,100),
+      font:$('#kacaPrintFont')?.value||printText.font,
+      color:$('#kacaPrintColor')?.value||printText.color,
+      size:Math.max(.015,Math.min(.15,Number($('#kacaPrintSize')?.value||printText.size*1000)/1000))};
+  }
   const payload=buildRenderPayload();
   if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
   if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Pilih foto untuk semua slot sebelum mencetak.');
   if(settings.customerPrintTextEnabled===true&&$('#kacaPrintText')?.value.trim()&&!payload.print_text?.text)
     throw new Error('Teks pada frame tidak berhasil dibaca. Periksa input tulisan.');
-  const r=await api('/api/session/finish',{method:'POST',body:JSON.stringify(payload)});/* HTTP 200 dari /finish berarti sesi sudah final. Simpan ID segera agar error UI sesudahnya tidak mengulang POST finish. */finalizedSessionId=r?.session?.id||null;if(!r?.ok||!finalizedSessionId)throw new Error('Backend belum mengembalikan konfirmasi dan ID sesi hasil.');stopTimer();session=null;selectionMode=false;endingCapture=false;selectionControls.hidden=true;$cap('#previewTimer').hidden=true;start.disabled=false;status.textContent='Sesi foto selesai. Hasil foto dan Live Photo dalam frame sedang disimpan di penyimpanan lokal.';const sid=r.session.id,base=`http://127.0.0.1:8765/api/session/${sid}`;let driveShareUrl='';$cap('#finishedResult').innerHTML=`<div class="result-card result-card-final"><div class="result-topline"><b>Hasil sesi ${sid}</b><span>Foto dan Live Photo</span></div><div class="result-workspace result-workspace-final"><section class="result-preview-column result-preview-column-final"><div class="result-preview-stage result-preview-stage-split"><section class="result-media-pane result-photo-pane"><div class="result-media-pane-inner"><img id="resultFrameImage" src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto dengan frame"></div><div class="result-media-caption">HASIL FOTO DALAM FRAME</div><div class="result-render-status notice" id="resultRenderStatus" hidden></div></section><section class="result-media-pane result-live-pane"><div class="result-media-pane-inner result-live-stage"><video id="resultLiveVideo" autoplay muted loop playsinline preload="auto" aria-label="Live Photo dalam frame" disablepictureinpicture disableremoteplayback hidden></video><img id="resultLivePlaceholder" class="result-live-placeholder" src="${base}/output.jpg?v=${Date.now()}" alt="" aria-hidden="true"><button type="button" class="result-live-retry" id="resultLiveRetry" hidden>▶ Putar Ulang Live Photo</button></div><div class="result-media-caption">LIVE PHOTO DALAM FRAME</div><div id="resultLiveStatus" class="result-live-status" aria-live="off" hidden></div></section></div></section><section class="result-files-column result-files-column-final"><section class="drive-qr-card" id="driveQrCard"><div class="drive-qr-copy"><b>SCAN QR CODE UNTUK HASIL DIGITAL</b><p id="driveQrStatus">Menyiapkan folder Google Drive dan QR Code sesi…</p><a id="driveQrOpen" class="text-link" hidden target="_blank" rel="noreferrer">Buka folder Google Drive</a></div><img id="driveQrImage" class="drive-qr-image" alt="QR Code folder Google Drive sesi" hidden></section><div class="result-share-controls"><div class="form-grid"><div class="field"><label>Nomor WhatsApp pelanggan</label><input id="customerWhatsApp" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel"></div><div class="field"><label>Email pelanggan</label><input id="customerEmail" placeholder="nama@email.com" type="email"></div></div><div class="actions wrap"><button class="btn whatsapp-share" id="shareWhatsApp">Kirim WhatsApp Otomatis</button><button class="btn secondary" id="shareEmail">Share via Email</button><button class="btn secondary" id="printSession">Cetak Hasil</button></div><label class="field-help" style="display:flex;align-items:flex-start;gap:9px;margin-top:12px"><input id="whatsappConsent" type="checkbox" style="margin-top:3px"> Pelanggan menyetujui menerima tautan hasil sesi ini melalui WhatsApp.</label><div class="notice" id="shareNotice">Hasil sesi akan dikirim otomatis setelah seluruh file selesai diunggah ke Google Drive. Pastikan pelanggan menyetujui penerimaan pesan WhatsApp.</div></div></section></div><div class="result-return-bar"><div>Kembali ke Dashboard dalam <b id="resultReturnCountdown">${Math.max(5,Number(settings.resultReturnSeconds)||30)}</b> detik</div><button class="btn" id="resultFinishNow">SELESAI</button></div></div>`;
+  const r=await api('/api/session/finish',{method:'POST',body:JSON.stringify(payload)});/* HTTP 200 dari /finish berarti sesi sudah final. Simpan ID segera agar error UI sesudahnya tidak mengulang POST finish. */finalizedSessionId=r?.session?.id||null;if(!r?.ok||!finalizedSessionId)throw new Error('Backend belum mengembalikan konfirmasi dan ID sesi hasil.');if(payload.print_text?.text&&r.session?.print_text?.text!==payload.print_text.text)throw new Error('Backend tidak menyimpan teks yang dikirim pada finalisasi sesi.');stopTimer();session=null;selectionMode=false;endingCapture=false;selectionControls.hidden=true;$cap('#previewTimer').hidden=true;start.disabled=false;status.textContent='Sesi foto selesai. Hasil foto dan Live Photo dalam frame sedang disimpan di penyimpanan lokal.';const sid=r.session.id,base=`http://127.0.0.1:8765/api/session/${sid}`;let driveShareUrl='';$cap('#finishedResult').innerHTML=`<div class="result-card result-card-final"><div class="result-topline"><b>Hasil sesi ${sid}</b><span>Foto dan Live Photo</span></div><div class="result-workspace result-workspace-final"><section class="result-preview-column result-preview-column-final"><div class="result-preview-stage result-preview-stage-split"><section class="result-media-pane result-photo-pane"><div class="result-media-pane-inner"><img id="resultFrameImage" hidden alt="Hasil foto dengan frame"></div><div class="result-media-caption">HASIL FOTO DALAM FRAME</div><div class="result-render-status notice" id="resultRenderStatus" hidden></div></section><section class="result-media-pane result-live-pane"><div class="result-media-pane-inner result-live-stage"><video id="resultLiveVideo" autoplay muted loop playsinline preload="auto" aria-label="Live Photo dalam frame" disablepictureinpicture disableremoteplayback hidden></video><img id="resultLivePlaceholder" class="result-live-placeholder" hidden alt="" aria-hidden="true"><button type="button" class="result-live-retry" id="resultLiveRetry" hidden>▶ Putar Ulang Live Photo</button></div><div class="result-media-caption">LIVE PHOTO DALAM FRAME</div><div id="resultLiveStatus" class="result-live-status" aria-live="off" hidden></div></section></div></section><section class="result-files-column result-files-column-final"><section class="drive-qr-card" id="driveQrCard"><div class="drive-qr-copy"><b>SCAN QR CODE UNTUK HASIL DIGITAL</b><p id="driveQrStatus">Menyiapkan folder Google Drive dan QR Code sesi…</p><a id="driveQrOpen" class="text-link" hidden target="_blank" rel="noreferrer">Buka folder Google Drive</a></div><img id="driveQrImage" class="drive-qr-image" alt="QR Code folder Google Drive sesi" hidden></section><div class="result-share-controls"><div class="form-grid"><div class="field"><label>Nomor WhatsApp pelanggan</label><input id="customerWhatsApp" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel"></div><div class="field"><label>Email pelanggan</label><input id="customerEmail" placeholder="nama@email.com" type="email"></div></div><div class="actions wrap"><button class="btn whatsapp-share" id="shareWhatsApp">Kirim WhatsApp Otomatis</button><button class="btn secondary" id="shareEmail">Share via Email</button><button class="btn secondary" id="printSession">Cetak Hasil</button></div><label class="field-help" style="display:flex;align-items:flex-start;gap:9px;margin-top:12px"><input id="whatsappConsent" type="checkbox" style="margin-top:3px"> Pelanggan menyetujui menerima tautan hasil sesi ini melalui WhatsApp.</label><div class="notice" id="shareNotice">Hasil sesi akan dikirim otomatis setelah seluruh file selesai diunggah ke Google Drive. Pastikan pelanggan menyetujui penerimaan pesan WhatsApp.</div></div></section></div><div class="result-return-bar"><div>Kembali ke Dashboard dalam <b id="resultReturnCountdown">${Math.max(5,Number(settings.resultReturnSeconds)||30)}</b> detik</div><button class="btn" id="resultFinishNow">SELESAI</button></div></div>`;
    // Slide 4 parks captureGrid in a DocumentFragment. The controls inside it are
    // invisible to document.querySelector until slide 5 moves finishedResult to root.
    // Do that BEFORE binding print/share buttons (previously a null onclick exception).
@@ -1686,7 +1695,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const printStatus=await api(`/api/session/${sid}/render-status`);
    if(printStatus.render_status!=='ready'||!printStatus.still_ready)
      throw new Error('Hasil foto masih diproses. Cetak setelah hasil final siap.');
-   if(payload.print_text?.text&&(!printStatus.print_text_expected||!printStatus.print_text_rendered))
+   if(payload.print_text?.text&&(!printStatus.print_text_expected||!printStatus.print_text_rendered||!printStatus.print_text_revision||printStatus.output_text_revision!==printStatus.print_text_revision))
      throw new Error('Teks belum tersimpan di JPG final. Cetak dibatalkan agar tulisan tidak hilang.');
    const input={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',
       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
@@ -1873,9 +1882,12 @@ const statusEl=$cap('#resultRenderStatus');if(st.render_status==='error'){if(sta
 const img=$cap('#resultFrameImage');
 // A previously prepared output.jpg may exist before the customer's final text
 // was rendered. Reload only the confirmed final revision, never a stale JPG.
-const finalRevision=(st.render_status==='ready'&&st.still_ready&&st.output_rendered_at)?
+const finalTextVerified=(!payload.print_text?.text)||
+  (st.print_text_expected===true&&st.print_text_rendered===true&&
+   Boolean(st.print_text_revision)&&st.print_text_revision===st.output_text_revision);
+const finalRevision=(st.render_status==='ready'&&st.still_ready&&st.output_rendered_at&&finalTextVerified)?
  String(st.output_rendered_at):'';
-if(finalRevision&&st.print_text_expected&&!st.print_text_rendered){
+if(payload.print_text?.text&&!finalTextVerified){
   const textError=$cap('#resultRenderStatus');
   if(textError){textError.hidden=false;textError.textContent='Teks belum masuk pada JPG cetak. Jangan mencetak sebelum hasil berhasil diperbarui.';}
 }
@@ -1883,27 +1895,28 @@ if(img&&finalRevision&&img.dataset.renderStamp!==finalRevision){
   img.dataset.renderStamp=finalRevision;
   img.dataset.resultLoaded='1';
   img.dataset.printQrReady='';
-  img.onload=()=>hideFlowSlideLoading();
+  img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};
   img.onerror=()=>{const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Gagal memuat foto final terbaru. Coba buka kembali hasil sesi.';}};
   img.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
 }
 if(st.print_qr_ready&&img&&finalRevision&&(!st.print_text_expected||st.print_text_rendered)&&img.dataset.printQrReady!=='1'&&(!img.dataset.printQrRequestAt||Number(img.dataset.printQrRequestAt)<Date.now()-5000)){
  img.dataset.printQrRequestAt=String(Date.now());
  img.dataset.resultLoaded='1';
- img.onload=()=>{img.dataset.printQrReady='1';hideFlowSlideLoading();};
+ img.onload=()=>{img.hidden=false;img.dataset.printQrReady='1';hideFlowSlideLoading();};
  img.onerror=()=>{img.dataset.printQrReady='';img.onerror=null;img.onload=()=>hideFlowSlideLoading();
    img.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
    const note=$cap('#shareNotice');if(note)note.textContent='Preview QR cetak belum dapat dibuka. Coba lagi atau periksa konfigurasi QR.';};
  img.src=`${base}/output-print-qr.jpg?render=${encodeURIComponent(finalRevision)}`;
  const note=$cap('#shareNotice');if(note)note.textContent='Menampilkan JPG cetak dengan QR sumber berbagi yang dipilih…';
 }
-if(img&&st.still_ready&&!img.dataset.resultLoaded){img.onload=()=>hideFlowSlideLoading();img.onerror=()=>hideFlowSlideLoading();img.src=`${base}/output.jpg?v=${Date.now()}`;img.dataset.resultLoaded='1';}
+if(img&&finalRevision&&!img.dataset.resultLoaded){img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};img.onerror=()=>hideFlowSlideLoading();img.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;img.dataset.resultLoaded='1';}
 const livePlaceholderImage=$cap('#resultLivePlaceholder');
 if(livePlaceholderImage&&finalRevision&&livePlaceholderImage.dataset.renderStamp!==finalRevision){
+ livePlaceholderImage.hidden=false;
  livePlaceholderImage.dataset.renderStamp=finalRevision;
  livePlaceholderImage.dataset.resultLoaded='1';
  livePlaceholderImage.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
-}else if(livePlaceholderImage&&st.still_ready&&!livePlaceholderImage.dataset.resultLoaded){
+}else if(livePlaceholderImage&&finalRevision&&!livePlaceholderImage.dataset.resultLoaded){
  livePlaceholderImage.src=`${base}/output.jpg?v=${Date.now()}`;livePlaceholderImage.dataset.resultLoaded='1';
 }
 // v0.9.66: media-state orchestration, independent of QR/Drive and backend flags.
