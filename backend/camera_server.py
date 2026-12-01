@@ -1554,9 +1554,15 @@ def _paint_print_text(canvas,raw):
         if font is None:font=ImageFont.load_default()
         x=int(spec['x']*W);y=int(spec['y']*H)
         rgb=tuple(int(spec['color'][i:i+2],16) for i in (1,3,5))
+        # High-contrast hairline around the chosen ink. Pale floral frames
+        # previously made the default white text effectively invisible.
+        outline=(0,0,0) if sum(rgb)>382 else (255,255,255)
+        border=max(1,min(3,round(W/1200)))
         try:draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',
-                      stroke_width=0)
-        except ValueError:draw.text((x,y),spec['text'],fill=rgb,font=font)
+                      stroke_width=border,stroke_fill=outline)
+        except (ValueError,TypeError):
+            draw.text((x,y),spec['text'],fill=rgb,font=font,
+                      stroke_width=border,stroke_fill=outline)
         canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
         return True
     except Exception as exc:
