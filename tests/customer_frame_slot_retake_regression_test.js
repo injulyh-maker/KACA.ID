@@ -38,6 +38,7 @@ assert(server.includes("active_session['capture_open']=True"));
 assert(app.includes('async function recoverKacaMenu()'));
 assert(app.includes('window.location.reload()'));
 assert(css.includes('body.dashboard-mode .main{'), 'Dashboard fullscreen reset missing');
+assert(css.includes('display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;'), 'Slot selector buttons must remain visible');
 assert(css.includes('.transaction-voucher-mark{'), 'Voucher decoration reset missing');
 assert(css.includes('body.photo-session-mode #flowFilterPanel #kacaPrintTextTools'), 'Text input hit target styling missing');
 assert(workflow.includes('camera_recovery_customer_flow_test.js'));
