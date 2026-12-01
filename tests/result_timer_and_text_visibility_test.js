@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const app=fs.readFileSync('src/app.js','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+
+const resultStart=app.indexOf('let resultCountdownSeconds=');
+const resultEnd=app.indexOf('const makePrintRequest=',resultStart);
+assert(resultStart<0,'Result countdown must use fixed const, not mutable timer extension');
+const start=app.indexOf('const resultCountdownSeconds=');
+assert(start>0 && resultEnd>start);
+const timer=app.slice(start,resultEnd);
+assert(timer.includes('Number(settings.resultReturnSeconds)||30'),'Timer must derive from operator setting');
+assert(!timer.includes('Math.max(resultCountdownSeconds,150)'),'Web share must not force 150 seconds');
+assert(!timer.includes('Date.now()+150000'),'Web share must not extend deadline');
+assert(!app.includes('qrImage.dataset.qrScanDeadlineExtended'),'QR completion must not restart countdown');
+assert(!app.includes('liveVid.dataset.countdownExtended'),'Live completion must not restart countdown');
+assert(!app.includes('Math.max(settings.driveQrEnabled?45:5'),'Drive QR must not override 30 seconds');
+assert(app.includes("value=\"#24201b\""),'Visible default dark text color');
+assert(app.includes("color:'#24201b'"),'Default renderer state must match input');
+assert(backend.includes("stroke_width=border,stroke_fill=outline"),'Text should remain visible on pale frame');
+assert(backend.includes("session['print_text_rendered']=_paint_print_text(canvas,session.get('print_text'))"));
+assert(backend.includes("session['output_text_revision']=session.get('print_text_revision')"));
+assert(app.includes("printStatus.output_text_revision!==printStatus.print_text_revision"),'Do not print previous JPG');
+console.log('RESULT TIMER 30s CONFIG AND VISIBLE FINAL TEXT: PASS');
