@@ -1554,7 +1554,7 @@ def _paint_print_text(canvas,raw):
         x=int(spec['x']*W);y=int(spec['y']*H)
         rgb=tuple(int(spec['color'][i:i+2],16) for i in (1,3,5))
         try:draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',
-                      stroke_width=max(1,round(size*.035)),stroke_fill=(0,0,0))
+                      stroke_width=0)
         except ValueError:draw.text((x,y),spec['text'],fill=rgb,font=font)
         canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
     except Exception as exc:
