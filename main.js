@@ -202,12 +202,15 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
-ipcMain.on('window:focus-text-entry', event => {
+ipcMain.handle('window:focus-text-entry', async event => {
   const win=BrowserWindow.fromWebContents(event.sender);
-  // Only the main renderer may request native keyboard focus.
-  if(!win||win!==mainWindow||win.isDestroyed()||win.isMinimized())return;
+  // Acknowledged native-focus operation. Renderer must focus the text element
+  // AFTER this IPC returns; focusing it before webContents may lose the caret.
+  if(!win||win!==mainWindow||win.isDestroyed()||win.isMinimized())
+    return {ok:false,reason:'window unavailable'};
   if(!win.isFocused())win.focus();
   if(!win.webContents.isFocused())win.webContents.focus();
+  return {ok:win.isFocused()&&win.webContents.isFocused()};
 });
 
 function pythonPath(){
