@@ -69,6 +69,34 @@ console.error=(...args)=>{writeAppLog('error',args.join(' '));originalConsoleErr
 process.on('uncaughtException', error => { writeAppLog('fatal', error?.stack || error); process.exit(1); });
 process.on('unhandledRejection', reason => { writeAppLog('error', reason?.stack || reason); });
 ipcMain.on('app:renderer-log', (_event, entry) => { if(entry && typeof entry.message==='string') writeAppLog(entry.level||'error', `[renderer] ${entry.message}`); });
+// Operator-initiated camera service recovery. Never kill an active photo session
+// unless the operator explicitly approves it when the service is unresponsive.
+ipcMain.handle('camera:recover-backend',async (_event,confirmUnknown=false)=>{
+  if(appClosing||backendRestarting)throw new Error('Pemulihan kamera sedang berjalan.');
+  const health=await readBackendHealth();
+  if(health && health.pid && backend?.pid && health.pid!==backend.pid)throw new Error('PID backend tidak cocok. Pemulihan otomatis dibatalkan.');
+  if(health){
+    const state=await new Promise(resolve=>{
+      const req=http.get('http://127.0.0.1:'+PORT+'/api/session/active',res=>{let body='';res.on('data',d=>body+=d);res.on('end',()=>{try{resolve(JSON.parse(body))}catch{resolve(null)}})});
+      req.on('error',()=>resolve(null));req.setTimeout(1300,()=>{req.destroy();resolve(null)});
+    });
+    if(state?.active)throw new Error('Sesi sedang aktif. Selesaikan atau batalkan sesi sebelum memulihkan backend.');
+    if(!state && !confirmUnknown)throw new Error('Status sesi belum dapat diperiksa. Konfirmasi pemulihan terlebih dahulu.');
+  }else if(!confirmUnknown)throw new Error('Backend tidak merespons. Konfirmasi pemulihan terlebih dahulu.');
+  backendRestarting=true;
+  try{
+    writeAppLog('warn','Operator requested controlled camera backend restart (renderer stays open).');
+    if(backend?.pid){
+      const pid=backend.pid;
+      if(!terminateBackendPid(pid))throw new Error('Tidak berhasil menghentikan proses kamera.');
+    }
+    backend=null;
+    if(!(await waitPortFree(6500)))throw new Error('Port kamera masih sibuk; backend belum bisa dimulai lagi.');
+    await startBackend();
+    if(!(await waitBackend(16000)))throw new Error('Backend baru belum sehat setelah pemulihan.');
+    return {ok:true};
+  }finally{backendRestarting=false;}
+});
 ipcMain.handle('app:logs-read', () => { try { const files=[logFile(),...Array.from({length:3},(_,i)=>`${logFile()}.${i+1}`)]; const chunks=files.filter(f=>fs.existsSync(f)).map(f=>fs.readFileSync(f,'utf8')); return chunks.join('\n').split(/\r?\n/).filter(Boolean).slice(-500); } catch(e) { return [`Gagal membaca log: ${e.message}`]; } });
 ipcMain.handle('app:logs-open', async () => { fs.mkdirSync(logDir(),{recursive:true}); await shell.openPath(logDir()); return true; });
 ipcMain.handle('app:logs-clear', () => { try { for(let i=0;i<=3;i++) fs.rmSync(i?`${logFile()}.${i}`:logFile(),{force:true}); writeAppLog('info','Log dibersihkan oleh pengguna.'); return true; } catch(e) { writeAppLog('error',`Gagal membersihkan log: ${e.message}`); return false; } });
