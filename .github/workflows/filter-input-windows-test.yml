@@ -20,7 +20,7 @@ jobs:
           node-version: '20'
           cache: npm
       - name: Install Electron dependencies
-        run: npm ci
+        run: npm install --package-lock=false --no-audit --no-fund
       - name: Validate renderer syntax
         run: node --check src/app.js
       - name: Build Windows NSIS installer
