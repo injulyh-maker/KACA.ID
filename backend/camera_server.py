@@ -5322,13 +5322,20 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['output_text_revision']=None
                     active_session['print_text_rendered']=False
                     active_session.pop('output_rendered_at',None)
-                    write_manifest(active_session)
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
+                    # Record the intended final text and revision before the worker
+                    # can begin. Worker may temporarily return an older preview
+                    # job snapshot while rerendering this final generation.
+                    requested_text=copy.deepcopy(active_session.get('print_text'))
+                    requested_revision=active_session['print_text_revision']
+                    write_manifest(active_session)
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)
                     sid=active_session['id']
                     active_session=None
                     result=dict(snapshot)
+                    result['print_text']=requested_text
+                    result['print_text_revision']=requested_revision
                     result['status']='processing'
                     result['render_status']='processing'
                     base=f'http://127.0.0.1:{PORT}/api/session/{sid}'
