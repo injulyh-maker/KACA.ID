@@ -34,6 +34,13 @@ assert(app.includes('data-choose-slot='));
 assert(app.includes("selectedNumbers.every(n=>Number.isInteger(n)&&n>0)"));
 assert(app.includes('retakePending&&mode===\'timed\''));
 assert(app.includes('retakeSavedSlots=selectedNumbers.map('), 'Non-retaken slots must survive one replacement capture');
+assert(app.includes('const getFinalPrintText=()=>'), 'Text must be collected from real form fields');
+assert(app.includes("const value=field?field.value:printText.text"), 'Final text must use the current input value');
+assert(app.includes("const payload=buildRenderPayload();"), 'Final payload must reuse preview composition rules');
+assert(app.includes("'/api/session/finish',{method:'POST',body:JSON.stringify(payload)"), 'Finalize must send shared payload');
+assert(server.includes("session['print_text_rendered']=_paint_print_text"), 'Backend must track actual text paint result');
+assert(server.includes("raise RuntimeError('Teks pada frame gagal digambar:"), 'Text paint errors must be surfaced rather than silently swallowed');
+
 // Regression: targeted retake must survive filter stage and permit one new capture.
 assert(app.includes('photo_number:photoNumber'));
 assert(server.includes("requested_number=data.get('photo_number')"));
