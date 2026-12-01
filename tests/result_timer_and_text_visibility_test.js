@@ -22,5 +22,10 @@ assert(backend.includes('shadow_offset=max('),'Text must have subtle contrast sh
 assert(backend.includes('stroke_width=0'),'Preserve clean type without black outline');
 assert(backend.includes("session['print_text_rendered']=_paint_print_text(canvas,session.get('print_text'))"));
 assert(backend.includes("session['output_text_revision']=session.get('print_text_revision')"));
+assert(backend.includes("snapshot['still_render_status']='ready'"),'JPG must become ready before live conversion');
+assert(backend.indexOf("snapshot['still_render_status']='ready'") < backend.indexOf('live_output=compose_live_output('),'Still-ready notification must precede video encoding');
+assert(app.includes("const finalRevision=(st.still_ready&&st.output_rendered_at&&finalTextVerified)?"),'Result must display finalized still without waiting for live');
+assert(app.includes("if(!printStatus.still_ready)"),'Printing must not be gated on live conversion');
+
 assert(app.includes("printStatus.output_text_revision!==printStatus.print_text_revision"),'Do not print previous JPG');
 console.log('RESULT TIMER 30s CONFIG AND VISIBLE FINAL TEXT: PASS');
