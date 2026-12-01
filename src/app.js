@@ -996,6 +996,20 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
    stabilityActions.hidden=true;
    if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}
  };
+ const showFlowLoadingFailure=(message)=>{
+   if(root!==$('#content')||session)return;
+   ++flowLoadingEpoch;
+   if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}
+   const loader=$('#flowSlideLoading');
+   if(!loader)return;
+   loader.hidden=false;
+   const spinner=loader.querySelector('.flow-slide-loading-spinner');
+   if(spinner)spinner.hidden=true;
+   const label=$('#flowSlideLoadingText');
+   if(label)label.textContent=message||'Persiapan sesi gagal. Periksa frame dan backend kamera.';
+   stabilityActions.hidden=false;
+   console.error('[KACA_SESSION_PREPARATION_FAILED]',message);
+ };
 const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){drawFilterReview();scheduleBackgroundRender();}};
  root.dataset.flowStep='0';showFlowSlideLoading(0);
 let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captureUiReady=false;const transactionPanel=$('#flowTransactionPanel');transactionPanel.hidden=true;transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>{const enabled=btn.dataset.transactionMethod==='voucher'?settings.enableVoucherPayment!==false:settings.enableQrisPayment!==false;btn.hidden=!enabled;btn.disabled=true;btn.setAttribute('aria-disabled','true');});transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';alert('Voucher valid. Penggunaan akan dikurangi satu kali ketika sesi benar-benar dimulai. Sisa sekarang: '+result.remaining_uses+'.');}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
@@ -1134,7 +1148,7 @@ const showPreparedFrameStep=async()=>{
     const result=await preloadAllFrames();
     if(root!==$('#content'))return;
     if(!result.ok){
-      hideFlowSlideLoading();
+      showFlowLoadingFailure('Tidak berhasil memuat frame. Periksa koneksi backend atau file PNG, lalu pilih Coba Muat Ulang atau Kembali ke Dashboard.');
       frameReadyPromise=null;
       if(frameLoadingLabel)frameLoadingLabel.textContent=
         `${result.missing.length} frame belum berhasil dimuat. Periksa koneksi backend dan tekan Coba Muat Frame Lagi.`;
@@ -1151,7 +1165,7 @@ const showPreparedFrameStep=async()=>{
     if(notice)notice.textContent=result.missing.length?result.missing.length+' frame belum siap. Frame lain sudah dapat dipilih.':activeFrameList.length+' thumbnail frame siap. Pilih frame lalu tekan LANJUT.';
   }catch(err){
     frameReadyPromise=null;
-    hideFlowSlideLoading();
+    showFlowLoadingFailure('Gagal menyiapkan frame: '+(err?.message||String(err)));
     if(frameLoadingLabel)frameLoadingLabel.textContent='Gagal menyiapkan frame: '+err.message;
     if(frameRetry)frameRetry.hidden=false;
   }finally{frameLoadRunning=false;}
