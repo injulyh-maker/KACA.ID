@@ -5157,7 +5157,16 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     render_jobs.pop(active_session['id'],None)
                 photos=active_session.get('photos',[])
                 if not photos: return self.send_json({'ok':False,'error':'Belum ada foto untuk diulang.'},409)
-                photo=photos.pop(); folder=os.path.join(SESSIONS_DIR,active_session['id'])
+                requested_number=data.get('photo_number')
+                if requested_number is None:
+                    photo=photos.pop()
+                else:
+                    try: requested_number=int(requested_number)
+                    except (TypeError,ValueError): return self.send_json({'ok':False,'error':'Nomor foto tidak valid.'},400)
+                    matched=next((i for i,item in enumerate(photos) if int(item.get('number',-1))==requested_number),None)
+                    if matched is None: return self.send_json({'ok':False,'error':'Foto yang ingin diulang tidak ditemukan.'},404)
+                    photo=photos.pop(matched)
+                folder=os.path.join(SESSIONS_DIR,active_session['id'])
                 for key in ('original','edited','live_photo'):
                     if not photo.get(key): continue
                     try: os.remove(os.path.join(folder,photo[key]))
