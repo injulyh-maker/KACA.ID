@@ -26,6 +26,7 @@ assert(backend.includes("snapshot['still_render_status']='ready'"),'JPG must bec
 assert(backend.indexOf("snapshot['still_render_status']='ready'") < backend.indexOf('live_output=compose_live_output('),'Still-ready notification must precede video encoding');
 assert(app.includes("const finalRevision=(st.still_ready&&st.output_rendered_at&&finalTextVerified)?"),'Result must display finalized still without waiting for live');
 assert(app.includes("if(!printStatus.still_ready)"),'Printing must not be gated on live conversion');
+assert(backend.includes("JPG hasil cetak masih memperbarui tulisan."),'Print endpoint must reject stale text JPG');
 
 assert(app.includes("printStatus.output_text_revision!==printStatus.print_text_revision"),'Do not print previous JPG');
 console.log('RESULT TIMER 30s CONFIG AND VISIBLE FINAL TEXT: PASS');
