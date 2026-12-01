@@ -1281,6 +1281,11 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   });
   // No IPC from the 'focus' event: that previously risked a focus feedback loop.
   // Keep normal IME, physical keyboard, touch keyboard and composition events intact.
+  // The physical keyboard stays native; this on-screen keyboard guarantees
+  // customer text entry when Windows fullscreen focus temporarily fails.
+  if(window.KacaPrintTextKeyboard?.install){
+    window.KacaPrintTextKeyboard.install($('#kacaPrintText'));
+  }
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
