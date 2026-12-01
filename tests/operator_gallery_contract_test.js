@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const app=fs.readFileSync('src/operator_gallery.js','utf8');
+const html=fs.readFileSync('src/index.html','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(html.includes('<script src="operator_gallery.js"></script>'));
+for(const item of ['operatorGalleryButton','adminHome','operatorGalleryPinEnabled','operatorGalleryPin','kogGallerySettings','/api/sessions','/print','/download.zip','data-copy','operator-qr.png?target=','web_url','drive_url'])assert(app.includes(item),'Missing gallery contract: '+item);
+assert(backend.includes('operator_qr_match = re.fullmatch'));
+assert(backend.includes("target not in ('drive', 'web')"));
+assert(backend.includes("manifest.get('drive_url' if target == 'drive' else 'web_url')"));
+assert(app.includes('if(s.operatorGalleryPinEnabled===true)'), 'Gallery PIN must be opt-in');
+assert(app.includes("if(enabled&&!/^\\d{4,8}$/.test(pin))"),'Gallery PIN validation missing');
+console.log('PASS operator gallery shortcuts, per-session photos, print, share and PIN contracts');
