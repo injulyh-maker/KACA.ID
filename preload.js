@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('kaca', {
   clearAppLogs: () => ipcRenderer.invoke('app:logs-clear'),
   reportRendererError: entry => ipcRenderer.send('app:renderer-log', entry),
   cameraOsStatus: () => ipcRenderer.invoke('camera:os-status'),
+  recoverCameraBackend: confirmUnknown => ipcRenderer.invoke('camera:recover-backend',Boolean(confirmUnknown)),
   chooseDashboardAssets: kind => ipcRenderer.invoke('dashboard:choose-assets', kind),
   chooseStorageFolder: () => ipcRenderer.invoke('storage:choose-folder'),
   openPrinterProperties: name => ipcRenderer.invoke('printer:open-properties', name),
