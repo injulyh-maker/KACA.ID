@@ -3,10 +3,12 @@ on:
   pull_request:
     paths:
       - 'src/app.js'
+      - 'src/session_lifecycle.js'
       - 'src/style.css'
       - 'main.js'
       - 'preload.js'
       - 'tests/session_loading_watchdog_test.js'
+      - 'tests/session_lifecycle_stress_test.js'
       - '.github/workflows/stability-session-tests.yml'
   workflow_dispatch:
 permissions:
@@ -25,8 +27,12 @@ jobs:
           node --check main.js
           node --check preload.js
           node --check tests/session_loading_watchdog_test.js
+          node --check src/session_lifecycle.js
+          node --check tests/session_lifecycle_stress_test.js
       - name: Session loading and recovery regression
-        run: node tests/session_loading_watchdog_test.js
+        run: |
+          node tests/session_loading_watchdog_test.js
+          node tests/session_lifecycle_stress_test.js
       - name: Existing customer flow regression
         run: |
           node tests/camera_recovery_customer_flow_test.js
