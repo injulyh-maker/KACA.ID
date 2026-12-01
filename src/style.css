@@ -1999,3 +1999,13 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
  min-height:36px!important;min-width:82px!important;font-size:12px!important;
  padding:6px 10px!important;
 }
+
+/* STABILITY_V1: hidden loader subcontrols must not intercept the next slide. */
+#content.photo-session-content #flowSlideLoading .flow-slide-loading-spinner[hidden],
+#content.photo-session-content #flowSlideLoading #flowStabilityActions[hidden]{
+  display:none!important;
+}
+#content.photo-session-content #flowStabilityActions{
+  display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
+  max-width:min(92vw,650px);margin-top:16px;
+}
