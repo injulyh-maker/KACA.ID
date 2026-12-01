@@ -1605,6 +1605,64 @@ async function renderFrames(){
  <div class="panel" style="margin-top:14px"><h3>QR Google Drive di Dalam Frame</h3><label class="frame-enable-check"><input id="driveQrEnabled" type="checkbox" ${qrEnabled?'checked':''}><span>Sisipkan QR Google Drive ke hasil JPG untuk dicetak</span></label><p class="muted">QR menggunakan tautan folder Google Drive sesi. Seret kotak QR pada pratinjau untuk mengatur posisi dan gunakan pegangan sudut untuk mengubah ukuran. QR baru dirender setelah tautan folder sesi tersedia. Saat siap, preview hasil akan menampilkan JPG cetak ber-QR dan hasil cetak memakai file tersebut.</p></div><div class="layout-editor-preview" id="layoutEditorPreview"><img id="framePreviewImage" alt="Frame PNG terpilih" hidden><div id="slotPreviewLayer"></div></div><div id="slotSourceControls" class="slot-source-controls"></div>
  <div class="notice">Atur slot langsung pada pratinjau: seret kotak bernomor untuk memindahkan, lalu seret pegangan di sudut kanan bawah untuk mengubah ukurannya. Perubahan tersimpan saat menekan Simpan Frame & Layout.</div>
  <div class="actions"><button class="btn" id="saveLayout">Simpan Frame & Layout</button></div><div id="layoutStatus" class="notice">Layout akan dipakai pada sesi pemotretan berikutnya.</div></div>`;
+ // KACA_MANUAL_FRAME_UI_V095 — manual import; never auto-activate a downloaded frame.
+ const cloudPanel=document.createElement('section');
+ cloudPanel.className='panel';
+ cloudPanel.style.marginBottom='14px';
+ cloudPanel.innerHTML=`<h3>Sinkronkan Frame dari Web</h3>
+  <p class="muted">Pilih frame dari akun Cloud yang terhubung ke booth ini. PNG disimpan secara lokal agar tetap tersedia tanpa internet. Frame tidak otomatis dijadikan frame aktif.</p>
+  <div class="actions wrap"><button class="btn secondary" type="button" id="cloudFrameOpen">Lihat Frame Cloud</button>
+  <button class="btn" type="button" id="cloudFrameImport" disabled>Unduh Frame Terpilih</button></div>
+  <div id="cloudFrameList" style="margin-top:12px"></div>
+  <div class="notice" id="cloudFrameMessage" role="status">Belum memuat katalog. Perlu internet untuk mengunduh pertama kali.</div>`;
+ $('#content').firstElementChild.insertAdjacentElement('afterbegin',cloudPanel);
+ const libraryMsg=cloudPanel.querySelector('#cloudFrameMessage');
+ const libraryList=cloudPanel.querySelector('#cloudFrameList');
+ const loadCloud=cloudPanel.querySelector('#cloudFrameOpen');
+ const importCloud=cloudPanel.querySelector('#cloudFrameImport');
+ let cloudLibrary=[];
+ const updateCloudSelection=()=>{importCloud.disabled=!libraryList.querySelector('input[data-cloud-frame]:checked');};
+ loadCloud.onclick=async()=>{
+  loadCloud.disabled=true;libraryMsg.textContent='Mengambil daftar frame Cloud…';
+  try{
+   cloudLibrary=await window.kaca.listCloudFrames();
+   if(pageGeneration!==navigationGeneration)return;
+   cloudLibrary=cloudLibrary.filter(f=>/^[a-f0-9]{32}$/i.test(String(f.id||'')));
+   libraryList.innerHTML=cloudLibrary.length
+    ? cloudLibrary.map(f=>`<label class="frame-enable-check" style="display:flex;gap:12px;padding:9px">
+      <input type="checkbox" data-cloud-frame="${esc(f.id)}">
+      <span>${esc(f.name||'Frame Cloud')} · ${Number(f.width)||'—'} × ${Number(f.height)||'—'} px · ${esc(f.layout?.paperSize||'')}</span></label>`).join('')
+    : '<div class="notice">Belum ada frame Cloud pada akun booth ini.</div>';
+   libraryList.querySelectorAll('input[data-cloud-frame]').forEach(el=>el.onchange=updateCloudSelection);
+   updateCloudSelection();
+   libraryMsg.textContent=cloudLibrary.length+' frame ditemukan. Pilih yang ingin disimpan lokal.';
+  }catch(e){libraryMsg.textContent='Katalog Cloud gagal dimuat: '+e.message;}
+  finally{loadCloud.disabled=false;}
+ };
+ importCloud.onclick=async()=>{
+  const ids=Array.from(libraryList.querySelectorAll('input[data-cloud-frame]:checked')).map(el=>el.dataset.cloudFrame);
+  if(!ids.length)return;
+  const initialEventId=activeEvent()?.id||null;
+  importCloud.disabled=true;loadCloud.disabled=true;
+  libraryMsg.textContent='Mengunduh dan memverifikasi '+ids.length+' frame…';
+  try{
+   const result=await window.kaca.importCloudFrames(ids,initialEventId);
+   if(initialEventId!==(activeEvent()?.id||null))throw Error('Event berubah saat proses impor. Frame lokal sudah tersimpan; buka kembali event semula.');
+   if(pageGeneration!==navigationGeneration)return;
+   settings.frameLayouts=settings.frameLayouts||{};
+   for(const item of result.imported||[]){
+    if(Array.isArray(item.layout?.layoutSlots))
+     settings.frameLayouts[item.local_id]=item.layout.layoutSlots.map((slot,i)=>({
+      x:slot.x,y:slot.y,w:slot.w,h:slot.h,photo_index:Number.isInteger(Number(slot.photo_index))?Number(slot.photo_index):i
+     }));
+   }
+   await saveScopedSettings();
+   await renderFrames();
+   const notice=$('#cloudFrameMessage');
+   if(notice)notice.textContent=(result.imported||[]).length+' frame berhasil disimpan lokal. Pilih frame pada daftar dan tekan Simpan Frame & Layout untuk mengaktifkannya.';
+  }catch(e){libraryMsg.textContent='Sinkronisasi gagal: '+e.message;}
+  finally{loadCloud.disabled=false;updateCloudSelection();}
+ };
  const preview=$('#layoutEditorPreview'),frameImg=$('#framePreviewImage'),layer=$('#slotPreviewLayer');
  const arrange=(n)=>Array.from({length:n},(_,i)=>{const cols=$('#layoutSize').value==='2R Strip'?1:(n===1?1:2),rows=Math.ceil(n/cols),w=86/cols,h=84/rows;return{x:7+(i%cols)*w,y:8+Math.floor(i/cols)*h,w:w-3,h:h-3,photo_index:i};});
  const draw=()=>{const id=$('#savedFrames').value;selectedFrame=id;frameImg.hidden=!id;frameImg.onload=()=>{if(frameImg.naturalWidth&&frameImg.naturalHeight)preview.style.aspectRatio=`${frameImg.naturalWidth}/${frameImg.naturalHeight}`;};frameImg.onerror=()=>{frameImg.hidden=true;$('#layoutStatus').textContent='Pratinjau PNG tidak dapat dimuat. Periksa file frame atau backend.';};frameImg.src=id?`http://127.0.0.1:8765/api/frames/${id}.png?preview=${Date.now()}`:'';if(!id)preview.style.aspectRatio=$('#layoutSize').value==='2R Strip'?'1/3':($('#layoutSize').value==='4R'&&$('#layoutOrientation').value==='portrait'?'2/3':'3/2');$('#slotCount').value=slots.length;drawPreviewOnly();};
