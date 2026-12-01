@@ -4126,6 +4126,36 @@ class Handler(BaseHTTPRequestHandler):
                               'status':manifest.get('status'),'revision':revision,
                               'assets':len(signatures),'created_at':manifest.get('created_at','')})
             return self.send_json({'ok':True,'sessions':items})
+        # Operator gallery: generate a distinct QR for the selected Drive/Web link.
+        # The existing /qr.png route follows the currently preferred share policy,
+        # so it cannot represent both links at the same time.
+        operator_qr_match = re.fullmatch(r'/api/session/([A-Za-z0-9_-]{1,80})/operator-qr\\.png', path)
+        if operator_qr_match:
+            sid = operator_qr_match.group(1)
+            target = parse_qs(urlparse(self.path).query).get('target', [''])[0]
+            if target not in ('drive', 'web'):
+                return self.send_json({'ok':False,'error':'Target QR tidak valid.'}, 400)
+            manifest = read_manifest(sid)
+            if not manifest or manifest.get('status') != 'finished' or manifest.get('local_deleted_at'):
+                return self.send_json({'ok':False,'error':'Sesi tidak tersedia.'}, 404)
+            link = str(manifest.get('drive_url' if target == 'drive' else 'web_url') or '').strip()
+            if not link.startswith(('https://','http://')):
+                return self.send_json({'ok':False,'error':'Link share belum tersedia.'}, 404)
+            try:
+                import io, qrcode
+                image = qrcode.make(link)
+                out = io.BytesIO()
+                image.save(out, format='PNG')
+                payload = out.getvalue()
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/png')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            except Exception as exc:
+                return self.send_json({'ok':False,'error':'Gagal membuat QR: '+str(exc)}, 500)
         if path == '/api/sessions':
             items = []
             try:
