@@ -10,6 +10,9 @@ on:
       - 'tests/session_loading_watchdog_test.js'
       - 'tests/session_lifecycle_stress_test.js'
       - 'tests/filter_text_native_focus_test.js'
+      - 'src/print_text_keyboard.js'
+      - 'tests/print_text_keyboard_final_result_test.js'
+      - 'backend/camera_server.py'
       - '.github/workflows/stability-session-tests.yml'
   workflow_dispatch:
 permissions:
@@ -31,11 +34,14 @@ jobs:
           node --check src/session_lifecycle.js
           node --check tests/session_lifecycle_stress_test.js
           node --check tests/filter_text_native_focus_test.js
+          node --check src/print_text_keyboard.js
+          node --check tests/print_text_keyboard_final_result_test.js
       - name: Session loading and recovery regression
         run: |
           node tests/session_loading_watchdog_test.js
           node tests/session_lifecycle_stress_test.js
           node tests/filter_text_native_focus_test.js
+          node tests/print_text_keyboard_final_result_test.js
       - name: Existing customer flow regression
         run: |
           node tests/camera_recovery_customer_flow_test.js
