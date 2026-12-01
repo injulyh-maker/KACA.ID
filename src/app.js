@@ -989,7 +989,7 @@ let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captu
  }
  const gate=document.createElement('div');gate.className='session-pin-overlay';gate.innerHTML=`<div class="session-pin-card qris-customer-card"><div class="eyebrow2">PEMBAYARAN QRIS</div><h3>${esc(q.merchant_name||'KACA.ID')}</h3><img src="http://127.0.0.1:8765/api/qris/image?v=${Date.now()}" alt="QRIS" style="display:block;max-width:260px;max-height:260px;object-fit:contain;background:white;padding:12px;margin:16px auto;border-radius:12px"><b>Rp ${Number(q.amount||settings.sessionPrice||0).toLocaleString('id-ID')}</b><p>${esc(q.instructions||'Scan QRIS dan tunjukkan bukti pembayaran kepada operator.')}</p><p class="field-help">Sesi hanya dapat dilanjutkan setelah operator memeriksa pembayaran.</p><input type="password" id="qrisOperatorPin" placeholder="PIN operator" inputmode="numeric"><div class="actions"><button type="button" class="btn secondary" data-qris-cancel>Batal</button><button type="button" class="btn" data-qris-approve>Operator: verifikasi & lanjut</button></div><small class="pin-error" id="qrisPinError"></small></div>`;document.body.appendChild(gate);gate.querySelector('[data-qris-cancel]').onclick=()=>gate.remove();gate.querySelector('[data-qris-approve]').onclick=()=>{if(gate.querySelector('#qrisOperatorPin').value!==String(settings.adminPin||'1234')){gate.querySelector('#qrisPinError').textContent='PIN operator salah.';return;}gate.remove();selectedTransactionMethod='qris_manual';redeemedVoucherCode='';transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));void showPreparedFrameStep();};return;}transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));void showPreparedFrameStep();}catch(e){alert(e.message);}});
  const getFrameLayout=(frameId)=>{const saved=frameId&&(settings.frameLayouts&&settings.frameLayouts[frameId]);if(Array.isArray(saved)&&saved.length)return saved.map(v=>({...v}));if(String(frameId||'')===String(settings.frameId||'')&&Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length)return settings.layoutSlots.map(v=>({...v}));return [];};
- const flowFrames=await api('/api/frames').catch(err=>({frames:[],loadError:err.message||String(err)}));const availableFrames=(flowFrames.frames||[]).filter(f=>f.enabled!==false && f.active!==false && f.media_mode!=='video' && frameBelongsToCurrentEvent(f));const configuredPhotoFrame=availableFrames.find(f=>f.id===settings.frameId)||availableFrames[0];const activeFrameList=availableFrames;let chosenFrameId=configuredPhotoFrame?.id||'';const frameGrid=$('#flowFrameGrid');const refreshChosenFrameInfo=()=>{const preview=$('#flowFramePreviewImage');if(preview&&chosenFrameId){preview.onload=()=>{};preview.onerror=()=>{$('#flowFrameStatus').textContent='Preview frame gagal dimuat; coba pilih ulang.';};preview.src=`http://127.0.0.1:8765/api/frames/${chosenFrameId}.png`;preview.hidden=false;}else if(preview){preview.removeAttribute('src');preview.hidden=true;}};frameGrid.innerHTML=activeFrameList.map(f=>`<button class="flow-frame-choice ${chosenFrameId===f.id?'chosen':''}" data-frame-id="${f.id}" aria-label="Pilih frame"><img loading="eager" decoding="async" src="http://127.0.0.1:8765/api/frames/${f.id}.png" alt="Frame"></button>`).join('')||( '<div class="empty">Belum ada frame PNG aktif. Tambahkan frame melalui menu Frame & Layout.</div>');const frameNextButton=$('#flowFrameNext');frameNextButton.disabled=!chosenFrameId||!activeFrameList.length;// Photo mode intentionally retains customer Frame Selection; video mode skips it.
+ const flowFrames=await api('/api/frames').catch(err=>({frames:[],loadError:err.message||String(err)}));const availableFrames=(flowFrames.frames||[]).filter(f=>f.enabled!==false && f.active!==false && f.media_mode!=='video' && frameBelongsToCurrentEvent(f));const configuredPhotoFrame=availableFrames.find(f=>f.id===settings.frameId)||availableFrames[0];const activeFrameList=availableFrames;let chosenFrameId=configuredPhotoFrame?.id||'';const frameGrid=$('#flowFrameGrid');const refreshChosenFrameInfo=()=>{const preview=$('#flowFramePreviewImage');if(preview&&chosenFrameId){preview.onload=()=>{};preview.onerror=()=>{$('#flowFrameStatus').textContent='Preview frame gagal dimuat; coba pilih ulang.';};preview.src=`http://127.0.0.1:8765/api/frames/${chosenFrameId}.png`;preview.hidden=false;}else if(preview){preview.removeAttribute('src');preview.hidden=true;}};frameGrid.innerHTML=activeFrameList.map(f=>`<button class="flow-frame-choice ${chosenFrameId===f.id?'chosen':''}" data-frame-id="${f.id}" aria-label="Pilih frame"><img loading="lazy" decoding="async" data-src="http://127.0.0.1:8765/api/frames/${f.id}.png" alt="Frame ${esc(f.name||f.id)}"></button>`).join('')||( '<div class="empty">Belum ada frame PNG aktif. Tambahkan frame melalui menu Frame & Layout.</div>');const frameNextButton=$('#flowFrameNext');frameNextButton.disabled=!chosenFrameId||!activeFrameList.length;// Photo mode intentionally retains customer Frame Selection; video mode skips it.
 frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
  chosenFrameId=card.dataset.frameId;
  frameGrid.querySelectorAll('.flow-frame-choice').forEach(el=>el.classList.toggle('chosen',el===card));
@@ -999,8 +999,13 @@ frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
  const name=$('#flowFramePreviewName');if(name)name.textContent=selected?.name||'Frame Terpilih';
  const note=$('#flowFrameNotice');if(note)note.textContent='Frame '+(selected?.name||chosenFrameId)+' dipilih. Tekan LANJUT untuk memulai foto.';
 });refreshChosenFrameInfo();
- // Preload *every* enabled frame before step 2 is shown. Hidden lazy images
-// are not dependable here; decode using Image() and show measured progress.
+ // Large cloud frame libraries must not all be decoded before entering a session.
+ // Only the selected frame is a prerequisite; visible thumbnails load lazily.
+ const frameObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{if(entry.isIntersecting){const img=entry.target;if(img.dataset.src&&!img.src){img.src=img.dataset.src;delete img.dataset.src;}frameObserver.unobserve(img);}});
+ },{rootMargin:'160px'}):null;
+ frameGrid.querySelectorAll('img[data-src]').forEach(img=>{if(frameObserver)frameObserver.observe(img);else{img.src=img.dataset.src;delete img.dataset.src;}});
+ // Preview can retry independently, without blocking the entire frame library.
 let frameReadyPromise=null,frameLoadRunning=false,frameLoadedCount=0,framePreloadedSuccessfully=false;
 const frameLoadingLabel=$('#flowSlideLoadingText'),frameRetry=$('#flowFrameRetry'),frameProgress=$('#flowFrameLoadProgress'),frameBar=$('#flowFrameLoadBar');
 const updateFrameLoading=(done,total,message)=>{
@@ -1024,49 +1029,20 @@ const checkFrameImage=(f,retry=0)=>new Promise(resolve=>{
   image.src=`http://127.0.0.1:8765/api/frames/${encodeURIComponent(f.id)}.png${retry?'?retry='+Date.now():''}`;
 });
 const preloadAllFrames=()=>{
-  if(frameReadyPromise)return frameReadyPromise;
-  frameReadyPromise=(async()=>{
-    if(!activeFrameList.length)return {ok:false,missing:['Belum ada frame foto aktif. Tambahkan melalui Pengaturan Frame.']};
-    let cursor=0,done=0;const missing=[];
-    updateFrameLoading(0,activeFrameList.length);
-    const worker=async()=>{
-      while(cursor<activeFrameList.length){
-        const f=activeFrameList[cursor++];
-        let ok=await checkFrameImage(f);
-        if(!ok)ok=await checkFrameImage(f,1);
-        if(!ok)missing.push(String(f.id));
-        done++;updateFrameLoading(done,activeFrameList.length,
-          `Menyiapkan frame ${done} dari ${activeFrameList.length}…`);
-      }
-    };
-    await Promise.all(Array.from({length:Math.min(4,activeFrameList.length)},()=>worker()));
-    if(missing.length)return {ok:false,missing};
-    // Do not reveal the frame page until the actual card images are decoded.
-    const cardImages=[...frameGrid.querySelectorAll('img')];
-    const decoded=await Promise.all(cardImages.map(im=>new Promise(resolve=>{
-      im.loading='eager';im.decoding='async';
-      if(im.complete&&im.naturalWidth>0){
-        Promise.resolve(typeof im.decode==='function'?im.decode():null).then(()=>resolve(true)).catch(()=>resolve(false));return;
-      }
-      let settled=false;
-      const timer=setTimeout(()=>finish(false),8500);
-      const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);im.removeEventListener('load',onLoad);im.removeEventListener('error',onError);resolve(ok);};
-      const onLoad=()=>{if(im.naturalWidth>0){
-        Promise.resolve(typeof im.decode==='function'?im.decode():null).then(()=>finish(true)).catch(()=>finish(false));
-      }else finish(false);};
-      const onError=()=>finish(false);
-      im.addEventListener('load',onLoad);im.addEventListener('error',onError);
-      // A hidden eager image may have received a transient 503 *before* the
-      // separate preload succeeded. Retry that specific DOM card now.
-      if(im.complete && !im.naturalWidth){
-        const baseUrl=im.src.split('?')[0];
-        im.src=baseUrl+'?retryCard='+Date.now();
-      }
-    })));
-    const unavailable=activeFrameList.filter((_,i)=>!decoded[i]).map(f=>String(f.id));
-    return {ok:unavailable.length===0,missing:unavailable};
-  })();
-  return frameReadyPromise;
+ if(frameReadyPromise)return frameReadyPromise;
+ frameReadyPromise=(async()=>{
+   if(!activeFrameList.length)return {ok:false,missing:['Belum ada frame aktif']};
+   updateFrameLoading(0,1,'Memeriksa frame terpilih…');
+   // Do not decode all 21+ cloud frames into memory. One active frame is enough
+   // to allow capture; remaining thumbnails are rendered on demand.
+   const current=activeFrameList.find(f=>f.id===chosenFrameId)||activeFrameList[0];
+   let ok=await checkFrameImage(current);
+   if(!ok)ok=await checkFrameImage(current,1);
+   updateFrameLoading(1,1,ok?'Frame pilihan siap.':'Frame pilihan gagal dimuat.');
+   // Even an unavailable frame is recoverable: allow selecting another frame.
+   return {ok:true,missing:ok?[]:[String(current.id)]};
+ })().finally(()=>{frameReadyPromise=null;});
+ return frameReadyPromise;
 };
 const showPreparedFrameStep=async()=>{
   if(frameLoadRunning||root!==$('#content'))return;
@@ -1087,6 +1063,7 @@ const showPreparedFrameStep=async()=>{
     }
     framePreloadedSuccessfully=true;
     setFlowStep(2);
+    if(result.missing.length){const notice=$('#flowFrameStatus');if(notice)notice.textContent='Frame pilihan gagal dimuat. Pilih frame lain atau Coba Muat Frame Lagi.';}
     hideFlowSlideLoading();
     if(frameProgress)frameProgress.hidden=true;
     if(frameRetry)frameRetry.hidden=true;
@@ -1103,7 +1080,9 @@ if(frameRetry)frameRetry.onclick=showPreparedFrameStep;
 // Preloading begins as part of the post-dashboard gate below; never expose
 // the transaction slide (or the frame slide) while frame assets are pending.
 const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(settings.activeCameraAngle||0);angleSwitch.classList.toggle('camera-two-active',angle===1);angleSwitch.setAttribute('aria-checked',angle===1?'true':'false');angleSwitch.title=angle===1?'Kamera 2 aktif — tekan untuk Kamera 1':'Kamera 1 aktif — tekan untuk Kamera 2';};if(settings.multicamEnabled){angleSwitch.hidden=false;angleSwitch.disabled=!settings.multicamCamera2Ready;}else angleSwitch.hidden=true;syncAngleSwitch();angleSwitch.onclick=async()=>{if(angleSwitch.disabled)return;try{const angle=Number(settings.activeCameraAngle||0)===0?1:0;if(angle===1&&!settings.multicamCamera2Ready)throw new Error('Kamera 2 belum siap. Periksa pengaturan MultiCam.');angleSwitch.disabled=true;await api('/api/camera/angle',{method:'POST',body:JSON.stringify({angle})});settings.activeCameraAngle=angle;await saveScopedSettings();syncAngleSwitch();live.src=`http://127.0.0.1:8765/${angle===1?'api/stream-secondary.mjpg':'api/stream.mjpg'}?angle=${Date.now()}`;applyPhotoAngleOrientation();status.textContent=`${angle===0?'Kamera 1':'Kamera 2'} aktif.`;}catch(e){status.textContent='Gagal mengganti kamera: '+e.message;}finally{angleSwitch.disabled=!settings.multicamEnabled||!settings.multicamCamera2Ready&&Number(settings.activeCameraAngle||0)===0;}};
- $cap('#flowStart').onclick=()=>{void showPreparedFrameStep();};const beginConfiguredPhotoSession=async()=>{const btn=$('#flowFrameNext');if(btn.disabled)return;if(!chosenFrameId){status.textContent='Belum ada frame PNG aktif. Tambahkan frame terlebih dahulu.';return;}btn.disabled=true;btn.textContent='MENYIAPKAN KAMERA…';const frameNotice=$('#flowFrameStatus');if(frameNotice)frameNotice.textContent='Mengaktifkan kamera dan menyiapkan sesi…';try{const previousFrameId=settings.frameId||'';const selectedLayout=getFrameLayout(chosenFrameId);settings.frameId=chosenFrameId;if(selectedLayout.length){settings.layoutSlots=selectedLayout;settings.frameSlots=String(selectedLayout.length);}else if(String(chosenFrameId||'')!==String(previousFrameId)){settings.layoutSlots=[];}await saveScopedSettings();await ensureCaptureCamera();if(typeof start.onclick!=='function')throw new Error('Handler sesi belum siap.');start.dataset.lastError='';await start.onclick();if(!session)throw new Error(start.dataset.lastError||$cap('#captureStatus')?.textContent||'Backend belum mengonfirmasi sesi aktif.');const recoveredButton=$('#kacaRecoverCameraNow');if(recoveredButton)recoveredButton.remove();setFlowStep(3);take.hidden=false;status.textContent='Sesi aktif. Tekan AMBIL FOTO untuk mengambil foto.';if(frameNotice)frameNotice.textContent='Kamera siap. Sesi pemotretan dimulai.';}catch(e){if(frameNotice)frameNotice.textContent='Tidak dapat melanjutkan: '+e.message;status.textContent='Tidak dapat melanjutkan: '+e.message;if(frameLoadingLabel)frameLoadingLabel.textContent='Kamera belum siap: '+e.message;if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Coba Lagi';frameRetry.onclick=()=>{captureCameraReady=false;void beginConfiguredPhotoSession();};}
+ $cap('#flowStart').onclick=()=>{void showPreparedFrameStep();};const beginConfiguredPhotoSession=async()=>{const btn=$('#flowFrameNext');if(btn.disabled)return;if(!chosenFrameId){status.textContent='Belum ada frame PNG aktif. Tambahkan frame terlebih dahulu.';return;}btn.disabled=true;btn.textContent='MENYIAPKAN KAMERA…';const frameNotice=$('#flowFrameStatus');if(frameNotice)frameNotice.textContent='Mengaktifkan kamera dan menyiapkan sesi…';try{
+ const chosen=activeFrameList.find(f=>f.id===chosenFrameId);
+ if(!chosen || !(await checkFrameImage(chosen)))throw new Error('Frame yang dipilih gagal dimuat. Pilih frame lain atau periksa file PNG.');const previousFrameId=settings.frameId||'';const selectedLayout=getFrameLayout(chosenFrameId);settings.frameId=chosenFrameId;if(selectedLayout.length){settings.layoutSlots=selectedLayout;settings.frameSlots=String(selectedLayout.length);}else if(String(chosenFrameId||'')!==String(previousFrameId)){settings.layoutSlots=[];}await saveScopedSettings();await ensureCaptureCamera();if(typeof start.onclick!=='function')throw new Error('Handler sesi belum siap.');start.dataset.lastError='';await start.onclick();if(!session)throw new Error(start.dataset.lastError||$cap('#captureStatus')?.textContent||'Backend belum mengonfirmasi sesi aktif.');const recoveredButton=$('#kacaRecoverCameraNow');if(recoveredButton)recoveredButton.remove();setFlowStep(3);take.hidden=false;status.textContent='Sesi aktif. Tekan AMBIL FOTO untuk mengambil foto.';if(frameNotice)frameNotice.textContent='Kamera siap. Sesi pemotretan dimulai.';}catch(e){if(frameNotice)frameNotice.textContent='Tidak dapat melanjutkan: '+e.message;status.textContent='Tidak dapat melanjutkan: '+e.message;if(frameLoadingLabel)frameLoadingLabel.textContent='Kamera belum siap: '+e.message;if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Coba Lagi';frameRetry.onclick=()=>{captureCameraReady=false;void beginConfiguredPhotoSession();};}
  const existingRecovery=$('#kacaRecoverCameraNow');
  const cameraRecovery=existingRecovery||document.createElement('button');
  cameraRecovery.id='kacaRecoverCameraNow';cameraRecovery.type='button';cameraRecovery.className='btn secondary';
