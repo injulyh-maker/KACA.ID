@@ -4129,7 +4129,7 @@ class Handler(BaseHTTPRequestHandler):
         # Operator gallery: generate a distinct QR for the selected Drive/Web link.
         # The existing /qr.png route follows the currently preferred share policy,
         # so it cannot represent both links at the same time.
-        operator_qr_match = re.fullmatch(r'/api/session/([A-Za-z0-9_-]{1,80})/operator-qr\\.png', path)
+        operator_qr_match = re.fullmatch(r'/api/session/([A-Za-z0-9_-]{1,80})/operator-qr\.png', path)
         if operator_qr_match:
             sid = operator_qr_match.group(1)
             target = parse_qs(urlparse(self.path).query).get('target', [''])[0]
