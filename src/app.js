@@ -83,7 +83,7 @@ async function renderAppearance(){
  $('#content').innerHTML=`<div class="panel dash-settings-panel"><div class="eyebrow2">KACA STUDIO / DASHBOARD</div><h3>Pengaturan Tampilan Dasbor</h3><p class="muted">Atur identitas, latar, warna, dan lima foto thumbnail yang tampil bergulir pada halaman awal.</p>
  <div class="form-grid">
  <div class="field"><label>Tulisan KACA Studio di Dashboard (bebas diedit)</label><input id="dashTitleInput" value="${(settings.dashboardTitle||'KACA Studio').replaceAll('"','&quot;')}"></div>
- <div class="field"><label>PIN Admin / Operator</label><input id="dashPinInput" type="password" inputmode="numeric" value="${(settings.adminPin||'1234').replaceAll('"','&quot;')}" placeholder="Minimal 4 digit"><small class="field-help">PIN awal: 1234. Segera ganti setelah instalasi.</small></div>
+ <div class="field"><label>PIN Admin / Operator</label><input id="dashPinInput" type="password" inputmode="numeric" value="${esc(settings.adminPin||'')}" placeholder="Atur PIN 4–8 angka jika diaktifkan"><small class="field-help">PIN nonaktif pada instalasi baru; atur melalui Pengaturan Umum.</small></div>
  <div class="field"><label>Warna tombol MULAI</label><input id="dashAccentInput" type="color" value="${settings.dashboardAccent||'#D23A2B'}"></div>
  <div class="field"><label>Warna panel preview</label><input id="dashSurfaceInput" type="color" value="${settings.dashboardSurface||'#FFFFFF'}"></div>
  <div class="field"><label>Warna teks judul</label><input id="dashInkInput" type="color" value="${settings.dashboardInk||'#171717'}"></div>
@@ -117,7 +117,7 @@ async function renderAppearance(){
  $('#addDashPhotos').onclick=async()=>{const a=await window.kaca.chooseDashboardAssets('photos');if(a?.length){settings.dashboardPhotos=[...(settings.dashboardPhotos||[]),...a].slice(0,30);await renderAppearance();$('#dashSettingsStatus').textContent='Foto ditambahkan. Simpan Tampilan untuk menerapkan perubahan.';}};
  document.querySelectorAll('[data-photo-remove]').forEach(b=>b.onclick=async()=>{settings.dashboardPhotos.splice(Number(b.dataset.photoRemove),1);await renderAppearance();});
  document.querySelectorAll('[data-photo-up],[data-photo-down]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.photoUp??b.dataset.photoDown),j=b.hasAttribute('data-photo-up')?i-1:i+1;const a=settings.dashboardPhotos;[a[i],a[j]]=[a[j],a[i]];await renderAppearance();});
- $('#saveDashAppearance').onclick=async()=>{const pin=$('#dashPinInput').value.trim();if(!/^\d{4,8}$/.test(pin)){alert('PIN harus terdiri dari 4–8 angka.');return;}settings.dashboardTitle=$('#dashTitleInput').value.trim()||'KACA Studio';settings.adminPin=pin;settings.dashboardAccent=$('#dashAccentInput').value;settings.dashboardSurface=$('#dashSurfaceInput').value;settings.dashboardInk=$('#dashInkInput').value;settings.dashboardTheme=$('#dashThemeInput').value;applyAppTheme();await saveScopedSettings();$('#dashSettingsStatus').textContent='Pengaturan tampilan berhasil disimpan.';};
+ $('#saveDashAppearance').onclick=async()=>{const pin=$('#dashPinInput').value.trim();if(settings.adminPinEnabled===true&&!/^\d{4,8}$/.test(pin)){alert('PIN aktif harus berisi 4–8 angka.');return;}settings.dashboardTitle=$('#dashTitleInput').value.trim()||'KACA Studio';settings.adminPin=pin;settings.dashboardAccent=$('#dashAccentInput').value;settings.dashboardSurface=$('#dashSurfaceInput').value;settings.dashboardInk=$('#dashInkInput').value;settings.dashboardTheme=$('#dashThemeInput').value;applyAppTheme();await saveScopedSettings();$('#dashSettingsStatus').textContent='Pengaturan tampilan berhasil disimpan.';};
  const uiDefs={dashboard:[['brand','Logo & judul'],['preview','Layar preview'],['actions','Tombol Photo / Video'],['gallery','Galeri foto']],preview:[['header','Judul sesi'],['camera','Preview kamera'],['controls','Tombol pemotretan'],['gallery','Galeri foto sesi']],frame:[['header','Judul pemilihan frame'],['cards','Kartu frame'],['actions','Tombol lanjut']],filter:[['header','Judul filter'],['preview','Preview foto'],['cards','Kartu filter'],['actions','Tombol lanjut']],result:[['header','Judul hasil'],['photo','Foto hasil'],['actions','Tombol simpan / cetak']]};
  const uiDefault={dashboard:{brand:[12,8,76,8,'#d8b56a'],preview:[10,32,80,42,'#202024'],actions:[18,72,64,8,'#d23a2b'],gallery:[8,92,84,22,'#202024']},preview:{header:[8,5,84,12,'#d8b56a'],camera:[10,22,80,48,'#080809'],controls:[18,74,64,13,'#d23a2b'],gallery:[8,89,84,8,'#202024']},frame:{header:[8,5,84,12,'#d8b56a'],cards:[8,24,84,55,'#202024'],actions:[22,84,56,12,'#d23a2b']},filter:{header:[8,5,84,12,'#d8b56a'],preview:[8,22,100,60,'#080809'],cards:[60,24,100,55,'#202024'],actions:[22,84,56,12,'#d23a2b']},result:{header:[8,5,84,12,'#d8b56a'],photo:[20,20,100,58,'#080809'],actions:[8,82,84,13,'#d23a2b']}};
  let uiScreen='dashboard',uiSelected='preview';settings.uiDesigner=settings.uiDesigner||{};let uiDesignerDraft=JSON.parse(JSON.stringify(settings.uiDesignerApplied||{}));
@@ -188,6 +188,7 @@ function applyAppTheme(){
  root.setProperty('--kaca-preview-width',(Number(settings.uiPreviewWidth??100))+'%');root.setProperty('--kaca-preview-height',(Number(settings.uiPreviewHeight??260))+'px');root.setProperty('--kaca-preview-x',(Number(settings.uiPreviewX??0))+'px');root.setProperty('--kaca-preview-y',(Number(settings.uiPreviewY??0))+'px');root.setProperty('--kaca-logo-size',(Number(settings.uiLogoSize??84))+'px');root.setProperty('--kaca-logo-x',(Number(settings.uiLogoX??0))+'px');root.setProperty('--kaca-logo-y',(Number(settings.uiLogoY??0))+'px');root.setProperty('--kaca-button-scale',String(Number(settings.uiButtonScale??100)/100));root.setProperty('--kaca-button-x',(Number(settings.uiButtonX??0))+'px');root.setProperty('--kaca-button-y',(Number(settings.uiButtonY??0))+'px');root.setProperty('--kaca-result-width',(Number(settings.uiResultWidth??100))+'%');root.setProperty('--kaca-result-height',(Number(settings.uiResultHeight??420))+'px');root.setProperty('--kaca-frame-card-scale',String(Number(settings.uiFrameScale??100)/100));root.setProperty('--kaca-filter-card-scale',String(Number(settings.uiFilterScale??100)/100));root.setProperty('--kaca-preview-bg',settings.uiPreviewBg||'#050506');applyUiDesignerTheme();root.setProperty('--kaca-preview-alpha',(Number(settings.uiPreviewAlpha??100))+'%');root.setProperty('--kaca-result-alpha',(Number(settings.uiResultAlpha??100))+'%');
 }
 function openAdminPin(){
+ if(settings.adminPinEnabled!==true && !(settings.adminPinEnabled===undefined && /^\d{4,8}$/.test(String(settings.adminPin||'')))){void go('appearance');return;}
  document.querySelectorAll('.admin-pin-overlay').forEach(node=>node.remove());
  if(typeof closeKacaKeyboard==='function')closeKacaKeyboard();
  const overlay=document.createElement('div');overlay.className='admin-pin-overlay';
@@ -199,7 +200,7 @@ function openAdminPin(){
  const esc=e=>{if(e.key==='Escape'){e.stopPropagation();close();}};
  document.addEventListener('keydown',esc,true);
  const focus=()=>{if(!closed&&overlay.isConnected){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);}};
- const submit=()=>{if(input.value===String(settings.adminPin||'1234')){close();void go('appearance');}else{overlay.querySelector('#adminPinError').textContent='PIN tidak sesuai. Coba lagi.';input.value='';focus();}};
+ const submit=()=>{if(input.value===String(settings.adminPin||'')){close();void go('appearance');}else{overlay.querySelector('#adminPinError').textContent='PIN tidak sesuai. Coba lagi.';input.value='';focus();}};
  overlay.querySelector('form').onsubmit=e=>{e.preventDefault();submit();};
  overlay.querySelectorAll('[data-admin-digit]').forEach(btn=>btn.onclick=()=>{const key=btn.dataset.adminDigit;if(key==='Hapus')input.value='';else if(key==='⌫')input.value=input.value.slice(0,-1);else input.value=(input.value+key).slice(0,8);input.dispatchEvent(new Event('input',{bubbles:true}));overlay.querySelector('#adminPinError').textContent='';focus();});
  overlay.querySelector('[data-pin-cancel]').onclick=close;
@@ -379,6 +380,26 @@ async function renderGeneralSettings(){
   bounded('/api/cameras',{cameras:[],scan_done:false})
  ]);
  if(pageGeneration!==navigationGeneration)return;
+
+ const printPinPanel=document.createElement('section');printPinPanel.className='panel';
+ printPinPanel.innerHTML=`<div class="eyebrow2">KACA.ID / FITUR PELANGGAN</div>
+ <h3>Teks Foto Cetak</h3><p class="muted">Pelanggan dapat menulis teks saat memilih filter, mengatur jenis font, warna, ukuran, dan posisi langsung pada frame. Hasil ikut tercetak dalam JPG.</p>
+ <label class="frame-enable-check"><input id="customerPrintTextEnabled" type="checkbox" ${settings.customerPrintTextEnabled===true?'checked':''}> Aktifkan editor teks pada slide Pilih Filter</label>
+ <h3 style="margin-top:20px">PIN Menu Pengaturan</h3>
+ <label class="frame-enable-check"><input id="adminPinEnabled" type="checkbox" ${(settings.adminPinEnabled===true||(settings.adminPinEnabled===undefined&&/^\\d{4,8}$/.test(String(settings.adminPin||''))))?'checked':''}> Wajibkan PIN sebelum membuka menu pengaturan</label>
+ <div class="field"><label>PIN 4–8 angka (jika diaktifkan)</label><input id="adminPinGeneral" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" value="${esc(settings.adminPin||'')}"></div>
+ <div class="actions"><button type="button" class="btn" id="savePrintPin">Simpan Fitur</button></div><div class="notice" id="printPinStatus">PIN nonaktif jika belum pernah disetel.</div>`;
+ $('#content').prepend(printPinPanel);
+ printPinPanel.querySelector('#savePrintPin').onclick=async()=>{
+  const enabled=printPinPanel.querySelector('#adminPinEnabled').checked;
+  const pin=printPinPanel.querySelector('#adminPinGeneral').value.trim();
+  if(enabled&&!/^\\d{4,8}$/.test(pin)){printPinPanel.querySelector('#printPinStatus').textContent='PIN harus terdiri dari 4–8 angka.';return;}
+  settings.adminPinEnabled=enabled;
+  if(enabled)settings.adminPin=pin;
+  settings.customerPrintTextEnabled=printPinPanel.querySelector('#customerPrintTextEnabled').checked;
+  await saveScopedSettings();
+  printPinPanel.querySelector('#printPinStatus').textContent='Fitur tersimpan. PIN '+(enabled?'aktif':'nonaktif')+'.';
+ };
  // Do not block the settings screen while Windows enumerates cameras. The explicit
  // camera detection controls below can refresh the list after the screen is visible.
  const opts=(cameras.cameras||[]).map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
