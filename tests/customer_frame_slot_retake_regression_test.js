@@ -10,6 +10,8 @@ assert(app.includes('const loadThumbCard=(img)=>new Promise(resolve=>'));
 assert(app.includes('await Promise.all(Array.from({length:Math.min(3,frameImageCards.length)}'));
 assert(app.includes('updateFrameLoading(done,frameImageCards.length'));
 assert(app.includes("img.loading='eager'"), 'All thumbnail cards must finish loading before frame selection');
+assert(app.includes('if(img.complete&&img.naturalWidth>0){resolve(true);return;}'), 'Already-loaded thumbnails must be reused across flow steps');
+assert(app.includes('img.dataset.frameSource=url'), 'Failed cards must remain retryable');
 assert(app.includes("img.onload=()=>"), 'Card load readiness required');
 assert(app.includes('photoIndex:selectionMode?i:'), 'Timed preview must map each visual slot independently');
 assert(app.includes('photo_index:selectionMode?i:'), 'Printed composition must preserve per-slot selections');
