@@ -16,6 +16,7 @@ except Exception as exc:
     cv2 = None
 
 HOST, PORT = '127.0.0.1', 8765
+FRAME_THUMBNAIL_DECODE_LOCK = threading.Lock()  # Serialize large PNG decoding to protect RAM.
 state_lock = threading.RLock()
 capture_lock = threading.RLock()
 state = {
@@ -3961,7 +3962,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 from PIL import Image,ImageOps
                 import io
-                with Image.open(fp) as img:
+                with FRAME_THUMBNAIL_DECODE_LOCK, Image.open(fp) as img:
                     width,height=img.size
                     if width<1 or height<1 or width*height>60000000:
                         return self.send_json({'ok':False,'error':'Dimensi frame melewati batas aman.'},422)
