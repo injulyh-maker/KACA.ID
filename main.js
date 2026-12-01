@@ -71,6 +71,14 @@ process.on('unhandledRejection', reason => { writeAppLog('error', reason?.stack 
 ipcMain.on('app:renderer-log', (_event, entry) => { if(entry && typeof entry.message==='string') writeAppLog(entry.level||'error', `[renderer] ${entry.message}`); });
 // Operator-initiated camera service recovery. Never kill an active photo session
 // unless the operator explicitly approves it when the service is unresponsive.
+// Read-only probe: never kills a camera process or interrupts a customer session.
+ipcMain.handle('camera:backend-health',async()=>{
+  const state=await readBackendHealth();
+  return {ok:Boolean(state&&state.backend_protocol===3&&state.app_version===app.getVersion()),
+    running:Boolean(state),pid:state?.pid||null,
+    message:state?'Backend terdeteksi.':'Backend tidak merespons.',
+    recoveryBusy:backendRestarting||Boolean(backendRestartTimer)};
+});
 ipcMain.handle('camera:recover-backend',async (_event,confirmUnknown=false)=>{
   if(appClosing||backendRestarting)throw new Error('Pemulihan kamera sedang berjalan.');
   const health=await readBackendHealth();
