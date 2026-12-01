@@ -38,5 +38,6 @@ assert(s.includes("img.dataset.renderStamp!==finalRevision"));
 assert(s.includes("livePlaceholderImage.dataset.renderStamp!==finalRevision"));
 assert(s.includes("st.print_text_expected&&!st.print_text_rendered"));
 assert(s.includes("print_text:getFinalPrintText()"));
+assert(s.includes('if(payload.print_text?.text&&(!printStatus.print_text_expected||!printStatus.print_text_rendered))'),'Printing must be blocked until final text is on JPG');
 assert(backend.includes("session['print_text_rendered']=_paint_print_text"));
 console.log('PRINT TEXT KEYBOARD AND FINAL JPG REVISION CONTRACT: PASS');
