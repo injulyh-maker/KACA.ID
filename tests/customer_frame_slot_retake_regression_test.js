@@ -6,6 +6,9 @@ const workflow=fs.readFileSync('.github/workflows/build-windows-installer.yml','
 // Regression: 21 cloud frames must not block customer entry; only selected frame is checked.
 assert(app.includes("loading=\"lazy\" decoding=\"async\" data-src="));
 assert(app.includes('IntersectionObserver'));
+assert(app.includes('/thumbnail.jpg'), 'Frame cards must use thumbnail endpoint');
+assert(server.includes('FRAME_THUMBNAIL_DECODE_LOCK'), 'Frame decode must be memory bounded');
+assert(server.includes('img.thumbnail((230,380)'), 'Frame preview must be downscaled');
 assert(app.includes('const current=activeFrameList.find(f=>f.id===chosenFrameId)'));
 assert(!app.includes('await Promise.all(Array.from({length:Math.min(4,activeFrameList.length)}'));
 assert(app.includes('return {ok:true,missing:ok?[]:[String(current.id)]}'));
