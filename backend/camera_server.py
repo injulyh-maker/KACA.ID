@@ -3953,7 +3953,7 @@ class Handler(BaseHTTPRequestHandler):
         # consume hundreds of MB when a customer has 20+ imported cloud frames.
         # Decode one frame only per request, scale immediately and never cache
         # the original full-resolution bytes in the Electron gallery.
-        frame_thumb_match=re.fullmatch(r'/api/frames/([a-f0-9]{12,32})/thumbnail\\.jpg',path)
+        frame_thumb_match=re.fullmatch(r'/api/frames/([a-f0-9]{12,32})/thumbnail\.jpg',path)
         if frame_thumb_match:
             fid=frame_thumb_match.group(1)
             fp=os.path.join(FRAMES_DIR,fid+'.png')
