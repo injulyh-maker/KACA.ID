@@ -1229,35 +1229,58 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Windows kiosk mode: CSS/DOM focus alone can show a caret while the
-  // BrowserWindow webContents still lacks native keyboard focus.
-  // Restore foreground keyboard focus on the user's direct interaction only.
-  const focusPrintTextField=()=>{
+  // The first click can display a caret without the Electron webContents
+  // having native Windows keyboard focus. Native focus is asynchronous, so
+  // DOM focus must be restored *after* its acknowledged completion.
+  let printFocusRequest=0;
+  let printFocusPending=false;
+  const focusPrintTextField=async()=>{
     const field=$('#kacaPrintText');
     if(!field||field.disabled||field.readOnly||!field.isConnected)return;
-    try{window.focus();}catch(_){}
-    if(typeof window.kaca?.focusTextEntry==='function'){
-      try{window.kaca.focusTextEntry();}catch(_){}
+    const request=++printFocusRequest;
+    if(printFocusPending)return;
+    printFocusPending=true;
+    try{
+      if(typeof window.kaca?.focusTextEntry==='function'){
+        const focusResult=await window.kaca.focusTextEntry();
+        if(!focusResult?.ok){
+          console.warn('[KACA_PRINT_TEXT_NATIVE_FOCUS]',focusResult?.reason||'not focused');
+        }
+      }
+    }catch(err){
+      console.warn('[KACA_PRINT_TEXT_NATIVE_FOCUS]',err?.message||String(err));
+    }finally{
+      printFocusPending=false;
     }
-    try{field.focus({preventScroll:true});}catch(_){field.focus();}
+    if(request!==printFocusRequest||root!==$('#content')||!field.isConnected||flowStep!==4)return;
+    // The next animation frame is *after* Electron's native window focus.
+    requestAnimationFrame(()=>{
+      if(request!==printFocusRequest||root!==$('#content')||!field.isConnected||flowStep!==4)return;
+      try{field.focus({preventScroll:true});}catch(_){field.focus();}
+      if(document.activeElement!==field){
+        console.warn('[KACA_PRINT_TEXT_DOM_FOCUS] Keyboard target was not focused.');
+      }
+    });
   };
   textControls.addEventListener('pointerdown',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText')focusPrintTextField();
+    if(field.id==='kacaPrintText'){
+      // Let Chromium finish the click naturally, then reconcile with Windows.
+      void focusPrintTextField();
+    }
   },{capture:true});
   textControls.addEventListener('click',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText')focusPrintTextField();
-  });
-  $('#kacaPrintText')?.addEventListener('focus',()=>{
-    if(typeof window.kaca?.focusTextEntry==='function'){
-      try{window.kaca.focusTextEntry();}catch(_){}
+    if(field.id==='kacaPrintText'&&!printFocusPending&&document.activeElement!==field){
+      void focusPrintTextField();
     }
   });
+  // No IPC from the 'focus' event: that previously risked a focus feedback loop.
+  // Keep normal IME, physical keyboard, touch keyboard and composition events intact.
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
