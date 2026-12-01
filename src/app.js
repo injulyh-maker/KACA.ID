@@ -1148,16 +1148,35 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Reassert focus on the real field, especially after frame canvas pointer
-  // interaction on touchscreens. Do not prevent the native click or keyboard.
+  // Windows kiosk mode: CSS/DOM focus alone can show a caret while the
+  // BrowserWindow webContents still lacks native keyboard focus.
+  // Restore foreground keyboard focus on the user's direct interaction only.
+  const focusPrintTextField=()=>{
+    const field=$('#kacaPrintText');
+    if(!field||field.disabled||field.readOnly||!field.isConnected)return;
+    try{window.focus();}catch(_){}
+    if(typeof window.kaca?.focusTextEntry==='function'){
+      try{window.kaca.focusTextEntry();}catch(_){}
+    }
+    try{field.focus({preventScroll:true});}catch(_){field.focus();}
+  };
   textControls.addEventListener('pointerdown',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText')requestAnimationFrame(()=>{
-      if(field.isConnected)field.focus({preventScroll:true});
-    });
+    if(field.id==='kacaPrintText')focusPrintTextField();
   },{capture:true});
+  textControls.addEventListener('click',event=>{
+    const field=event.target.closest('input,select,textarea');
+    if(!field)return;
+    event.stopPropagation();
+    if(field.id==='kacaPrintText')focusPrintTextField();
+  });
+  $('#kacaPrintText')?.addEventListener('focus',()=>{
+    if(typeof window.kaca?.focusTextEntry==='function'){
+      try{window.kaca.focusTextEntry();}catch(_){}
+    }
+  });
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
