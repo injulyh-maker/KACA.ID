@@ -1507,6 +1507,59 @@ def _output_dimensions(session, default_width, default_height, dpi_override=None
 
 
 
+
+# KACA_PRINT_TEXT_V095: print-only lettering, never modifies original frames/photos.
+def _safe_print_text(value):
+    if not isinstance(value,dict) or not value.get('text'): return None
+    text=str(value.get('text','')).replace('\\r',' ').replace('\\n',' ').strip()[:100]
+    if not text or any(ord(c)<32 for c in text):return None
+    import re as _re, math
+    color=str(value.get('color','#ffffff')).lower()
+    if not _re.fullmatch(r'#[0-9a-f]{6}',color):color='#ffffff'
+    font=str(value.get('font','sans'))
+    if font not in ('sans','serif','mono','script'):font='sans'
+    def clamp(v,low,high,default):
+        try:
+            f=float(v)
+            return max(low,min(high,f)) if math.isfinite(f) else default
+        except (ValueError,TypeError):return default
+    return {'text':text,'color':color,'font':font,
+            'size':clamp(value.get('size',.05),.015,.15,.05),
+            'x':clamp(value.get('x',.5),0,1,.5),
+            'y':clamp(value.get('y',.88),0,1,.88)}
+
+def _paint_print_text(canvas,raw):
+    spec=_safe_print_text(raw)
+    if not spec:return
+    try:
+        from PIL import Image,ImageDraw,ImageFont
+        import numpy as np
+        import os
+        H,W=canvas.shape[:2]
+        image=Image.fromarray(cv2.cvtColor(canvas,cv2.COLOR_BGR2RGB))
+        draw=ImageDraw.Draw(image)
+        candidates={
+            'sans':['C:/Windows/Fonts/arial.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'],
+            'serif':['C:/Windows/Fonts/georgia.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf'],
+            'mono':['C:/Windows/Fonts/consola.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'],
+            'script':['C:/Windows/Fonts/georgiai.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf']
+        }[spec['font']]
+        size=max(12,round(spec['size']*W))
+        font=None
+        for file in candidates:
+            if os.path.exists(file):
+                try:font=ImageFont.truetype(file,size);break
+                except (OSError,ValueError):pass
+        if font is None:font=ImageFont.load_default()
+        x=int(spec['x']*W);y=int(spec['y']*H)
+        rgb=tuple(int(spec['color'][i:i+2],16) for i in (1,3,5))
+        try:draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',
+                      stroke_width=max(1,round(size*.035)),stroke_fill=(0,0,0))
+        except ValueError:draw.text((x,y),spec['text'],fill=rgb,font=font)
+        canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
+    except Exception as exc:
+        print('[KACA_PRINT_TEXT_ERROR]',repr(exc),flush=True)
+
 def compose_output(session, selected_numbers=None, mark_finished=True):
     photos = session.get('photos', [])
     if selected_numbers is not None:
@@ -1535,6 +1588,7 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
         canvas[y:min(H,y+ch),x:min(W,x+cw)] = resized[oy:oy+min(ch,H-y),ox:ox+min(cw,W-x)]
     _blend_frame_png(canvas,session)
+    _paint_print_text(canvas,session.get('print_text'))
     # Session QR is rendered only in the result UI; never burn it into customer photo files.
     out=os.path.join(SESSIONS_DIR,session['id'],'output.jpg')
     if not cv2.imwrite(out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),int((session.get('settings',{}) or {}).get('jpegQuality',100))]): raise RuntimeError('Gagal menyimpan hasil komposisi.')
@@ -2435,7 +2489,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
         job=render_jobs.get(snapshot['id'])
         if job:
             current=job.get('session',{})
-            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout'))
+            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('print_text')==snapshot.get('print_text'))
             if same_request and job.get('ready'):
                 snapshot=job['session']
                 if finish_requested:
@@ -5096,6 +5150,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 if data.get('filter'): active_session['filter']=data.get('filter')
                 if data.get('frame_id') is not None: active_session['frame_id']=data.get('frame_id')
                 if data.get('layout_slots'): active_session['layout_slots']=data.get('layout_slots')
+                if 'print_text' in data: active_session['print_text']=_safe_print_text(data.get('print_text'))
                 if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                 if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
                 if data.get('frame_slots') is not None: active_session['frame_slots']=max(1,min(8,int(data.get('frame_slots'))))
@@ -5148,6 +5203,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['live_recording']=False
                     active_session['capture_open']=False
                     active_session['recording']=False
+                    if 'print_text' in data: active_session['print_text']=_safe_print_text(data.get('print_text'))
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)

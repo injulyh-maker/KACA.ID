@@ -1933,3 +1933,13 @@ body.photo-session-mode #content.video-session-content[data-flow-step="3"] .vide
   padding:8px!important;gap:8px!important;
  }
 }
+
+/* KACA_PRINT_TEXT_V095: compact typography controls within customer filter slide */
+#kacaPrintTextTools{padding:12px;margin:10px 0;border:1px solid #7d6740;border-radius:12px;background:#171822;max-height:42vh;overflow-y:auto}
+#kacaPrintTextTools[hidden]{display:none!important}
+#kacaPrintTextTools h4{margin:0 0 8px;font-size:15px;color:#f1db9e}
+#kacaPrintTextTools .field{display:block;margin:6px 0}
+#kacaPrintTextTools input:not([type=color]):not([type=range]),#kacaPrintTextTools select{width:100%;max-width:100%;box-sizing:border-box}
+#kacaPrintTextTools input[type=color]{width:70px;height:36px}
+#kacaPrintTextTools input[type=range]{width:100%}
+body.photo-session-mode #filterPreviewCanvas{touch-action:none}
