@@ -1,0 +1,35 @@
+name: KACA.ID Windows installer - filter input fix
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'main.js'
+      - 'preload.js'
+      - 'package*.json'
+      - '.github/workflows/filter-input-windows-test.yml'
+  workflow_dispatch:
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install Electron dependencies
+        run: npm ci
+      - name: Validate renderer syntax
+        run: node --check src/app.js
+      - name: Build Windows NSIS installer
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kaca-filter-input-windows-installer
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
