@@ -1282,7 +1282,31 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   photos=[];selectedNumbers=[];retakes=0;selectionMode=false;endingCapture=false;selectionControls.hidden=true;finish.textContent='';recordingOK=!!settings.livePhotoEnabled;start.disabled=true;settings.defaultFilter=selectedFilter;await saveScopedSettings();liveStatus.textContent=recordingOK?'Live Photo aktif, menunggu tombol Ambil Foto. Perekaman baru dimulai setelah frame kamera terkonfirmasi.':'Live Photo nonaktif untuk sesi ini.';if(mode==='timed'){deadline=Date.now()+durationMinutes*60000;tick();timerHandle=setInterval(tick,250);status.textContent=`Sesi ${session.id} aktif selama ${durationMinutes} menit. Ambil foto sebanyak yang Anda inginkan sebelum waktu habis.`;}else{timerEl.hidden=true;$cap('#previewTimer').hidden=true;status.textContent=`Sesi ${session.id} aktif. Frame memiliki ${target()} slot, jadi tersedia ${target()} kesempatan foto.`;}}catch(e){start.dataset.lastError=e.message;status.textContent='Tidak dapat memulai sesi: '+e.message;}finally{busy=false;update();}};
  $('#flowFrameNext').disabled=!activeFrameList.length;
  take.onclick=async()=>{if(!session||busy||selectionMode)return;kacaSound.unlock();let liveStarted=false;try{busy=true;update();if(settings.livePhotoEnabled){status.textContent='Memulai rekaman Live Photo…';const liveSeconds=Math.max(5,Math.min(30,Number(settings.livePhotoDuration||5)));const rec=await api('/api/session/live/start',{method:'POST',body:JSON.stringify({duration_seconds:liveSeconds})});liveStarted=!!rec.recording;if(!liveStarted){const reason=rec.warning||'Perekam tidak tersedia.';liveStatus.textContent='Live Photo tidak aktif untuk foto ini: '+reason+' Foto tetap dapat diambil.';}else{liveStatus.textContent=`Live Photo ${rec.photo_number||''}: rekaman berjalan di latar belakang.`;}}status.textContent='Rekaman aktif. Countdown dimulai…';await countdown(settings.livePhotoEnabled?Number(settings.livePhotoDuration||5):undefined);status.textContent='Countdown selesai. Mengambil foto dan menutup klip Live Photo…';kacaSound.shutter();const r=await api('/api/session/capture',{method:'POST',body:'{}'});liveStarted=false;photos.push(r.photo);void window.kaca.uploadCloudGalleryNow?.().catch(err=>console.warn('[WEB_PHOTO_UPLOAD]',err));status.textContent=`Foto ${r.photo.number} berhasil disimpan (${r.photo.width}×${r.photo.height}). ${r.live_photo_created?`Klip Live Photo tersimpan (${r.live_photo_diagnostics?.frames||0} frame · ${r.live_photo_diagnostics?.duration||0} detik).`:'Foto tersimpan tanpa klip Live Photo karena frame video tidak cukup atau file tidak valid.'}`;liveStatus.textContent=r.live_photo_created?`Live Photo ${r.photo.number} tersimpan: ${r.live_photo_diagnostics?.frames||0} frame, ${r.live_photo_diagnostics?.duration||0} detik, codec ${r.live_photo_diagnostics?.codec||'-'}.` :(settings.livePhotoEnabled?'Live Photo tidak berhasil dibuat pada foto ini.':'Live Photo nonaktif.');draw();if(mode==='fixed_count'&&photos.length>=target()){selectionMode=true;selectionControls.hidden=true;selectedNumbers=photos.map(p=>Number(p.number));status.textContent='Jumlah foto sudah terpenuhi. Customer mendapat jeda sebelum berpindah ke slide berikutnya.';take.disabled=true;draw();const delay=Math.max(0,Math.min(60,Number(settings.completionDelaySeconds??10)));let remaining=delay;overlay.classList.add('countdown-corner');const finishDelay=()=>{if(completionDelayHandle){clearInterval(completionDelayHandle);completionDelayHandle=null;}overlay.hidden=true;overlay.classList.remove('countdown-corner');setFlowStep(4);status.textContent='Waktu jeda selesai. Silakan periksa foto dan pilih filter.';};if(delay<=0)finishDelay();else{overlay.hidden=false;overlay.textContent=String(remaining);completionDelayHandle=setInterval(()=>{remaining--;if(remaining<=0){finishDelay();return;}overlay.textContent=String(remaining);},1000);}}}catch(e){if(liveStarted){try{await api('/api/session/live/cancel',{method:'POST',body:'{}'});}catch{}}status.textContent='Pengambilan foto gagal: '+e.message;}finally{busy=false;update();}};
- const performRetake=async()=>{if(!session||busy||photos.length===0)return;if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}backgroundRenderRevision++;if(completionDelayHandle){clearInterval(completionDelayHandle);completionDelayHandle=null;}selectionMode=false;selectionControls.hidden=true;selectedNumbers=[];overlay.hidden=true;overlay.classList.remove('countdown-corner');try{busy=true;update();await backgroundRenderPromise.catch(()=>{});if(backgroundRenderRequested){for(let attempt=0;attempt<240;attempt++){const state=await api(`/api/session/${session.id}/render-status`);if(state.render_status!=='processing')break;if(attempt===239)throw new Error('Render preview masih berjalan terlalu lama.');await new Promise(resolve=>setTimeout(resolve,300));}}const r=await api('/api/session/retake',{method:'POST',body:'{}'});photos=r.photos;backgroundRenderRequested=false;retakes++;status.textContent='Foto terakhir dan Live Photo terkait dihapus. Silakan ambil ulang foto tersebut.';setFlowStep(3);draw();}catch(e){status.textContent='Gagal mengulangi foto: '+e.message;}finally{busy=false;update();}};retake.onclick=performRetake;$('#filterRetake').onclick=performRetake;
+ const chooseRetakePhoto=()=>new Promise(resolve=>{
+  if(!photos.length){resolve(null);return;}
+  const overlayRetake=document.createElement('div');overlayRetake.className='session-detail-overlay';
+  overlayRetake.style.zIndex='99990';
+  overlayRetake.innerHTML=`<div class="session-detail-modal" style="max-width:960px"><h2>Pilih Foto untuk Diulang</h2><p>Sentuh foto yang ingin diambil ulang. Foto lain tetap tersimpan.</p><div class="filter-photo-picker-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px">${photos.map(p=>`<button type="button" class="filter-photo-chip" data-retake-number="${p.number}"><img loading="lazy" style="width:100%;height:140px;object-fit:contain" src="${p.url}" alt="Foto ${p.number}"><span>Ulangi Foto ${p.number}</span></button>`).join('')}</div><button class="btn secondary" type="button" data-retake-cancel>Batal</button></div>`;
+  document.body.appendChild(overlayRetake);
+  const close=value=>{overlayRetake.remove();resolve(value);};
+  overlayRetake.querySelector('[data-retake-cancel]').onclick=()=>close(null);
+  overlayRetake.querySelectorAll('[data-retake-number]').forEach(btn=>btn.onclick=()=>close(Number(btn.dataset.retakeNumber)));
+ });
+ const performRetake=async()=>{if(!session||busy||photos.length===0)return;
+ const photoNumber=await chooseRetakePhoto();if(photoNumber===null)return;
+ if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}backgroundRenderRevision++;
+ if(completionDelayHandle){clearInterval(completionDelayHandle);completionDelayHandle=null;}
+ try{busy=true;update();await backgroundRenderPromise.catch(()=>{});
+ if(backgroundRenderRequested){for(let attempt=0;attempt<50;attempt++){const state=await api(`/api/session/${session.id}/render-status`);if(state.render_status!=='processing')break;if(attempt===49)throw new Error('Render preview masih berjalan; coba ulangi foto setelah beberapa saat.');await new Promise(resolve=>setTimeout(resolve,300));}}
+ const r=await api('/api/session/retake',{method:'POST',body:JSON.stringify({photo_number:photoNumber})});
+ photos=r.photos;selectedNumbers=selectedNumbers.filter(n=>Number(n)!==photoNumber);activeSlotIndex=Math.min(selectedNumbers.length,Math.max(0,target()-1));
+ backgroundRenderRequested=false;retakes++;
+ selectionMode=false;selectionControls.hidden=true;overlay.hidden=true;overlay.classList.remove('countdown-corner');
+ status.textContent='Foto '+photoNumber+' dihapus. Ambil foto pengganti; foto lainnya tetap ada.';
+ setFlowStep(3);draw();
+ }catch(e){status.textContent='Gagal mengulangi foto: '+e.message;}finally{busy=false;update();}};
+ retake.onclick=performRetake;$('#filterRetake').onclick=performRetake;
+ const filterRetakeBtn=$('#filterRetake');if(filterRetakeBtn)filterRetakeBtn.textContent='↶ PILIH FOTO UNTUK DIULANG';
  endCapture.onclick=async()=>{await enterSelection('Sesi foto diakhiri lebih awal. Pilih foto terbaik untuk frame.');setFlowStep(4);};
  
 
@@ -2101,15 +2125,16 @@ document.addEventListener('input',e=>{
 // v0.9.82: self-healing menu navigation without quitting Electron.
 async function recoverKacaMenu(){
  if(document.body.classList.contains('photo-session-mode')){
-  const notice=$('#flowSessionStatus')||$('#flowFrameStatus');if(notice)notice.textContent='Jangan memulihkan navigasi saat sesi PHOTO/VIDEO aktif. Selesaikan sesi terlebih dahulu.';
-  return;
+   const notice=$('#flowSessionStatus')||$('#flowFrameStatus');
+   if(notice)notice.textContent='Pemulihan menu tidak tersedia selama sesi aktif. Selesaikan sesi dahulu.';
+   return;
  }
- document.querySelectorAll('.admin-pin-overlay,.session-pin-overlay,.kaca-share-overlay,.session-detail-overlay').forEach(x=>x.remove());
- if(typeof closeKacaKeyboard==='function')closeKacaKeyboard();
- const current=window.kacaCurrentMenu||'dashboard';
- const destination=current==='capture'||current==='videoCapture'?'dashboard':current;
- try{let ok=await go(destination);if(!ok&&destination==='generalSettings'){window.kacaGeneralSettingsTab='storage';ok=await go(destination,{autoRecovered:true});}if(!ok)kacaShowMenuRecovery(destination,'Percobaan pemulihan gagal. Gunakan Reload Tampilan Penuh untuk memuat ulang antarmuka.');}
- catch(err){console.error('[KACA_MENU_RECOVER]',err);const body=$('#content');if(body)body.innerHTML=`<div class="panel menu-error-state"><h3>Menu belum pulih</h3><p>${esc(err.message||String(err))}</p><button class="btn" id="fallbackDashboard">Buka Dashboard</button></div>`;if($('#fallbackDashboard'))$('#fallbackDashboard').onclick=()=>go('dashboard');}
+ // A corrupt renderer/navigation state often survives go(page) retries.
+ // Refresh Electron's renderer (not the application or camera service) instead.
+ // Persisted preferences, assets, sessions and cloud license stay on disk.
+ if(!confirm('Muat ulang tampilan pengaturan tanpa menutup aplikasi? Perubahan yang belum disimpan akan hilang.'))return;
+ try{window.kacaCameraPreviewStop?.();}catch{}
+ window.location.reload();
 }
 const recoveryButton=document.getElementById('kacaRecoverMenu');
 if(recoveryButton)recoveryButton.onclick=()=>void recoverKacaMenu();
