@@ -3949,6 +3949,40 @@ class Handler(BaseHTTPRequestHandler):
                 fp=os.path.join(FRAMES_DIR,fid+ext)
                 if os.path.isfile(fp): os.remove(fp)
             return self.send_json({'ok':True,'deleted':fid})
+        # Lightweight thumbnail endpoint: full-resolution wedding PNG templates can
+        # consume hundreds of MB when a customer has 20+ imported cloud frames.
+        # Decode one frame only per request, scale immediately and never cache
+        # the original full-resolution bytes in the Electron gallery.
+        frame_thumb_match=re.fullmatch(r'/api/frames/([a-f0-9]{12,32})/thumbnail\\.jpg',path)
+        if frame_thumb_match:
+            fid=frame_thumb_match.group(1)
+            fp=os.path.join(FRAMES_DIR,fid+'.png')
+            if not os.path.isfile(fp):return self.send_json({'ok':False,'error':'Frame tidak ditemukan.'},404)
+            try:
+                from PIL import Image,ImageOps
+                import io
+                with Image.open(fp) as img:
+                    width,height=img.size
+                    if width<1 or height<1 or width*height>60000000:
+                        return self.send_json({'ok':False,'error':'Dimensi frame melewati batas aman.'},422)
+                    img.thumbnail((230,380),Image.Resampling.LANCZOS)
+                    rgb=Image.new('RGB',img.size,(16,16,44))
+                    if img.mode in ('RGBA','LA') or 'transparency' in img.info:
+                        rgba=img.convert('RGBA')
+                        rgb.paste(rgba,(0,0),rgba.getchannel('A'))
+                    else:rgb.paste(img.convert('RGB'))
+                    buff=io.BytesIO()
+                    rgb.save(buff,format='JPEG',quality=78,optimize=True)
+                    data=buff.getvalue()
+                self.send_response(200)
+                self.send_header('Content-Type','image/jpeg')
+                self.send_header('Cache-Control','private, max-age=300')
+                self.send_header('Content-Length',str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            except Exception as exc:
+                return self.send_json({'ok':False,'error':'Thumbnail frame gagal: '+str(exc)},422)
         if path.startswith('/api/frames/') and path.endswith('.png'):
             name=os.path.basename(path)
             if not re.match(r'^[a-f0-9]{12,32}\.png$',name): return self.send_json({'ok':False,'error':'Nama frame tidak valid.'},400)
