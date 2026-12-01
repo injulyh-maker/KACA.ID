@@ -1148,16 +1148,26 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Reassert focus on the real field, especially after frame canvas pointer
-  // interaction on touchscreens. Do not prevent the native click or keyboard.
+  // Keep text controls interactive on the very first filter-screen click.
+  // Clicks must not bubble to the photo selection canvas or session shortcuts.
+  // Focus synchronously: delaying it until the next animation frame can lose
+  // the native input's activation on Windows/Electron kiosk windows.
   textControls.addEventListener('pointerdown',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText')requestAnimationFrame(()=>{
-      if(field.isConnected)field.focus({preventScroll:true});
-    });
+    if(field.id==='kacaPrintText' && document.activeElement!==field){
+      try{field.focus({preventScroll:true});}catch(_){field.focus();}
+    }
   },{capture:true});
+  textControls.addEventListener('click',event=>{
+    const field=event.target.closest('input,select,textarea');
+    if(!field)return;
+    event.stopPropagation();
+    if(field.id==='kacaPrintText' && document.activeElement!==field){
+      try{field.focus({preventScroll:true});}catch(_){field.focus();}
+    }
+  });
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
