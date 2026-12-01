@@ -3949,6 +3949,8 @@ class Handler(BaseHTTPRequestHandler):
             for ext in ('.png','.json'):
                 fp=os.path.join(FRAMES_DIR,fid+ext)
                 if os.path.isfile(fp): os.remove(fp)
+            try:os.remove(os.path.join(FRAMES_DIR,'.thumbnail-cache',fid+'.jpg'))
+            except FileNotFoundError:pass
             return self.send_json({'ok':True,'deleted':fid})
         # Lightweight thumbnail endpoint: full-resolution wedding PNG templates can
         # consume hundreds of MB when a customer has 20+ imported cloud frames.
@@ -3960,21 +3962,38 @@ class Handler(BaseHTTPRequestHandler):
             fp=os.path.join(FRAMES_DIR,fid+'.png')
             if not os.path.isfile(fp):return self.send_json({'ok':False,'error':'Frame tidak ditemukan.'},404)
             try:
-                from PIL import Image,ImageOps
+                from PIL import Image
                 import io
-                with FRAME_THUMBNAIL_DECODE_LOCK, Image.open(fp) as img:
-                    width,height=img.size
-                    if width<1 or height<1 or width*height>60000000:
-                        return self.send_json({'ok':False,'error':'Dimensi frame melewati batas aman.'},422)
-                    img.thumbnail((230,380),Image.Resampling.LANCZOS)
-                    rgb=Image.new('RGB',img.size,(16,16,44))
-                    if img.mode in ('RGBA','LA') or 'transparency' in img.info:
-                        rgba=img.convert('RGBA')
-                        rgb.paste(rgba,(0,0),rgba.getchannel('A'))
-                    else:rgb.paste(img.convert('RGB'))
-                    buff=io.BytesIO()
-                    rgb.save(buff,format='JPEG',quality=78,optimize=True)
-                    data=buff.getvalue()
+                # Persist tiny JPEG thumbnails. A booth with 21+ PNG templates
+                # must not re-decompress all originals on every customer session.
+                cache_dir=os.path.join(FRAMES_DIR,'.thumbnail-cache')
+                cache_path=os.path.join(cache_dir,fid+'.jpg')
+                with FRAME_THUMBNAIL_DECODE_LOCK:
+                    source_mtime=os.stat(fp).st_mtime_ns
+                    fresh=os.path.isfile(cache_path) and os.stat(cache_path).st_mtime_ns>=source_mtime and os.stat(cache_path).st_size>100
+                    if fresh:
+                        with open(cache_path,'rb') as cached:data=cached.read()
+                    else:
+                        with Image.open(fp) as img:
+                            width,height=img.size
+                            if width<1 or height<1 or width*height>60000000:
+                                return self.send_json({'ok':False,'error':'Dimensi frame melewati batas aman.'},422)
+                            img.thumbnail((230,380),Image.Resampling.LANCZOS)
+                            rgb=Image.new('RGB',img.size,(16,16,44))
+                            if img.mode in ('RGBA','LA') or 'transparency' in img.info:
+                                rgba=img.convert('RGBA')
+                                rgb.paste(rgba,(0,0),rgba.getchannel('A'))
+                            else:rgb.paste(img.convert('RGB'))
+                            buff=io.BytesIO()
+                            rgb.save(buff,format='JPEG',quality=78,optimize=True)
+                            data=buff.getvalue()
+                        try:
+                            os.makedirs(cache_dir,exist_ok=True)
+                            tmp=cache_path+'.tmp'
+                            with open(tmp,'wb') as out:out.write(data)
+                            os.replace(tmp,cache_path)
+                        except OSError as cache_error:
+                            print('[FRAME_THUMB_CACHE_WARNING]',repr(cache_error),flush=True)
                 self.send_response(200)
                 self.send_header('Content-Type','image/jpeg')
                 self.send_header('Cache-Control','private, max-age=300')
