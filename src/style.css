@@ -1943,3 +1943,47 @@ body.photo-session-mode #content.video-session-content[data-flow-step="3"] .vide
 #kacaPrintTextTools input[type=color]{width:70px;height:36px}
 #kacaPrintTextTools input[type=range]{width:100%}
 body.photo-session-mode #filterPreviewCanvas{touch-action:none}
+
+/* KACA_CUSTOMER_FLOW_096: customer inputs must remain directly clickable. */
+body.photo-session-mode #flowFilterPanel .filter-picker-column{position:relative!important;isolation:isolate!important}
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools{
+  position:relative!important;z-index:22!important;pointer-events:auto!important;
+  flex:0 0 auto!important;max-height:34vh!important;overflow-y:auto!important;
+  touch-action:pan-y!important;
+}
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools input,
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools select,
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools button{
+  position:relative!important;z-index:23!important;pointer-events:auto!important;
+  user-select:text!important;-webkit-user-select:text!important;touch-action:manipulation!important;
+}
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools label{pointer-events:auto!important}
+body.photo-session-mode #flowFilterPanel #filterPreviewCanvas{cursor:pointer!important}
+body.photo-session-mode #flowFilterPanel .filter-picked-slot.active{
+  outline:3px solid #41c6ff!important;outline-offset:-3px!important;
+  background:#124774!important;color:#fff!important;
+}
+/* Return-to-dashboard must restore a true full-window surface, without the
+   regular side-navigation's width/margin lingering after the customer flow. */
+body.dashboard-mode .app,body.dashboard-mode .main,body.dashboard-mode #content{
+  width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+  min-height:0!important;height:100%!important;
+}
+body.dashboard-mode .main{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+  left:0!important;right:0!important;top:0!important;bottom:0!important;overflow:hidden!important;
+}
+body.dashboard-mode #content,body.dashboard-mode .studio-dashboard{
+  width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;
+}
+body.dashboard-mode .studio-dashboard .dash-background-image,
+body.dashboard-mode .studio-dashboard .dash-background{
+  inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;
+}
+/* Plain voucher label, no dashed/dotted ticket outline. */
+body.photo-session-mode #flowTransactionPanel .transaction-voucher-mark,
+.transaction-voucher-mark{
+  border:0!important;border-style:none!important;clip-path:none!important;
+  outline:none!important;box-shadow:none!important;
+  padding:9px 12px!important;
+}
