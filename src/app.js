@@ -1690,7 +1690,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    // Never send an older/pre-render JPG to the printer while text changes
    // are still being composited. This gate applies to manual and auto print.
    const printStatus=await api(`/api/session/${sid}/render-status`);
-   if(printStatus.render_status!=='ready'||!printStatus.still_ready)
+   if(!printStatus.still_ready)
      throw new Error('Hasil foto masih diproses. Cetak setelah hasil final siap.');
    if(payload.print_text?.text&&(!printStatus.print_text_expected||!printStatus.print_text_rendered||!printStatus.print_text_revision||printStatus.output_text_revision!==printStatus.print_text_revision))
      throw new Error('Teks belum tersimpan di JPG final. Cetak dibatalkan agar tulisan tidak hilang.');
@@ -1875,7 +1875,7 @@ const img=$cap('#resultFrameImage');
 const finalTextVerified=(!payload.print_text?.text)||
   (st.print_text_expected===true&&st.print_text_rendered===true&&
    Boolean(st.print_text_revision)&&st.print_text_revision===st.output_text_revision);
-const finalRevision=(st.render_status==='ready'&&st.still_ready&&st.output_rendered_at&&finalTextVerified)?
+const finalRevision=(st.still_ready&&st.output_rendered_at&&finalTextVerified)?
  String(st.output_rendered_at):'';
 if(payload.print_text?.text&&!finalTextVerified){
   const textError=$cap('#resultRenderStatus');
