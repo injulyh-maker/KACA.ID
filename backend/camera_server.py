@@ -1554,15 +1554,16 @@ def _paint_print_text(canvas,raw):
         if font is None:font=ImageFont.load_default()
         x=int(spec['x']*W);y=int(spec['y']*H)
         rgb=tuple(int(spec['color'][i:i+2],16) for i in (1,3,5))
-        # High-contrast hairline around the chosen ink. Pale floral frames
-        # previously made the default white text effectively invisible.
-        outline=(0,0,0) if sum(rgb)>382 else (255,255,255)
-        border=max(1,min(3,round(W/1200)))
-        try:draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',
-                      stroke_width=border,stroke_fill=outline)
+        # Keep a clean, unoutlined font (customer frame regression contract).
+        # An offset contrast shadow helps light lettering over pale frames.
+        shadow=(28,25,23) if sum(rgb)>382 else (245,242,237)
+        shadow_offset=max(1,min(2,round(W/1400)))
+        try:
+            draw.text((x+shadow_offset,y+shadow_offset),spec['text'],fill=shadow,font=font,anchor='mm',stroke_width=0)
+            draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',stroke_width=0)
         except (ValueError,TypeError):
-            draw.text((x,y),spec['text'],fill=rgb,font=font,
-                      stroke_width=border,stroke_fill=outline)
+            draw.text((x+shadow_offset,y+shadow_offset),spec['text'],fill=shadow,font=font,stroke_width=0)
+            draw.text((x,y),spec['text'],fill=rgb,font=font,stroke_width=0)
         canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
         return True
     except Exception as exc:
