@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('kaca', {
   cloudStatus: () => ipcRenderer.invoke('cloud:status'),
+  listCloudFrames: () => ipcRenderer.invoke('cloud:frames-list'),
+  importCloudFrames: (ids,eventId) => ipcRenderer.invoke('cloud:frames-import',{ids,eventId}),
   cloudGalleryPreferences: () => ipcRenderer.invoke('cloud:gallery-preferences'),
   reserveCloudGallerySession: (sessionId,mode,eventName) => ipcRenderer.invoke('cloud:gallery-reserve',{sessionId,mode,eventName}),
   uploadCloudGalleryNow: () => ipcRenderer.invoke('cloud:gallery-upload-now'),
