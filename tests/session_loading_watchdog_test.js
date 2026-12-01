@@ -19,6 +19,7 @@ let currentRoot={};let activeSession=null;let running=false;
 const pending=[];
 let navCount=0;
 const context={
+ sessionLifecycle:null,
  document:{createElement(){return actions;}},
  $:selector=>({'#flowSlideLoading':loader,'#flowSlideLoadingText':label})[selector],
  root:currentRoot,
