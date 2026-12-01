@@ -3,11 +3,16 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('src/app.js','utf8');
 const server=fs.readFileSync('backend/camera_server.py','utf8');
 const workflow=fs.readFileSync('.github/workflows/build-windows-installer.yml','utf8');
+const css=fs.readFileSync('src/style.css','utf8');
 // Regression: prepare all small cloud-frame thumbnails before entering the frame chooser, never decode full-size templates at once.
 assert(app.includes("loading=\"lazy\" decoding=\"async\" data-src="));
 assert(app.includes('const loadThumbCard=(img)=>new Promise(resolve=>')); 
 assert(app.includes('await Promise.all(Array.from({length:Math.min(3,frameImageCards.length)}'));
 assert(app.includes('updateFrameLoading(done,frameImageCards.length'));
+assert(app.includes("img.loading='eager'"), 'All thumbnail cards must finish loading before frame selection');
+assert(app.includes("img.onload=()=>"), 'Card load readiness required');
+assert(app.includes('photoIndex:selectionMode?i:'), 'Timed preview must map each visual slot independently');
+assert(app.includes('photo_index:selectionMode?i:'), 'Printed composition must preserve per-slot selections');
 assert(app.includes('previewSlotRects.findIndex('), 'Canvas must allow direct slot clicks');
 assert(app.includes('/thumbnail.jpg'), 'Frame cards must use thumbnail endpoint');
 assert(server.includes('FRAME_THUMBNAIL_DECODE_LOCK'), 'Frame decode must be memory bounded');
@@ -32,5 +37,8 @@ assert(server.includes("active_session['capture_open']=True"));
 // Menu recovery is renderer-only; no application restart.
 assert(app.includes('async function recoverKacaMenu()'));
 assert(app.includes('window.location.reload()'));
+assert(css.includes('body.dashboard-mode .main{'), 'Dashboard fullscreen reset missing');
+assert(css.includes('.transaction-voucher-mark{'), 'Voucher decoration reset missing');
+assert(css.includes('body.photo-session-mode #flowFilterPanel #kacaPrintTextTools'), 'Text input hit target styling missing');
 assert(workflow.includes('camera_recovery_customer_flow_test.js'));
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
