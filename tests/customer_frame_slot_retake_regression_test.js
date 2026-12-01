@@ -18,6 +18,8 @@ assert(app.includes('photo_index:selectionMode?i:'), 'Printed composition must p
 assert(app.includes('previewSlotRects.findIndex('), 'Canvas must allow direct slot clicks');
 assert(app.includes('/thumbnail.jpg'), 'Frame cards must use thumbnail endpoint');
 assert(server.includes('FRAME_THUMBNAIL_DECODE_LOCK'), 'Frame decode must be memory bounded');
+assert(server.includes("cache_dir=os.path.join(FRAMES_DIR,'.thumbnail-cache')"), 'Generated thumbnails must be cached on disk');
+assert(server.includes('source_mtime=os.stat(fp).st_mtime_ns'), 'Updated templates must invalidate cached thumbnails');
 assert(server.includes('img.thumbnail((230,380)'), 'Frame preview must be downscaled');
 assert(app.includes('const chosen=activeFrameList.find(f=>f.id===chosenFrameId)'));
 assert(!app.includes('await Promise.all(Array.from({length:Math.min(4,activeFrameList.length)}'));
