@@ -1543,7 +1543,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      video.load();
    });
    const attempt=async()=>{
-     const deadline=Date.now()+180000;
+     // Bound Live Photo preflight: final JPG/QR must remain accessible even if
+     // background video transcode never becomes playable.
+     const deadline=Date.now()+45000;
      let latestError='';
      // Try the playable file directly; render-status, JPG, QR and Drive must
      // never be conditions for opening the result slide.
@@ -1570,7 +1572,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
        setLabel('Live Photo masih dipersiapkan; mencoba kembali…');
        await pause(skipped?0:1500);
      }
-     throw new Error('Live Photo belum dapat diputar setelah 3 menit. '+latestError);
+     console.warn('[KACA_LIVE_PREFLIGHT_TIMEOUT]',sid,latestError);
+     setLabel('Foto sudah selesai. Live Photo masih diproses dan dapat diperiksa dari halaman hasil.');
+     return {video:null,videoName:'',st:null,skipped:true};
    };
    while(root===$('#content')){
      if(skipped)return {video:null,videoName:'',st:null,skipped:true};
