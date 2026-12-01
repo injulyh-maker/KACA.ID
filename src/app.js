@@ -940,16 +940,62 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
  const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext')); $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
- let flowStep=0,flowSlideLoadingTimer=null;const showFlowSlideLoading=(n)=>{
+ // Scoped loading watchdog: a slow/hung backend must never trap a customer
+ // indefinitely. Do not terminate the camera/backend or discard captured data.
+ let flowStep=0,flowSlideLoadingTimer=null,flowLoadingEpoch=0;
+ const stabilityActions=document.createElement('div');
+ stabilityActions.id='flowStabilityActions';
+ stabilityActions.className='flow-result-loading-actions';
+ stabilityActions.hidden=true;
+ stabilityActions.innerHTML='<button type="button" class="btn secondary" id="flowStabilityRetry">Coba Muat Ulang</button><button type="button" class="btn secondary" id="flowStabilityDashboard">Kembali ke Dashboard</button>';
+ $('#flowSlideLoading')?.appendChild(stabilityActions);
+ const stabilityRetry=stabilityActions.querySelector('#flowStabilityRetry');
+ const stabilityDashboard=stabilityActions.querySelector('#flowStabilityDashboard');
+ stabilityRetry.onclick=()=>{
+   if(root!==$('#content')||session)return;
+   if(frameLoadRunning){const note=$('#flowSlideLoadingText');if(note)note.textContent='Proses frame sebelumnya belum selesai. Pilih Kembali ke Dashboard untuk memulai ulang dengan aman.';return;}
+   void showPreparedFrameStep();
+ };
+ stabilityDashboard.onclick=()=>{
+   // Only before a capture starts: preserve ongoing sessions and output.
+   if(root!==$('#content')||session)return;
+   hideFlowSlideLoading();
+   void Promise.resolve(go('dashboard')).catch(err=>console.error('[KACA_LOADING_DASHBOARD_RECOVERY]',err));
+ };
+ const showFlowSlideLoading=(n)=>{
   const loader=$('#flowSlideLoading'),label=$('#flowSlideLoadingText');if(!loader)return;
+  const epoch=++flowLoadingEpoch;
   if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}
+  stabilityActions.hidden=true;
+  const spinner=loader.querySelector('.flow-slide-loading-spinner');
+  if(spinner)spinner.hidden=false;
   if(![0,2,4,'result'].includes(n)){loader.hidden=true;return;}
   loader.hidden=false;
   if(label)label.textContent=n===0?'Menyiapkan frame preset dan alur sesi…':n===2?'Memeriksa frame dari Pengaturan/Event…':n===4?'Memuat preview foto dan frame…':'Menyiapkan pemutaran Live Photo dalam frame…';
-  // Final result must never be revealed merely because 15 seconds elapsed.
-  if(n===4)flowSlideLoadingTimer=setTimeout(()=>{loader.hidden=true;},15000);
-};
-const hideFlowSlideLoading=()=>{const loader=$('#flowSlideLoading');if(loader)loader.hidden=true;if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}};
+  if(n===4){
+    // Preview is optional, so do not leave customers stuck behind a spinner.
+    flowSlideLoadingTimer=setTimeout(()=>{
+      if(epoch!==flowLoadingEpoch||root!==$('#content')||flowStep!==4)return;
+      loader.hidden=true;
+      console.warn('[KACA_FILTER_PREVIEW_TIMEOUT] Preview tidak selesai dalam 15 detik.');
+    },15000);
+  }else if(n===0||n===2){
+    flowSlideLoadingTimer=setTimeout(()=>{
+      if(epoch!==flowLoadingEpoch||root!==$('#content')||session)return;
+      if(loader.hidden)return;
+      console.error('[KACA_SESSION_LOADING_TIMEOUT]',n,'Frame atau backend tidak selesai dalam 35 detik.');
+      if(label)label.textContent='Persiapan sesi tidak selesai dalam 35 detik. Periksa backend kamera dan frame. Anda dapat mencoba ulang atau kembali ke Dashboard tanpa menghapus data.';
+      if(spinner)spinner.hidden=true;
+      stabilityActions.hidden=false;
+    },35000);
+  }
+ };
+ const hideFlowSlideLoading=()=>{
+   ++flowLoadingEpoch;
+   const loader=$('#flowSlideLoading');if(loader)loader.hidden=true;
+   stabilityActions.hidden=true;
+   if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}
+ };
 const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){drawFilterReview();scheduleBackgroundRender();}};
  root.dataset.flowStep='0';showFlowSlideLoading(0);
 let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captureUiReady=false;const transactionPanel=$('#flowTransactionPanel');transactionPanel.hidden=true;transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>{const enabled=btn.dataset.transactionMethod==='voucher'?settings.enableVoucherPayment!==false:settings.enableQrisPayment!==false;btn.hidden=!enabled;btn.disabled=true;btn.setAttribute('aria-disabled','true');});transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';alert('Voucher valid. Penggunaan akan dikurangi satu kali ketika sesi benar-benar dimulai. Sisa sekarang: '+result.remaining_uses+'.');}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
