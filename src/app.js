@@ -1146,7 +1146,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const ratioFallback=String(settings.paperSize||'4R').includes('2R')?1/3:(settings.paperSize==='Custom'?(Number(settings.customWidth||4)/Number(settings.customHeight||6)):((settings.orientation||'landscape')==='portrait'?2/3:3/2));
   const [frameImg,images]=await Promise.all([
    framePromise,
-   Promise.all(list.map(photo=>photo?loadImage((selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`)):Promise.resolve(null)))
+   Promise.all(list.map(photo=>photo?loadImage((selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`):Promise.resolve(null)))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
   const ratio=frameImg?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
