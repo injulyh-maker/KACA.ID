@@ -194,6 +194,14 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
+ipcMain.on('window:focus-text-entry', event => {
+  const win=BrowserWindow.fromWebContents(event.sender);
+  // Only the main renderer may request native keyboard focus.
+  if(!win||win!==mainWindow||win.isDestroyed()||win.isMinimized())return;
+  if(!win.isFocused())win.focus();
+  if(!win.webContents.isFocused())win.webContents.focus();
+});
+
 function pythonPath(){
   const root = app.getAppPath();
   const candidates = process.platform === 'win32'
