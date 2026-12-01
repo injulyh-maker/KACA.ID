@@ -1001,12 +1001,24 @@ frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
 });refreshChosenFrameInfo();
  // Large cloud frame libraries must not all be decoded before entering a session.
  // Only the selected frame is a prerequisite; visible thumbnails load lazily.
- const frameObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-   entries.forEach(entry=>{if(entry.isIntersecting){const img=entry.target;if(img.dataset.src&&!img.src){img.src=img.dataset.src;delete img.dataset.src;}frameObserver.unobserve(img);}});
- },{rootMargin:'160px'}):null;
- frameGrid.querySelectorAll('img[data-src]').forEach(img=>{if(frameObserver)frameObserver.observe(img);else{img.src=img.dataset.src;delete img.dataset.src;}});
- // Preview can retry independently, without blocking the entire frame library.
-let frameReadyPromise=null,frameLoadRunning=false,frameLoadedCount=0,framePreloadedSuccessfully=false;
+ // Thumbnail URLs are preloaded during the loading slide, not after its exit.
+ // PNG originals remain untouched and are checked only when a frame is selected.
+ const frameImageCards=[...frameGrid.querySelectorAll('img[data-src]')];
+ const unavailableCard=(img)=>{img.alt='Frame gagal dimuat — pilih lain';img.dataset.frameUnavailable='true';img.removeAttribute('data-src');};
+ const loadThumbCard=(img)=>new Promise(resolve=>{
+   const url=img.dataset.src;if(!url){resolve(false);return;}
+   let settled=false;
+   const probe=new Image();
+   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);probe.onload=null;probe.onerror=null;
+     if(ok){img.src=url;img.removeAttribute('data-src');}else unavailableCard(img);
+     resolve(ok);
+   };
+   const timer=setTimeout(()=>finish(false),7000);
+   probe.onload=()=>finish(probe.naturalWidth>0);
+   probe.onerror=()=>finish(false);
+   probe.src=url;
+ });
+ let frameReadyPromise=null,frameLoadRunning=false,frameLoadedCount=0,framePreloadedSuccessfully=false;
 const frameLoadingLabel=$('#flowSlideLoadingText'),frameRetry=$('#flowFrameRetry'),frameProgress=$('#flowFrameLoadProgress'),frameBar=$('#flowFrameLoadBar');
 const updateFrameLoading=(done,total,message)=>{
   frameLoadedCount=done;
@@ -1032,15 +1044,22 @@ const preloadAllFrames=()=>{
  if(frameReadyPromise)return frameReadyPromise;
  frameReadyPromise=(async()=>{
    if(!activeFrameList.length)return {ok:false,missing:['Belum ada frame aktif']};
-   updateFrameLoading(0,1,'Memeriksa frame terpilih…');
-   // Do not decode all 21+ cloud frames into memory. One active frame is enough
-   // to allow capture; remaining thumbnails are rendered on demand.
-   const current=activeFrameList.find(f=>f.id===chosenFrameId)||activeFrameList[0];
-   let ok=await checkFrameImage(current);
-   if(!ok)ok=await checkFrameImage(current,1);
-   updateFrameLoading(1,1,ok?'Frame pilihan siap.':'Frame pilihan gagal dimuat.');
-   // Even an unavailable frame is recoverable: allow selecting another frame.
-   return {ok:true,missing:ok?[]:[String(current.id)]};
+   let cursor=0,done=0;const failed=[];
+   updateFrameLoading(0,frameImageCards.length,'Menyiapkan galeri frame…');
+   const worker=async()=>{
+     while(cursor<frameImageCards.length){
+       const idx=cursor++;
+       const img=frameImageCards[idx];
+       const ok=await loadThumbCard(img);
+       if(!ok)failed.push(activeFrameList[idx]?.name||activeFrameList[idx]?.id||String(idx+1));
+       done++;
+       updateFrameLoading(done,frameImageCards.length,
+         'Menyiapkan thumbnail '+done+' dari '+frameImageCards.length+'…');
+     }
+   };
+   // Three small images at a time, with bounded timeouts: no RAM spike / endless spinner.
+   await Promise.all(Array.from({length:Math.min(3,frameImageCards.length)},()=>worker()));
+   return {ok:true,missing:failed};
  })().finally(()=>{frameReadyPromise=null;});
  return frameReadyPromise;
 };
@@ -1063,12 +1082,12 @@ const showPreparedFrameStep=async()=>{
     }
     framePreloadedSuccessfully=true;
     setFlowStep(2);
-    if(result.missing.length){const notice=$('#flowFrameStatus');if(notice)notice.textContent='Frame pilihan gagal dimuat. Pilih frame lain atau Coba Muat Frame Lagi.';}
+    if(result.missing.length){const notice=$('#flowFrameStatus');if(notice)notice.textContent=result.missing.length+' thumbnail gagal dimuat; pilih frame lain atau tekan Coba Muat Frame Lagi.';}
     hideFlowSlideLoading();
     if(frameProgress)frameProgress.hidden=true;
     if(frameRetry)frameRetry.hidden=true;
     const notice=$('#flowFrameStatus');
-    if(notice)notice.textContent=`${activeFrameList.length} frame tersedia. Pilih frame lalu tekan LANJUT.`;
+    if(notice)notice.textContent=result.missing.length?result.missing.length+' frame belum siap. Frame lain sudah dapat dipilih.':activeFrameList.length+' thumbnail frame siap. Pilih frame lalu tekan LANJUT.';
   }catch(err){
     frameReadyPromise=null;
     hideFlowSlideLoading();
@@ -1122,14 +1141,24 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   for(const id of ['kacaPrintText','kacaPrintFont','kacaPrintColor','kacaPrintSize'])
    $('#'+id).addEventListener('input',updateText);
   $('#kacaPrintReset').onclick=()=>{$('#kacaPrintText').value='';updateText();};
-  const c=$('#filterPreviewCanvas');let dragging=false;
+  const c=$('#filterPreviewCanvas');let dragging=false;let previewSlotRects=[];
   if(c){
    const move=e=>{const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      printText.x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width));
      printText.y=Math.max(0,Math.min(1,(e.clientY-box.top)/box.height));
      void drawFilterReview();};
-   c.addEventListener('pointerdown',e=>{if(!printText.text||settings.customerPrintTextEnabled!==true)return;
-     dragging=true;c.setPointerCapture?.(e.pointerId);move(e);});
+   c.addEventListener('pointerdown',e=>{
+     const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
+     const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
+     // Drag lettering only from its own text anchor, not from the whole frame.
+     const nearText=settings.customerPrintTextEnabled===true&&!!printText.text&&
+       Math.abs(x-printText.x)<.10&&Math.abs(y-printText.y)<.055;
+     if(nearText){dragging=true;c.setPointerCapture?.(e.pointerId);move(e);return;}
+     if(selectionMode){
+       const index=previewSlotRects.findIndex(rect=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h);
+       if(index>=0){activeSlotIndex=index;drawFilterReview();const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(index+1)+' dipilih. Sekarang sentuh foto untuk mengisi atau menggantinya.';}
+     }
+   });
    c.addEventListener('pointermove',e=>{if(dragging)move(e);});
    const end=()=>{if(dragging){dragging=false;scheduleBackgroundRender();}};
    c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
@@ -1157,6 +1186,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const frameScale=frameImg?Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight):1;
   const fitW=frameImg?frameImg.naturalWidth*frameScale:baseW,fitH=frameImg?frameImg.naturalHeight*frameScale:baseH,offX=(baseW-fitW)/2,offY=(baseH-fitH)/2;
   const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
+  previewSlotRects=renderSlots;
   for(let i=0;i<renderSlots.length;i++){
    const v=renderSlots[i],im=images[v.photoIndex];if(!im)continue;
    const x=Math.round(v.x*baseW),y=Math.round(v.y*baseH),w=Math.max(1,Math.round(v.w*baseW)),h=Math.max(1,Math.round(v.h*baseH));
@@ -1165,6 +1195,13 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
   if(frameImg){const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight),fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);}
+  if(selectionMode){const v=renderSlots[activeSlotIndex];if(v){
+    ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
+    ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
+    ctx.fillStyle='#075c9d';ctx.fillRect(v.x*baseW+3,v.y*baseH+3,Math.min(148,v.w*baseW-6),34);
+    ctx.font='bold 20px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
+    ctx.fillText('SLOT '+(activeSlotIndex+1),v.x*baseW+10,v.y*baseH+26);ctx.restore();
+  }}
   if(settings.customerPrintTextEnabled===true && printText.text){
    ctx.save();const fonts={sans:'Arial, sans-serif',serif:'Georgia, serif',mono:'Consolas, monospace',script:'italic Georgia, serif'};
    ctx.font=`${Math.max(12,printText.size*baseW)}px ${fonts[printText.font]||fonts.sans}`;
@@ -1691,7 +1728,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
      hideFlowSlideLoading();
      if(frameProgress)frameProgress.hidden=true;
      const notice=$('#flowFrameStatus');
-     if(notice)notice.textContent=`${activeFrameList.length} frame siap dipilih.`;
+     if(notice)notice.textContent=result.missing.length?result.missing.length+' frame gagal dimuat; frame lain siap dipilih.':activeFrameList.length+' frame sudah siap dipilih.';
    }catch(err){
      frameReadyPromise=null;framePreloadedSuccessfully=false;
      hideFlowSlideLoading();
