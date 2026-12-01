@@ -13,6 +13,7 @@ const to=ui.indexOf('  const updateText=()=>',from);
 assert(from>0&&to>from,'Filter text focus controller absent');
 const code=ui.slice(from,to);
 assert(!code.includes('preventDefault'),'Do not suppress native keyboard activation');
+assert(!code.includes('},{capture:true})'),'Parent pointer handler must not capture and swallow native input events');
 assert(!code.includes("addEventListener('focus'"),'Focus event may not re-request focus');
 let resolveNative;
 let focusCalls=0;
