@@ -5171,7 +5171,9 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     if not photo.get(key): continue
                     try: os.remove(os.path.join(folder,photo[key]))
                     except OSError: pass
-                # Renumber remaining metadata while retaining the stored file names.
+                # Allow one replacement capture after the selection/review stage.
+                # Remaining photos retain their stable original numbers/files.
+                active_session['capture_open']=True
                 write_manifest(active_session)
                 return self.send_json({'ok':True,'removed':photo,'count':len(photos),'photos':photos})
         if path == '/api/session/prepare':
