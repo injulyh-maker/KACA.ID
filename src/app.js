@@ -1008,15 +1008,24 @@ frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
  const loadThumbCard=(img)=>new Promise(resolve=>{
    const url=img.dataset.src;if(!url){resolve(false);return;}
    let settled=false;
-   const probe=new Image();
-   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);probe.onload=null;probe.onerror=null;
-     if(ok){img.src=url;img.removeAttribute('data-src');}else unavailableCard(img);
+   const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);
+     img.onload=null;img.onerror=null;
+     if(!ok)unavailableCard(img);
      resolve(ok);
    };
-   const timer=setTimeout(()=>finish(false),7000);
-   probe.onload=()=>finish(probe.naturalWidth>0);
-   probe.onerror=()=>finish(false);
-   probe.src=url;
+   const timer=setTimeout(()=>finish(false),8000);
+   // This must be the actual visible card, not just an offscreen probe.
+   // Eager + small JPEG = all enabled frame cards ready before the slide opens.
+   img.loading='eager';
+   img.decoding='async';
+   img.onload=()=>{
+     if(img.naturalWidth<1)return finish(false);
+     if(typeof img.decode==='function')Promise.resolve(img.decode()).then(()=>finish(true),()=>finish(true));
+     else finish(true);
+   };
+   img.onerror=()=>finish(false);
+   img.src=url;
+   img.removeAttribute('data-src');
  });
  let frameReadyPromise=null,frameLoadRunning=false,frameLoadedCount=0,framePreloadedSuccessfully=false;
 const frameLoadingLabel=$('#flowSlideLoadingText'),frameRetry=$('#flowFrameRetry'),frameProgress=$('#flowFrameLoadProgress'),frameBar=$('#flowFrameLoadBar');
