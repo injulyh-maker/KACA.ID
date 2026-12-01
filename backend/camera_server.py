@@ -4877,6 +4877,13 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(.2)
             manifest=read_manifest(sid) or manifest
             if not manifest or not os.path.isfile(image_path): return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu tekan Cetak Hasil kembali.'},409)
+            # Recheck at the print endpoint as well as in the renderer: a stale
+            # preview JPG must never go to a physical printer without text.
+            if manifest.get('print_text') and (
+                    not manifest.get('print_text_rendered') or
+                    (manifest.get('print_text_revision') and
+                     manifest.get('output_text_revision') != manifest.get('print_text_revision'))):
+                return self.send_json({'ok':False,'error':'JPG hasil cetak masih memperbarui tulisan. Coba cetak setelah teks final siap.','retryable':True},409)
             if manifest.get('drive_qr_enabled'):
                 if not manifest.get('drive_url'):
                     return self.send_json({'ok':False,'error':'QR Drive untuk frame cetak belum tersedia. Tunggu folder Drive siap sebelum mencetak.','retryable':True},409)
