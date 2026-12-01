@@ -1262,15 +1262,17 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       }
     });
   };
+  // Handle pointer events after the actual input receives them. Capturing
+  // and stopping pointerdown at the parent can prevent the field's own
+  // pointer listeners (including the on-screen keyboard) from firing.
   textControls.addEventListener('pointerdown',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
     if(field.id==='kacaPrintText'){
-      // Let Chromium finish the click naturally, then reconcile with Windows.
       void focusPrintTextField();
     }
-  },{capture:true});
+  });
   textControls.addEventListener('click',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
