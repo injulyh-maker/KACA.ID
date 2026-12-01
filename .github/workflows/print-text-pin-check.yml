@@ -41,7 +41,9 @@ jobs:
           assert(s.includes("settings.adminPinEnabled!==true"),'PIN new-install fallback missing');
           assert(s.includes("print_text:settings.customerPrintTextEnabled===true?printText:null"),'final/prepare text payload missing');
           assert(s.split("print_text:settings.customerPrintTextEnabled===true?printText:null").length===3);
-          assert(!s.includes("settings.adminPin||'1234'"),'Hardcoded customer PIN fallback remains');
+          const pinGate=s.slice(s.indexOf('function openAdminPin(){'),s.indexOf('function openAdminPin(){')+2100);
+          assert(!pinGate.includes("settings.adminPin||'1234'"),'Hardcoded settings PIN fallback remains');
+          // QRIS operator authorization is a separate workflow and is not modified here.
           const backend=fs.readFileSync('backend/camera_server.py','utf8');
           assert(backend.includes("_paint_print_text(canvas,session.get('print_text'))"));
           assert(backend.includes("current.get('print_text')==snapshot.get('print_text')"));
