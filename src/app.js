@@ -1148,24 +1148,33 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Keep text controls interactive on the very first filter-screen click.
-  // Clicks must not bubble to the photo selection canvas or session shortcuts.
-  // Focus synchronously: delaying it until the next animation frame can lose
-  // the native input's activation on Windows/Electron kiosk windows.
+  // Windows kiosk mode: CSS/DOM focus alone can show a caret while the
+  // BrowserWindow webContents still lacks native keyboard focus.
+  // Restore foreground keyboard focus on the user's direct interaction only.
+  const focusPrintTextField=()=>{
+    const field=$('#kacaPrintText');
+    if(!field||field.disabled||field.readOnly||!field.isConnected)return;
+    try{window.focus();}catch(_){}
+    if(typeof window.kaca?.focusTextEntry==='function'){
+      try{window.kaca.focusTextEntry();}catch(_){}
+    }
+    try{field.focus({preventScroll:true});}catch(_){field.focus();}
+  };
   textControls.addEventListener('pointerdown',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText' && document.activeElement!==field){
-      try{field.focus({preventScroll:true});}catch(_){field.focus();}
-    }
+    if(field.id==='kacaPrintText')focusPrintTextField();
   },{capture:true});
   textControls.addEventListener('click',event=>{
     const field=event.target.closest('input,select,textarea');
     if(!field)return;
     event.stopPropagation();
-    if(field.id==='kacaPrintText' && document.activeElement!==field){
-      try{field.focus({preventScroll:true});}catch(_){field.focus();}
+    if(field.id==='kacaPrintText')focusPrintTextField();
+  });
+  $('#kacaPrintText')?.addEventListener('focus',()=>{
+    if(typeof window.kaca?.focusTextEntry==='function'){
+      try{window.kaca.focusTextEntry();}catch(_){}
     }
   });
   const updateText=()=>{
