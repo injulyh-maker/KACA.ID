@@ -1142,6 +1142,16 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
+  // Reassert focus on the real field, especially after frame canvas pointer
+  // interaction on touchscreens. Do not prevent the native click or keyboard.
+  textControls.addEventListener('pointerdown',event=>{
+    const field=event.target.closest('input,select,textarea');
+    if(!field)return;
+    event.stopPropagation();
+    if(field.id==='kacaPrintText')requestAnimationFrame(()=>{
+      if(field.isConnected)field.focus({preventScroll:true});
+    });
+  },{capture:true});
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
