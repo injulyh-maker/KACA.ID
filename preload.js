@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('kaca', {
   version: () => ipcRenderer.invoke('app:version'),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen-toggle'),
   isFullscreen: () => ipcRenderer.invoke('window:fullscreen-get'),
+  focusTextEntry: () => ipcRenderer.send('window:focus-text-entry'),
   onFullscreenChange: callback => { const listener = (_event, value) => callback(Boolean(value)); ipcRenderer.on('window:fullscreen-changed', listener); return () => ipcRenderer.removeListener('window:fullscreen-changed', listener); },
   readAppLogs: () => ipcRenderer.invoke('app:logs-read'),
   openAppLogs: () => ipcRenderer.invoke('app:logs-open'),
