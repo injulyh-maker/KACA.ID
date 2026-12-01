@@ -1987,3 +1987,15 @@ body.photo-session-mode #flowTransactionPanel .transaction-voucher-mark,
   outline:none!important;box-shadow:none!important;
   padding:9px 12px!important;
 }
+
+/* Slot selectors were previously hidden by the legacy photo-picker skin.
+   Keep them visible as a secondary touch target alongside direct frame clicks. */
+body.photo-session-mode #flowFilterPanel .filter-picked-slots{
+ display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+ gap:6px!important;margin:6px 0 12px!important;flex:0 0 auto!important;
+}
+body.photo-session-mode #flowFilterPanel .filter-picked-slot{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-height:36px!important;min-width:82px!important;font-size:12px!important;
+ padding:6px 10px!important;
+}
