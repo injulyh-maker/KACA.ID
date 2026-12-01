@@ -1858,18 +1858,41 @@ if(qrStatus&&st.drive_share_warning&&st.drive_url&&!st.web_url){
 }
 const statusEl=$cap('#resultRenderStatus');if(st.render_status==='error'){if(statusEl)statusEl.textContent='Render hasil foto/Live Photo gagal: '+(st.render_error||'kesalahan tidak diketahui');}else{if(st.local_archive_status==='error'){if(statusEl)statusEl.textContent='Preview siap, tetapi penyimpanan arsip lokal gagal: '+(st.local_archive_error||'periksa izin folder penyimpanan');}else if(st.local_archive_status==='ready'){if(st.drive_status==='ready'&&st.drive_url){if(statusEl)statusEl.textContent='Hasil tersimpan lokal dan Google Drive.';}else if(statusEl)statusEl.textContent='Hasil tersimpan di lokal. Upload Google Drive berjalan di latar belakang.';}else if(statusEl)statusEl.textContent='Memproses dan menyimpan hasil sesi…';}
 const img=$cap('#resultFrameImage');
-if(st.print_qr_ready&&img&&img.dataset.printQrReady!=='1'&&(!img.dataset.printQrRequestAt||Number(img.dataset.printQrRequestAt)<Date.now()-5000)){
+// A previously prepared output.jpg may exist before the customer's final text
+// was rendered. Reload only the confirmed final revision, never a stale JPG.
+const finalRevision=(st.render_status==='ready'&&st.still_ready&&st.output_rendered_at)?
+ String(st.output_rendered_at):'';
+if(finalRevision&&st.print_text_expected&&!st.print_text_rendered){
+  const textError=$cap('#resultRenderStatus');
+  if(textError){textError.hidden=false;textError.textContent='Teks belum masuk pada JPG cetak. Jangan mencetak sebelum hasil berhasil diperbarui.';}
+}
+if(img&&finalRevision&&img.dataset.renderStamp!==finalRevision){
+  img.dataset.renderStamp=finalRevision;
+  img.dataset.resultLoaded='1';
+  img.dataset.printQrReady='';
+  img.onload=()=>hideFlowSlideLoading();
+  img.onerror=()=>{const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Gagal memuat foto final terbaru. Coba buka kembali hasil sesi.';}};
+  img.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
+}
+if(st.print_qr_ready&&img&&finalRevision&&(!st.print_text_expected||st.print_text_rendered)&&img.dataset.printQrReady!=='1'&&(!img.dataset.printQrRequestAt||Number(img.dataset.printQrRequestAt)<Date.now()-5000)){
  img.dataset.printQrRequestAt=String(Date.now());
- img.dataset.resultLoaded='1'; // Do not immediately overwrite the QR JPG with plain output.jpg.
+ img.dataset.resultLoaded='1';
  img.onload=()=>{img.dataset.printQrReady='1';hideFlowSlideLoading();};
  img.onerror=()=>{img.dataset.printQrReady='';img.onerror=null;img.onload=()=>hideFlowSlideLoading();
-   img.src=`${base}/output.jpg?v=${Date.now()}`;
+   img.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
    const note=$cap('#shareNotice');if(note)note.textContent='Preview QR cetak belum dapat dibuka. Coba lagi atau periksa konfigurasi QR.';};
- img.src=`${base}/output-print-qr.jpg?stamp=${Date.now()}`;
+ img.src=`${base}/output-print-qr.jpg?render=${encodeURIComponent(finalRevision)}`;
  const note=$cap('#shareNotice');if(note)note.textContent='Menampilkan JPG cetak dengan QR sumber berbagi yang dipilih…';
 }
 if(img&&st.still_ready&&!img.dataset.resultLoaded){img.onload=()=>hideFlowSlideLoading();img.onerror=()=>hideFlowSlideLoading();img.src=`${base}/output.jpg?v=${Date.now()}`;img.dataset.resultLoaded='1';}
-const livePlaceholderImage=$cap('#resultLivePlaceholder');if(livePlaceholderImage&&st.still_ready&&!livePlaceholderImage.dataset.resultLoaded){livePlaceholderImage.src=`${base}/output.jpg?v=${Date.now()}`;livePlaceholderImage.dataset.resultLoaded='1';}
+const livePlaceholderImage=$cap('#resultLivePlaceholder');
+if(livePlaceholderImage&&finalRevision&&livePlaceholderImage.dataset.renderStamp!==finalRevision){
+ livePlaceholderImage.dataset.renderStamp=finalRevision;
+ livePlaceholderImage.dataset.resultLoaded='1';
+ livePlaceholderImage.src=`${base}/output.jpg?render=${encodeURIComponent(finalRevision)}`;
+}else if(livePlaceholderImage&&st.still_ready&&!livePlaceholderImage.dataset.resultLoaded){
+ livePlaceholderImage.src=`${base}/output.jpg?v=${Date.now()}`;livePlaceholderImage.dataset.resultLoaded='1';
+}
 // v0.9.66: media-state orchestration, independent of QR/Drive and backend flags.
 if(st.live_photo_enabled && (st.live_output_available || st.live_output_preview_available || st.live_output)){
   prepareLivePreview(st);
