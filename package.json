@@ -55,6 +55,7 @@
       "!**/node_modules/**",
       "!src/src/**",
       "cloud_control/agent.js",
+      "cloud_control/frame_manual.js",
       "cloud_control/activate.html",
       "cloud_control/activate-preload.js",
       "cloud_control/web/favicon.ico"

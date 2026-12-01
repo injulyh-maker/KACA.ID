@@ -1,0 +1,45 @@
+name: Manual Cloud Frame Sync checks
+on:
+  pull_request:
+    paths:
+      - 'cloud_control/frame_manual.js'
+      - 'cloud_control/agent.js'
+      - 'preload.js'
+      - 'src/app.js'
+      - 'package.json'
+      - '.github/workflows/manual-frame-sync-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify all edited JavaScript files
+        run: |
+          node --check cloud_control/frame_manual.js
+          node --check cloud_control/agent.js
+          node --check preload.js
+          node --check src/app.js
+          node --check main.js
+      - name: Validate package and frame layout checks
+        run: |
+          node - <<'NODE'
+          const fs = require('fs'), assert=require('assert');
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          assert(pkg.build.files.includes('cloud_control/frame_manual.js'));
+          const {validateLayout}=require('./cloud_control/frame_manual');
+          const valid={id:'a'.repeat(32),sha256:'b'.repeat(64),size_bytes:100,
+            layout:{paperSize:'4R',orientation:'portrait',
+              layoutSlots:[{x:0.1,y:0.1,w:0.8,h:0.8}]}};
+          assert.equal(validateLayout(valid).paperSize,'4R');
+          assert.throws(()=>validateLayout({...valid,layout:{...valid.layout,
+            layoutSlots:[{x:0.9,y:0.9,w:0.3,h:0.3}]}}));
+          assert(fs.readFileSync('src/app.js','utf8').includes('KACA_MANUAL_FRAME_UI_V095'));
+          assert(fs.readFileSync('cloud_control/agent.js','utf8').includes('cloud:frames-import'));
+          console.log('Manual Cloud Frame check PASS');
+          NODE
