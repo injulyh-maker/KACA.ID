@@ -2009,3 +2009,14 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
   display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
   max-width:min(92vw,650px);margin-top:16px;
 }
+
+/* Accessible resilient keyboard for KACA.ID photo-text editing. */
+.kaca-print-text-keyboard{position:fixed;z-index:10060;bottom:12px;left:50%;transform:translateX(-50%);width:min(760px,94vw);background:#17151f;border:2px solid #dfc783;border-radius:18px;box-shadow:0 14px 40px #000a;padding:10px 12px;color:#fff}
+.kaca-print-text-keyboard[hidden]{display:none!important}
+.kaca-print-keyboard-header{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;letter-spacing:.06em;gap:10px;margin-bottom:8px}
+.kaca-print-keyboard-header button{border:1px solid #e4c87e;border-radius:9px;padding:8px 14px;background:#e4c87e;color:#181428;font-weight:800;cursor:pointer}
+.kaca-print-keyboard-row{display:flex;justify-content:center;gap:5px;margin:5px 0;min-width:0}
+.kaca-print-keyboard-row button{flex:1;max-width:70px;min-width:0;min-height:39px;border:1px solid #58515f;background:#292537;color:#fff;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.kaca-print-keyboard-row button:active{background:#69578f}
+.kaca-print-keyboard-row .kaca-print-key-wide{flex:3;max-width:240px}
+@media(max-width:680px){.kaca-print-keyboard-row{gap:2px}.kaca-print-keyboard-row button{font-size:12px;min-height:34px}.kaca-print-text-keyboard{bottom:4px;padding:7px}}
