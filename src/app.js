@@ -392,14 +392,14 @@ async function renderGeneralSettings(){
  <h3>Teks Foto Cetak</h3><p class="muted">Pelanggan dapat menulis teks saat memilih filter, mengatur jenis font, warna, ukuran, dan posisi langsung pada frame. Hasil ikut tercetak dalam JPG.</p>
  <label class="frame-enable-check"><input id="customerPrintTextEnabled" type="checkbox" ${settings.customerPrintTextEnabled===true?'checked':''}> Aktifkan editor teks pada slide Pilih Filter</label>
  <h3 style="margin-top:20px">PIN Menu Pengaturan</h3>
- <label class="frame-enable-check"><input id="adminPinEnabled" type="checkbox" ${(settings.adminPinEnabled===true||(settings.adminPinEnabled===undefined&&/^\\d{4,8}$/.test(String(settings.adminPin||''))))?'checked':''}> Wajibkan PIN sebelum membuka menu pengaturan</label>
+ <label class="frame-enable-check"><input id="adminPinEnabled" type="checkbox" ${(settings.adminPinEnabled===true||(settings.adminPinEnabled===undefined&&/^\d{4,8}$/.test(String(settings.adminPin||''))))?'checked':''}> Wajibkan PIN sebelum membuka menu pengaturan</label>
  <div class="field"><label>PIN 4–8 angka (jika diaktifkan)</label><input id="adminPinGeneral" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" value="${esc(settings.adminPin||'')}"></div>
  <div class="actions"><button type="button" class="btn" id="savePrintPin">Simpan Fitur</button></div><div class="notice" id="printPinStatus">PIN nonaktif jika belum pernah disetel.</div>`;
  $('#content').prepend(printPinPanel);
  printPinPanel.querySelector('#savePrintPin').onclick=async()=>{
   const enabled=printPinPanel.querySelector('#adminPinEnabled').checked;
   const pin=printPinPanel.querySelector('#adminPinGeneral').value.trim();
-  if(enabled&&!/^\\d{4,8}$/.test(pin)){printPinPanel.querySelector('#printPinStatus').textContent='PIN harus terdiri dari 4–8 angka.';return;}
+  if(enabled&&!/^\d{4,8}$/.test(pin)){printPinPanel.querySelector('#printPinStatus').textContent='PIN harus terdiri dari 4–8 angka.';return;}
   settings.adminPinEnabled=enabled;
   if(enabled)settings.adminPin=pin;
   settings.customerPrintTextEnabled=printPinPanel.querySelector('#customerPrintTextEnabled').checked;
@@ -1114,7 +1114,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
   const updateText=()=>{
-   printText={...printText,text:$('#kacaPrintText').value.replace(/[\\r\\n]/g,' ').slice(0,100),
+   printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
    void drawFilterReview();scheduleBackgroundRender();
   };
