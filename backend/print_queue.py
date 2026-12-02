@@ -92,7 +92,10 @@ class PrintQueue:
             row = db.execute('SELECT attempts FROM print_jobs WHERE id=?', (job_id,)).fetchone()
             if not row:
                 return
-            delay = min(60, 3 * 2 ** min(5, row['attempts']))
+            # Rendering and QR readiness are safe to recheck quickly because HTTP 409
+            # guarantees the Windows spool submission did not begin.
+            # Do NOT retry transport/unknown-spool errors: those remain uncertain.
+            delay = 2 if status == 'pending' else min(60, 3 * 2 ** min(5, row['attempts']))
             db.execute('UPDATE print_jobs SET status=?,error=?,next_try=?,updated=? WHERE id=? AND status=\'submitting\'',
                        (status, str(error)[:1200], self.clock()+delay, self.clock(), job_id))
 
