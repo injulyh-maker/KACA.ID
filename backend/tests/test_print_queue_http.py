@@ -101,6 +101,21 @@ class PrintQueueHTTPTests(unittest.TestCase):
             })
             self.assertEqual(code, 501, result)
 
+    def test_skip_preview_is_a_separate_unprinted_jpg(self):
+        sid='test-session-012345'
+        folder=Path(self.tmp.name)/sid
+        folder.mkdir()
+        (folder/'output_preview_no_text.jpg').write_bytes(b'frame only preview')
+        with patch.object(server,'SESSIONS_DIR',self.tmp.name):
+            req=urllib.request.Request(self.base+f'/api/session/{sid}/output-preview-no-text.jpg')
+            with urllib.request.urlopen(req,timeout=5) as resp:
+                self.assertEqual(resp.status,200)
+                self.assertEqual(resp.read(),b'frame only preview')
+            # No final JPG: never spool the preview (even with auto print on).
+            with patch.object(server,'read_manifest',return_value={'id':sid,'print_still_ready':False}):
+                code,result=self.request(f'/api/session/{sid}/print',{'printer_name':'TEST Windows Printer','auto_print':True})
+                self.assertEqual(code,409,result)
+
     def test_retry_is_post_not_get(self):
         code, result = self.request('/api/print-queue/retry', {'job_id': 9999})
         self.assertEqual(code, 400, result)
