@@ -4863,14 +4863,16 @@ class Handler(BaseHTTPRequestHandler):
             sid=path.split('/')[3] if len(path.split('/'))>3 else ''
             if not sid.replace('-','').isalnum(): return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
             folder=os.path.join(SESSIONS_DIR,sid); image_path=os.path.join(folder,'output.jpg')
-            # The still JPG is rendered before the slower Live Photo/GIF jobs. Wait briefly
-            # for that JPG only; never wait for video composition before sending a print job.
-            deadline=time.monotonic()+25.0
+            # Do not print a stale output.jpg from a preview/preparation render.
+            # The file may exist while the final composition (including text) is
+            # still being rendered; presence alone is NOT print readiness.
             manifest=read_manifest(sid)
-            while (not os.path.isfile(image_path)) and time.monotonic()<deadline:
-                time.sleep(.2)
-            manifest=read_manifest(sid) or manifest
-            if not manifest or not os.path.isfile(image_path): return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu tekan Cetak Hasil kembali.'},409)
+            if (not manifest or manifest.get('status') != 'finished'
+                    or manifest.get('render_status') != 'ready'
+                    or not os.path.isfile(image_path)):
+                return self.send_json({'ok':False,'error':'JPG final belum siap; antrean cetak menunggu render hasil akhir.','retryable':True},409)
+            if manifest.get('print_text') and not manifest.get('print_text_rendered'):
+                return self.send_json({'ok':False,'error':'Teks final belum tertanam dalam JPG; antrean menunggu render selesai.','retryable':True},409)
             if manifest.get('drive_qr_enabled'):
                 if not _preferred_share_url(manifest).startswith('https://'):
                     return self.send_json({'ok':False,'error':'Tautan Web/Drive untuk QR frame cetak belum tersedia.','retryable':True},409)
