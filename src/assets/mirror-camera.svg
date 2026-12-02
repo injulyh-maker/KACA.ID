@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <g stroke="#E7C67F" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 22A21 21 0 0 1 50 15"/><path d="m43 8 8 7-10 3"/>
-    <path d="M50 42A21 21 0 0 1 14 49"/><path d="m21 56-8-7 10-3"/>
-    <path d="M19 25h26a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4V29a4 4 0 0 1 4-4Z"/>
-    <path d="m23 25 3-6h12l3 6"/><circle cx="32" cy="36" r="7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- KACA mirror icon: single camera with a horizontal double-ended flip arrow. -->
+  <g stroke="#E7C67F" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 18h8l3-5h11l3 5h4c3 0 5 2 5 5v18c0 3-2 5-5 5H17c-3 0-5-2-5-5V23c0-3 2-5 6-5Z"/>
+    <circle cx="32" cy="32" r="9"/>
+    <path d="M13 52h38"/>
+    <path d="m19 46-7 6 7 6"/>
+    <path d="m45 46 7 6-7 6"/>
   </g>
 </svg>
