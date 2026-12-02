@@ -4133,9 +4133,11 @@ class Handler(BaseHTTPRequestHandler):
                 live_master = 'output_live.mp4' if _live_asset_exists('output_live.mp4') else ('output_live.webm' if _live_asset_exists('output_live.webm') else '')
                 live_master_ready=bool(live_master)
             if still_ready and manifest.get('drive_qr_enabled') and _preferred_share_url(manifest):
-                qr_print=os.path.join(session_dir,'output_print_qr.jpg')
-                if not os.path.isfile(qr_print) or not manifest.get('print_qr_ready'):
-                    if _refresh_drive_qr_output(manifest): write_manifest(manifest)
+                # Always validate print QR against the NEWEST JPG mtime and
+                # share-URL fingerprint. A previous QR JPG may exist but contain
+                # a stale, text-free filter preview.
+                if _refresh_drive_qr_output(manifest):
+                    write_manifest(manifest)
             qr_candidates=[]
             for raw_candidate in (manifest.get('drive_qr_path'), manifest.get('drive_qr_archive_path'),
                                   os.path.join(session_dir,'google_drive_qr.png'),
