@@ -67,6 +67,7 @@ jobs:
           node tests/operator_gallery_contract_test.js
           node tests/camera_recovery_customer_flow_test.js
           node tests/customer_frame_slot_retake_regression_test.js
+          node tests/filter_text_print_pipeline_test.js
           node --check preload.js
           node --check cloud_control/agent.js
           ./runtime/python/python.exe -I -m py_compile cloud_control/web_gallery.py backend/camera_server.py
