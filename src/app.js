@@ -1545,7 +1545,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       copies:Math.max(1,Math.min(20,Number(copies)||1)),dpi:Number(settings.printDpi||300),
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
       auto_print:!!automatic};
-   return api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});
+   return api(`/api/session/${sid}/${automatic?'print-queue':'print'}`,{method:'POST',body:JSON.stringify(input)});
  };
  const printButton=$cap('#printSession');
  if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
@@ -1571,8 +1571,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    finally{btn.disabled=false;btn.textContent=settings.additionalPrintEnabled?'Tambah Cetak':'Cetak Hasil';}
  };
  const maybeStartAutoPrint=async(st)=>{
-   if(!settings.autoPrintEnabled||resultAutoPrintSent||resultAutoPrintBusy||resultLeaving)return;
-   if(!st.still_ready|| (settings.driveQrEnabled&& (!st.share_url||!st.print_qr_ready)))return;
+   if(!settings.autoPrintEnabled||resultAutoPrintSent||resultAutoPrintBusy)return;
+   // Enqueue immediately; the backend waits for the finished JPG and QR independently.
+   // Closing this slide never cancels the durable print job.
    if(resultAutoPrintAttempts>=12)return;
    resultAutoPrintBusy=true;resultAutoPrintAttempts++;
    const notice=$cap('#shareNotice');
@@ -1580,7 +1581,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const pr=await makePrintRequest(settings.printCopies||1,true);
      resultAutoPrintSent=true;
      if(notice)notice.textContent=pr.message||'Cetak otomatis telah dikirim ke printer.';
-     if(printButton){printButton.disabled=true;printButton.textContent='Sudah Dicetak Otomatis ✓';}
+     if(printButton){printButton.disabled=true;printButton.textContent='Masuk Antrean Cetak ✓';}
    }catch(e){
      if(notice)notice.textContent='Cetak otomatis: '+e.message;
      // Retry while render/QR folder is pending. For permanent printer errors
@@ -1749,7 +1750,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
   const videoLoaded=Boolean($cap('#resultLiveVideo')?.dataset.previewReady);
   if(qrLoaded&&(!videoRequired||videoLoaded)){clearInterval(renderPoll);renderPoll=null;}
  }}
-}catch(e){const note=$cap('#resultRenderStatus');if(note)note.textContent='Menghubungkan kembali ke status hasil… '+e.message;const qrNote=$cap('#driveQrStatus');if(qrNote)qrNote.textContent='Memeriksa kembali QR lokal: '+e.message;console.warn('[KACA_RESULT_STATUS_POLL]',e);}finally{renderPollBusy=false;}};renderPoll=setInterval(pollResultStatus,1500);pollResultStatus();maybeStartResultCountdown();return true;}catch(e){if(finalizedSessionId){/* Hanya ID yang diterima dari respons finish yang membuktikan sesi sudah difinalisasi. */const sid=finalizedSessionId;status.textContent='Sesi berhasil difinalisasi. Tampilan hasil mengalami kendala saat dimuat.';try{if(sid){const base=`http://127.0.0.1:8765/api/session/${sid}`;const result=$cap('#finishedResult');if(result&&!result.innerHTML.trim())result.innerHTML=`<div class="result-card"><h3>Hasil sesi ${sid}</h3><p>Foto Anda sudah difinalisasi dan sedang diproses.</p><img src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto" style="display:block;max-width:100%;height:auto"><p id="resultFallbackStatus">Memuat hasil sesi…</p><button type="button" class="btn secondary" id="resultFallbackReturn">KEMBALI KE DASHBOARD</button></div>`;const back=$cap('#resultFallbackReturn');if(back)back.onclick=()=>{result.innerHTML='';photos=[];selectedNumbers=[];go('dashboard');};}setFlowStep(5);const note=$cap('#flowFilterNote');if(note)note.textContent='Sesi sudah tersimpan. Tampilan hasil sedang dipulihkan; jangan ulangi finalisasi.';}catch(fallbackError){console.error('[CUSTOMER_RESULT_UI_ERROR]',fallbackError);try{setFlowStep(5);}catch{}}return true;}status.textContent='Gagal menyelesaikan sesi: '+e.message;throw e;}finally{busy=false;update();}};
+}catch(e){const note=$cap('#resultRenderStatus');if(note)note.textContent='Menghubungkan kembali ke status hasil… '+e.message;const qrNote=$cap('#driveQrStatus');if(qrNote)qrNote.textContent='Memeriksa kembali QR lokal: '+e.message;console.warn('[KACA_RESULT_STATUS_POLL]',e);}finally{renderPollBusy=false;}};renderPoll=setInterval(pollResultStatus,1500);void maybeStartAutoPrint({});pollResultStatus();maybeStartResultCountdown();return true;}catch(e){if(finalizedSessionId){/* Hanya ID yang diterima dari respons finish yang membuktikan sesi sudah difinalisasi. */const sid=finalizedSessionId;status.textContent='Sesi berhasil difinalisasi. Tampilan hasil mengalami kendala saat dimuat.';try{if(sid){const base=`http://127.0.0.1:8765/api/session/${sid}`;const result=$cap('#finishedResult');if(result&&!result.innerHTML.trim())result.innerHTML=`<div class="result-card"><h3>Hasil sesi ${sid}</h3><p>Foto Anda sudah difinalisasi dan sedang diproses.</p><img src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto" style="display:block;max-width:100%;height:auto"><p id="resultFallbackStatus">Memuat hasil sesi…</p><button type="button" class="btn secondary" id="resultFallbackReturn">KEMBALI KE DASHBOARD</button></div>`;const back=$cap('#resultFallbackReturn');if(back)back.onclick=()=>{result.innerHTML='';photos=[];selectedNumbers=[];go('dashboard');};}setFlowStep(5);const note=$cap('#flowFilterNote');if(note)note.textContent='Sesi sudah tersimpan. Tampilan hasil sedang dipulihkan; jangan ulangi finalisasi.';}catch(fallbackError){console.error('[CUSTOMER_RESULT_UI_ERROR]',fallbackError);try{setFlowStep(5);}catch{}}return true;}status.textContent='Gagal menyelesaikan sesi: '+e.message;throw e;}finally{busy=false;update();}};
  $cap('#flowCaptureStart').hidden=true;
  $('#flowFilterNext').onclick=async()=>{if(mode==='timed'&&!selectionMode){await enterSelection('Pilih foto terbaik untuk hasil akhir.');setFlowStep(4);return;}if(!photos.length){status.textContent='Belum ada foto dalam sesi.';return;}if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0)){const note=$('#flowFilterNote');if(note)note.textContent='Isi semua '+target()+' slot sebelum lanjut. Sentuh slot lalu foto yang diinginkan.';return;}const btn=$('#flowFilterNext');try{btn.disabled=true;btn.textContent='MENYIMPAN HASIL…';const note=$('#flowFilterNote');if(note)note.textContent='Menyelesaikan sesi. Live Photo akan disiapkan sebelum hasil ditampilkan; QR dan upload berjalan terpisah.';/* Jangan menunggu render preview 120 detik di layar pelanggan. Endpoint finish mengantrekan render final dan segera mengembalikan session ID. */if(settings.livePhotoEnabled)showFlowSlideLoading('result');const finished=await finish.onclick();if(finished!==true)throw new Error(status.textContent||'Backend belum mengonfirmasi finalisasi sesi.');}catch(e){hideFlowSlideLoading();const note=$('#flowFilterNote');if(note)note.textContent='Finalisasi belum berhasil: '+e.message;status.textContent='Finalisasi belum berhasil: '+e.message;console.error('[KACA_FILTER_FINALIZE_BLOCKED]',e);btn.textContent='COBA LAGI';}finally{if(root===$('#content')){btn.disabled=false;if(btn.textContent!=='COBA LAGI')btn.textContent='LANJUT KE HASIL';}}};
  const voucherEnabled=settings.enableVoucherPayment!==false,qrisEnabled=settings.enableQrisPayment!==false;const transactionEnabled=voucherEnabled||qrisEnabled;
