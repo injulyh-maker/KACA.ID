@@ -1148,16 +1148,23 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Reassert focus on the real field, especially after frame canvas pointer
-  // interaction on touchscreens. Do not prevent the native click or keyboard.
-  textControls.addEventListener('pointerdown',event=>{
-    const field=event.target.closest('input,select,textarea');
-    if(!field)return;
-    event.stopPropagation();
-    if(field.id==='kacaPrintText')requestAnimationFrame(()=>{
-      if(field.isConnected)field.focus({preventScroll:true});
-    });
-  },{capture:true});
+  // Chromium/Electron on Windows can leave the renderer without keyboard focus
+  // after a touchscreen/canvas interaction. Restore BOTH the window and field
+  // on a direct click; do not steal focus during pointerdown before native focus.
+  const textEntry=textControls.querySelector('#kacaPrintText');
+  const restoreTextFocus=()=>{
+    if(!textEntry || !textEntry.isConnected || flowStep!==4)return;
+    textEntry.focus({preventScroll:true});
+    Promise.resolve(window.kaca?.focusTextInput?.()).then(()=>{
+      if(textEntry.isConnected && flowStep===4)textEntry.focus({preventScroll:true});
+    }).catch(()=>{ if(textEntry.isConnected)textEntry.focus({preventScroll:true}); });
+  };
+  if(textEntry){
+    textEntry.addEventListener('pointerup',restoreTextFocus);
+    textEntry.addEventListener('click',restoreTextFocus);
+    textEntry.addEventListener('focus',()=>{textEntry.setAttribute('data-text-input-focused','1');});
+    textEntry.addEventListener('blur',()=>{textEntry.removeAttribute('data-text-input-focused');});
+  }
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
