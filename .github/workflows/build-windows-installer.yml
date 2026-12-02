@@ -3,7 +3,7 @@ name: KACA.ID - Windows Installer (Python + VC++ included)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/background-print-queue-20261202]
     paths:
       - 'backend/**'
       - 'src/**'
@@ -78,6 +78,7 @@ jobs:
           node --check src/app.js
           node tests/windows_sound_qr_menu_test.js
           ./runtime/python/python.exe -I -m py_compile backend/camera_server.py
+          ./runtime/python/python.exe -I backend/tests/test_print_queue.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py
           ./runtime/python/python.exe -I backend/tests/test_print_text_render.py
           ./runtime/python/python.exe -I backend/tests/test_drive_recovery.py
