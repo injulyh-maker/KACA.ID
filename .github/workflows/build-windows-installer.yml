@@ -84,6 +84,7 @@ jobs:
           node tests/windows_sound_qr_menu_test.js
           ./runtime/python/python.exe -I -m py_compile backend/camera_server.py
           ./runtime/python/python.exe -I backend/tests/test_print_queue.py
+          ./runtime/python/python.exe -I backend/tests/test_print_queue_http.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py
           ./runtime/python/python.exe -I backend/tests/test_print_text_render.py
           ./runtime/python/python.exe -I backend/tests/test_drive_recovery.py
