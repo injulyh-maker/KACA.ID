@@ -4090,6 +4090,13 @@ class Handler(BaseHTTPRequestHandler):
             session_dir=os.path.join(SESSIONS_DIR,sid)
             still_name=manifest.get('output') or 'output.jpg'
             still_ready=os.path.isfile(os.path.join(session_dir,still_name))
+            # A leftover JPG from filter preview must not be shown as final
+            # while its newer text/frame composition is still rendering.
+            with render_jobs_lock:
+                pending_final_render=bool((render_jobs.get(sid) or {}).get('finish_requested')
+                                          and not (render_jobs.get(sid) or {}).get('ready'))
+            if pending_final_render:
+                still_ready=False
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
             if live_preview not in ('output_live.webm','output_live.mp4'): live_preview=''
