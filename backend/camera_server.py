@@ -4873,22 +4873,35 @@ class Handler(BaseHTTPRequestHandler):
             # for that JPG only; never wait for video composition before sending a print job.
             deadline=time.monotonic()+25.0
             manifest=read_manifest(sid)
-            while (not os.path.isfile(image_path)) and time.monotonic()<deadline:
+            # Do not mistake an old preview output.jpg for a finished print asset.
+            # Briefly retry only JPG/text readiness; video encoding is independent.
+            while time.monotonic()<deadline:
+                manifest=read_manifest(sid) or manifest
+                jpg_ready=bool(os.path.isfile(image_path) and manifest)
+                text_ready=bool(jpg_ready and (
+                    not manifest.get('print_text') or
+                    (manifest.get('print_text_rendered') and (
+                        not manifest.get('print_text_revision') or
+                        manifest.get('output_text_revision') == manifest.get('print_text_revision')))))
+                if text_ready: break
                 time.sleep(.2)
             manifest=read_manifest(sid) or manifest
-            if not manifest or not os.path.isfile(image_path): return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu tekan Cetak Hasil kembali.'},409)
-            # Recheck at the print endpoint as well as in the renderer: a stale
-            # preview JPG must never go to a physical printer without text.
+            if not manifest or not os.path.isfile(image_path):
+                return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu coba cetak kembali.','code':'PRINT_JPG_NOT_READY','retryable':True},409)
             if manifest.get('print_text') and (
                     not manifest.get('print_text_rendered') or
                     (manifest.get('print_text_revision') and
                      manifest.get('output_text_revision') != manifest.get('print_text_revision'))):
-                return self.send_json({'ok':False,'error':'JPG hasil cetak masih memperbarui tulisan. Coba cetak setelah teks final siap.','retryable':True},409)
+                return self.send_json({'ok':False,'error':'JPG hasil cetak belum memuat tulisan final. Coba lagi setelah render selesai.','code':'PRINT_TEXT_NOT_READY','retryable':True},409)
             if manifest.get('drive_qr_enabled'):
-                if not manifest.get('drive_url'):
-                    return self.send_json({'ok':False,'error':'QR Drive untuk frame cetak belum tersedia. Tunggu folder Drive siap sebelum mencetak.','retryable':True},409)
+                # This flag enables a QR on the print, regardless of whether the
+                # selected sharing provider is Web Gallery or Google Drive.
+                share_url=_preferred_share_url(manifest)
+                if not share_url.startswith('https://'):
+                    provider='Galeri Web' if media_storage_policy.get('share')=='web' else 'Google Drive'
+                    return self.send_json({'ok':False,'error':'Link '+provider+' untuk QR cetak belum tersedia. Periksa status unggahan atau nonaktifkan QR pada frame cetak di pengaturan.','code':'PRINT_QR_LINK_NOT_READY','retryable':True},409)
                 if not _refresh_drive_qr_output(manifest):
-                    return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
+                    return self.send_json({'ok':False,'error':'QR '+('Galeri Web' if media_storage_policy.get('share')=='web' else 'Google Drive')+' belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'code':'PRINT_QR_IMAGE_NOT_READY','retryable':True},409)
                 image_path=os.path.join(folder,'output_print_qr.jpg')
                 write_manifest(manifest)
             if bool(data.get('auto_print')) and manifest.get('auto_print_completed'):
