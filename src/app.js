@@ -1581,6 +1581,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(actions)actions.hidden=true;
    }
    setFlowStep(5);
+   if(skippedResultTextPreview){const frame=$cap('#resultFrameImage');if(frame)frame.alt='Preview sementara foto dalam frame tanpa teks';}
    if(readyAssets.skipped){const live=$cap('#resultLiveStatus');if(live){live.hidden=false;live.textContent='Live Photo sedang diproses di latar belakang. Foto dan QR tetap bisa digunakan.';}}
    // Reuse only the running Live Photo. JPG and QR are loaded by their
    // existing independent result-screen handlers after the slide opens.
@@ -1788,7 +1789,7 @@ const statusEl=$cap('#resultRenderStatus');if(st.render_status==='error'){if(sta
 const img=$cap('#resultFrameImage');
 // Show the plain final JPG as soon as still is ready. QR and Live Photo
 // must not block or replace the primary still preview.
-if(img&&(skippedResultTextPreview||st.still_ready)&&!img.dataset.resultLoaded&&!img.dataset.resultLoading){
+if(img&&((skippedResultTextPreview&&st.preview_no_text_ready)||(!skippedResultTextPreview&&st.still_ready))&&!img.dataset.resultLoaded&&!img.dataset.resultLoading){
   img.dataset.resultLoading='1';
   img.onload=()=>{img.hidden=false;img.dataset.resultLoaded='1';img.dataset.resultLoading='';hideFlowSlideLoading();};
   img.onerror=()=>{img.dataset.resultLoading='';img.dataset.resultLoaded='';const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Foto preview sedang disiapkan. Sistem akan mencoba lagi…';}};
@@ -1810,7 +1811,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
   const qrLoaded=Boolean($cap('#driveQrImage')?.dataset.qrLoaded);
   const videoRequired=Boolean(st.live_photo_enabled&&(st.live_output_preview_available||st.live_output_available));
   const videoLoaded=Boolean($cap('#resultLiveVideo')?.dataset.previewReady);
-  if(qrLoaded&&(!videoRequired||videoLoaded)){clearInterval(renderPoll);renderPoll=null;}
+  if(Boolean($cap('#resultFrameImage')?.dataset.resultLoaded)&&qrLoaded&&(!videoRequired||videoLoaded)){clearInterval(renderPoll);renderPoll=null;}
  }}
 }catch(e){const note=$cap('#resultRenderStatus');if(note)note.textContent='Menghubungkan kembali ke status hasil… '+e.message;const qrNote=$cap('#driveQrStatus');if(qrNote)qrNote.textContent='Memeriksa kembali QR lokal: '+e.message;console.warn('[KACA_RESULT_STATUS_POLL]',e);}finally{renderPollBusy=false;}};renderPoll=setInterval(pollResultStatus,1500);void maybeStartAutoPrint({});pollResultStatus();maybeStartResultCountdown();return true;}catch(e){if(finalizedSessionId){/* Hanya ID yang diterima dari respons finish yang membuktikan sesi sudah difinalisasi. */const sid=finalizedSessionId;status.textContent='Sesi berhasil difinalisasi. Tampilan hasil mengalami kendala saat dimuat.';try{if(sid){const base=`http://127.0.0.1:8765/api/session/${sid}`;const result=$cap('#finishedResult');if(result&&!result.innerHTML.trim())result.innerHTML=`<div class="result-card"><h3>Hasil sesi ${sid}</h3><p>Foto Anda sudah difinalisasi dan sedang diproses.</p><img src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto" style="display:block;max-width:100%;height:auto"><p id="resultFallbackStatus">Memuat hasil sesi…</p><button type="button" class="btn secondary" id="resultFallbackReturn">KEMBALI KE DASHBOARD</button></div>`;const back=$cap('#resultFallbackReturn');if(back)back.onclick=()=>{result.innerHTML='';photos=[];selectedNumbers=[];go('dashboard');};}setFlowStep(5);const note=$cap('#flowFilterNote');if(note)note.textContent='Sesi sudah tersimpan. Tampilan hasil sedang dipulihkan; jangan ulangi finalisasi.';}catch(fallbackError){console.error('[CUSTOMER_RESULT_UI_ERROR]',fallbackError);try{setFlowStep(5);}catch{}}return true;}status.textContent='Gagal menyelesaikan sesi: '+e.message;throw e;}finally{busy=false;update();}};
  $cap('#flowCaptureStart').hidden=true;
