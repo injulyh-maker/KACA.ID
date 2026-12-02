@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.96",
-  "description": "KACA.ID 0.9.96 QR print pipeline, durable queue and operator-configured result countdown",
+  "version": "0.9.97",
+  "description": "KACA.ID 0.9.97 QR print pipeline, durable queue and operator-configured result countdown",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
