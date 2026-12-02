@@ -49,4 +49,13 @@ jobs:
           assert 'resultAutoPrintBusy||resultLeaving' not in source
           assert "'print_asset_ready':bool(" in server
           assert "print_queue.start()" in server
+          assert 'resultCountdownSeconds=Math.max(5,Math.min(600,Number(settings.resultReturnSeconds)||30))' in source
+          assert 'resultCountdownSeconds=Math.max(resultCountdownSeconds,150)' not in source
+          assert 'Date.now()+150000' not in source
+          finish=source.index("await api('/api/session/finish'")
+          immediate_enqueue=source.index("if(settings.autoPrintEnabled){", finish)
+          prepare_live=source.index("await prepareFinalAssetsBeforeOpening(sid,base", finish)
+          assert finish < immediate_enqueue < prepare_live, 'print job must be saved before Live Photo/slide preparation'
+          assert 'qrImage.dataset.qrScanDeadlineExtended' in source
+          assert 'resultDeadline=Math.max(resultDeadline,Date.now()+resultCountdownSeconds*1000)' not in source
           PY
