@@ -2008,3 +2008,29 @@ body.photo-session-mode #flowFilterPanel #kacaPrintTextTools #kacaPrintText:focu
 
 /* KACA 0.9.99: match the operator's pale-gold camera/mirror artwork. */
 body.photo-session-mode #content[data-flow-step="3"] #mirrorButton .preview-icon-asset{filter:brightness(0) saturate(100%) invert(88%) sepia(28%) saturate(582%) hue-rotate(324deg) brightness(111%) contrast(103%)!important}
+
+/* KACA text modal: independent fixed layer above the capture/filter canvas. */
+.kaca-word-modal[hidden]{display:none!important}
+.kaca-word-modal{
+  position:fixed!important;inset:0!important;z-index:100000!important;
+  display:flex!important;align-items:center;justify-content:center;
+  padding:24px;background:rgba(7,13,27,.88);pointer-events:auto!important;
+}
+.kaca-word-modal-card{
+  width:min(660px,96vw);max-height:92dvh;overflow:auto;
+  background:#15223a;border:2px solid #d9b56a;border-radius:24px;
+  padding:24px;color:#fff;box-shadow:0 20px 80px #0009;
+}
+.kaca-word-modal-card h3{font-size:28px;color:#efd18c;margin:0 0 8px}
+.kaca-word-modal-card textarea{
+  display:block!important;position:relative!important;z-index:100001!important;
+  box-sizing:border-box;width:100%;min-height:130px;font-size:25px;
+  color:#fff;background:#263857;border:2px solid #d9b56a;border-radius:14px;
+  padding:16px;resize:vertical;pointer-events:auto!important;
+  user-select:text!important;-webkit-user-select:text!important;
+  -webkit-app-region:no-drag!important;
+}
+body.photo-session-mode #kacaMasukanKata,body.photo-session-mode #kacaSaveText{
+  min-height:44px;cursor:pointer;pointer-events:auto!important;
+}
+body.photo-session-mode #kacaTextSaveStatus{margin:9px 0;font-weight:600}
