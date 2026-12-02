@@ -2034,3 +2034,27 @@ body.photo-session-mode #kacaMasukanKata,body.photo-session-mode #kacaSaveText{
   min-height:44px;cursor:pointer;pointer-events:auto!important;
 }
 body.photo-session-mode #kacaTextSaveStatus{margin:9px 0;font-weight:600}
+
+/* Auto-shown QWERTY keyboard embedded inside the Masukan Kata dialog. */
+.kaca-word-modal-card{width:min(840px,97vw);max-height:94dvh;overflow-y:auto}
+.kaca-word-modal-card textarea{min-height:80px;max-height:22dvh}
+.kaca-word-keyboard{display:block;width:100%;margin:14px 0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.kaca-word-keyboard-rows{display:grid;gap:6px}
+.kaca-word-keyboard-row{display:flex;gap:5px;justify-content:center;flex-wrap:nowrap}
+.kaca-word-keyboard-row button{
+  flex:1 1 0;min-width:0;min-height:44px;padding:5px 2px;
+  border:1px solid rgba(232,197,126,.42);border-radius:8px;
+  background:#344563;color:#fff;font:600 clamp(13px,2vw,20px) system-ui,sans-serif;
+  cursor:pointer;touch-action:manipulation;pointer-events:auto!important;
+  -webkit-app-region:no-drag!important;
+}
+.kaca-word-keyboard-row button:active{background:#cda759;color:#172033}
+.kaca-word-keyboard-row[data-word-row="controls"] button{font-size:clamp(11px,1.8vw,16px)}
+.kaca-word-keyboard-row .word-space-key{flex:2.6 1 0}
+@media(max-width:560px){
+ .kaca-word-modal{padding:8px}
+ .kaca-word-modal-card{padding:12px;border-radius:13px}
+ .kaca-word-keyboard-rows{gap:4px}
+ .kaca-word-keyboard-row{gap:3px}
+ .kaca-word-keyboard-row button{min-height:40px;border-radius:5px}
+}
