@@ -12,6 +12,17 @@ assert(main.includes('mainWindow.webContents.focus()'));
 assert(app.includes('id="kacaMasukanKata"'));
 assert(app.includes('id="kacaWordModal"'));
 assert(app.includes('id="kacaWordModalInput"'));
+assert(app.includes('id="kacaWordKeypad"'));
+assert(app.includes('data-word-row="digits"'));
+assert(app.includes('data-word-row="symbols"'));
+assert(app.includes("keypad.addEventListener('click'"));
+assert(app.includes("keypad.addEventListener('pointerdown'"));
+assert(app.includes("const renderWordKeys=()=>"));
+assert(app.includes("uppercase=false;renderWordKeys()"));
+assert(app.includes("if(key==='DONE'){$('#kacaWordApply').click();return;}"));
+assert(!app.includes('id="kacaWordKeyboard"'));
+assert(!app.includes("$('#kacaWordKeyboard').onclick"));
+
 assert(app.includes('id="kacaSaveText"'));
 assert(app.includes("$('#kacaMasukanKata').onclick"));
 assert(app.includes("$('#kacaSaveText').onclick=async()=>"));
