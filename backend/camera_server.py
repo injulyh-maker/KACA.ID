@@ -8,6 +8,7 @@ from whatsapp_cloud import WhatsAppCloudManager, normalize_whatsapp_number
 from doku_qris import DokuQris
 from midtrans_snap import MidtransSnap
 from whatsapp_gateway import FonnteGateway
+from print_queue import PrintQueue
 
 try:
     import cv2
@@ -115,6 +116,7 @@ render_jobs_lock = threading.RLock()
 DATA_DIR = os.environ.get('KACA_DATA_DIR', os.path.join(os.path.dirname(__file__), '..', 'data'))
 SESSIONS_DIR = os.path.join(DATA_DIR, 'sessions')
 FRAMES_DIR = os.path.join(DATA_DIR, 'frames')
+print_queue = PrintQueue(os.path.join(DATA_DIR, 'print-queue.sqlite3'), f'http://{HOST}:{PORT}')
 PREVIEW_CACHE_DIR = os.path.join(DATA_DIR, 'preview-cache')
 os.makedirs(SESSIONS_DIR, exist_ok=True)
 os.makedirs(FRAMES_DIR, exist_ok=True)
@@ -3509,6 +3511,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({'ok': False, 'pid': os.getpid(), 'opencv': None,
                     'error': 'OpenCV gagal dimuat. Jalankan setup.bat dan periksa log Python.'}, 503)
             return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3'))})
+        if path == '/api/print-queue':
+            return self.send_json({'ok': True, 'jobs': print_queue.list()})
         if path == '/api/google-drive/callback':
             try:
                 query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
@@ -3649,6 +3653,24 @@ class Handler(BaseHTTPRequestHandler):
                  'payment_method':'','amount_idr':0,'verified_paid':False,
                  'drive_url':v.get('url') or '', 'photo_count':0}
                 for v in jobs if v.get('reference_id') or v.get('id') ]})
+        if path.startswith('/api/session/') and path.endswith('/print-queue'):
+            sid=path.split('/')[3]
+            manifest=read_manifest(sid)
+            if not manifest:
+                return self.send_json({'ok':False,'error':'Sesi tidak ditemukan'},404)
+            if not data.get('auto_print'):
+                return self.send_json({'ok':False,'error':'Antrean ini khusus cetak otomatis'},400)
+            try:
+                job=print_queue.enqueue(sid, data)
+            except ValueError as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
+            return self.send_json({'ok':True,'job':job,'message':'Pekerjaan cetak tersimpan. Pencetakan berjalan meski pelanggan menekan Selesai.'})
+        if path == '/api/print-queue/retry':
+            try:
+                job=print_queue.retry(data.get('job_id'))
+                return self.send_json({'ok':True,'job':job})
+            except (ValueError, TypeError) as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
         if path == '/api/cloud/media-policy':
             return self.send_json({'ok':True,**media_storage_policy})
         if path == '/api/cloud/booth-state':
@@ -4850,8 +4872,8 @@ class Handler(BaseHTTPRequestHandler):
             manifest=read_manifest(sid) or manifest
             if not manifest or not os.path.isfile(image_path): return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu tekan Cetak Hasil kembali.'},409)
             if manifest.get('drive_qr_enabled'):
-                if not manifest.get('drive_url'):
-                    return self.send_json({'ok':False,'error':'QR Drive untuk frame cetak belum tersedia. Tunggu folder Drive siap sebelum mencetak.','retryable':True},409)
+                if not _preferred_share_url(manifest).startswith('https://'):
+                    return self.send_json({'ok':False,'error':'Tautan Web/Drive untuk QR frame cetak belum tersedia.','retryable':True},409)
                 if not _refresh_drive_qr_output(manifest):
                     return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
                 image_path=os.path.join(folder,'output_print_qr.jpg')
@@ -5333,6 +5355,7 @@ if __name__ == '__main__':
         print(f'[BACKEND_DIAGNOSTIC] opencv={cv2.__version__}', flush=True)
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
+    print_queue.start()
     print(f'KACA_CAMERA_BACKEND_READY http://{HOST}:{PORT} opencv={cv2.__version__ if cv2 else "UNAVAILABLE"}', flush=True)
     try:
         server.serve_forever(poll_interval=.25)
@@ -5341,4 +5364,5 @@ if __name__ == '__main__':
     finally:
         stop_session_video()
         close_camera()
+        print_queue.stop_event.set()
         server.server_close()
