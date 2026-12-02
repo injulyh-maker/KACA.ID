@@ -61,6 +61,7 @@ jobs:
           node tests/result_frame_visible_regression_test.js
           python -m py_compile backend/camera_server.py
           python -m unittest discover -s tests -p final_text_render_queue_test.py
+          python -m unittest discover -s tests -p print_share_provider_test.py
       - name: Prepare embedded runtime and Microsoft VC++
         shell: pwsh
         run: ./build/prepare-windows-runtime.ps1 -Force
