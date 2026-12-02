@@ -1513,7 +1513,17 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    msg.textContent='Waktu sesi berakhir tanpa foto. Mulai sesi baru atau kembali ke Dashboard.';
    const back=document.createElement('button');back.type='button';back.className='btn secondary';
    back.textContent='KEMBALI KE DASHBOARD';
-   back.onclick=()=>{void Promise.resolve(go('dashboard')).catch(e=>console.error('[KACA_TIMED_EMPTY_DASHBOARD]',e));};
+   back.onclick=async()=>{
+    back.disabled=true;back.textContent='MENUTUP SESI…';
+    try{
+      await api('/api/session/abandon-empty',{method:'POST',body:JSON.stringify({session_id:session.id})});
+      session=null;
+      await go('dashboard');
+    }catch(e){
+      status.textContent='Sesi belum dapat ditutup: '+e.message;
+      console.error('[KACA_TIMED_EMPTY_DASHBOARD]',e);
+    }finally{if(back.isConnected){back.disabled=false;back.textContent='KEMBALI KE DASHBOARD';}}
+   };
    mount.append(msg,back);
   }
   status.textContent='Waktu sesi telah berakhir tanpa foto. Kembali ke Dashboard untuk memulai sesi baru.';
