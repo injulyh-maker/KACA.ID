@@ -194,6 +194,13 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
+ipcMain.handle('window:focus-text-input', () => {
+  if(!mainWindow || mainWindow.isDestroyed()) return false;
+  if(mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.focus();
+  return true;
+});
 function pythonPath(){
   const root = app.getAppPath();
   const candidates = process.platform === 'win32'
