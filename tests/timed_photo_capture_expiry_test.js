@@ -4,6 +4,10 @@ const vm=require('vm');
 const assert=require('node:assert/strict');
 const app=fs.readFileSync('src/app.js','utf8');
 const css=fs.readFileSync('src/style.css','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(backend.includes("if path == '/api/session/abandon-empty':"),'Missing safe empty session cleanup endpoint');
+assert(backend.includes("active_session.get('session_mode') != 'timed' or active_session.get('photos')"),'Must not delete photo sessions');
+
 const first=app.indexOf(' const enterSelection=async(reason)=>');
 const last=app.indexOf(' start.onclick=async()=>',first);
 assert(first>0&&last>first,'Timed completion controller was not found');
@@ -58,6 +62,15 @@ async function flush(){await new Promise(resolve=>setImmediate(resolve));}
  assert.equal(elements['#timedEmptyRecovery'].hidden,false);
  assert(elements['#timedEmptyRecovery'].children.some(e=>e.tagName==='button'),'Recovery needs a dashboard button');
  assert(status.textContent.includes('tanpa foto'));
+ const dashboardButton=elements['#timedEmptyRecovery'].children.find(e=>e.tagName==='button');
+ let abandonedId='',dashboardVisits=0;
+ context.api=async (route,opts)=>{if(route==='/api/session/abandon-empty')abandonedId=JSON.parse(opts.body).session_id;return {ok:true};};
+ context.go=async page=>{if(page==='dashboard')dashboardVisits++;};
+ await dashboardButton.onclick();
+ assert.equal(abandonedId,'S3','Empty-session recovery must close only the matching session ID');
+ assert.equal(context.session,null,'Abandoned timed session must be removed before navigation');
+ assert.equal(dashboardVisits,1);
+
  assert(css.includes('KACA_TIMED_CAPTURE_RECOVERY_V1'),'Recovery CSS missing');
  assert(css.includes('content:none!important;display:none!important'),'Decorative plus must be removed');
  const ds=app.indexOf(' const draw=()=>{gallery.innerHTML=',first-9000);
