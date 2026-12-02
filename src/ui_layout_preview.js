@@ -2,9 +2,9 @@
  * Uses the same layout class names as the real capture/filter/result screens.
  * Static placeholders prevent accessing camera/session data in settings. */
 (function(root,factory){
-  const module=factory();
-  if(typeof module==='object'&&module.exports)module.exports=module;
-  if(root)root.KacaLayoutPreview=module;
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.KacaLayoutPreview=api;
 })(typeof window!=='undefined'?window:null,function(){
  'use strict';
  const screens={
