@@ -13,6 +13,7 @@ on:
       - 'src/print_text_keyboard.js'
       - 'tests/print_text_keyboard_final_result_test.js'
       - 'tests/result_timer_and_text_visibility_test.js'
+      - 'tests/result_frame_visible_regression_test.js'
       - 'backend/camera_server.py'
       - 'tests/final_text_render_queue_test.py'
       - '.github/workflows/stability-session-tests.yml'
@@ -43,6 +44,7 @@ jobs:
           node --check src/print_text_keyboard.js
           node --check tests/print_text_keyboard_final_result_test.js
           node --check tests/result_timer_and_text_visibility_test.js
+          node --check tests/result_frame_visible_regression_test.js
       - name: Session loading and recovery regression
         run: |
           node tests/session_loading_watchdog_test.js
@@ -50,6 +52,7 @@ jobs:
           node tests/filter_text_native_focus_test.js
           node tests/print_text_keyboard_final_result_test.js
           node tests/result_timer_and_text_visibility_test.js
+          node tests/result_frame_visible_regression_test.js
       - name: Backend final text render queue regression
         run: |
           python -m py_compile backend/camera_server.py
