@@ -54,8 +54,9 @@ jobs:
           assert 'Date.now()+150000' not in source
           finish=source.index("await api('/api/session/finish'")
           immediate_enqueue=source.index("if(settings.autoPrintEnabled){", finish)
-          prepare_live=source.index("await prepareFinalAssetsBeforeOpening(sid,base", finish)
-          assert finish < immediate_enqueue < prepare_live, 'print job must be saved before Live Photo/slide preparation'
+          open_results=source.index("setFlowStep(5);", finish)
+          assert finish < immediate_enqueue < open_results, 'print job must be saved before showing results'
+          assert "const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base" not in source, 'Live Photo preflight must not block results'
           assert 'qrImage.dataset.qrScanDeadlineExtended' in source
           assert 'resultDeadline=Math.max(resultDeadline,Date.now()+resultCountdownSeconds*1000)' not in source
           PY
