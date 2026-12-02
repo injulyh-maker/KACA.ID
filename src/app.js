@@ -1156,6 +1156,11 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     .catch(err=>console.warn('[KACA_TOUCH_KEYBOARD]',err));
   if(textEntry){
     textEntry.addEventListener('pointerdown',e=>e.stopPropagation());
+    textEntry.addEventListener('pointerup',e=>{
+      e.stopPropagation();
+      // Touchscreen use: request TabTip without forcibly focusing Electron.
+      if(e.pointerType==='touch' || e.pointerType==='pen')void openNativeKeyboard();
+    });
     textEntry.addEventListener('click',e=>{e.stopPropagation();});
     textEntry.addEventListener('focus',()=>{textEntry.dataset.textInputFocused='1';});
     textEntry.addEventListener('blur',()=>{delete textEntry.dataset.textInputFocused;});
