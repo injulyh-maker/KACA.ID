@@ -12,7 +12,7 @@
  <div class="kaca-theme-header" data-ui-part="header"><b>AMBIL FOTO (1 / 2)</b><small>Pratinjau kamera · Sesi foto</small></div>
  <div class="kaca-theme-camera-frame" data-ui-part="camera"><span class="kaca-theme-frame-label">LIVE CAMERA PREVIEW</span>
  <div class="kaca-theme-camera-controls" data-ui-part="controls">
- <span class="kaca-theme-icon">⟳ Kamera</span><span class="kaca-theme-shutter">AMBIL FOTO</span><span class="kaca-theme-icon">↶ Ulangi</span>
+ <span class="kaca-theme-icon kaca-theme-camera-action"><img src="assets/mirror-camera.svg" alt="" aria-hidden="true"> Balik Kamera</span><span class="kaca-theme-shutter">AMBIL FOTO</span><span class="kaca-theme-icon">↶ Ulangi</span>
  </div></div>
  <div class="kaca-theme-gallery" data-ui-part="gallery"><span>HASIL FOTO DALAM SESI</span><span class="kaca-theme-thumbnail">FOTO 1</span><span class="kaca-theme-thumbnail">FOTO 2</span></div>
  </div>`,
