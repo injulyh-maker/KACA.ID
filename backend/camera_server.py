@@ -2445,6 +2445,9 @@ def _render_session_worker(session_id):
                 current_job=render_jobs.get(session_id)
                 current_revision=bool(current_job and current_job.get('version')==version)
                 final_still=bool(current_revision and current_job.get('finish_requested'))
+                if current_revision:
+                    current_job['prepared_still_ready']=True
+                    snapshot['prepared_still_ready']=True
                 if final_still:
                     latest=read_manifest(session_id) or {}
                     for key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
@@ -2523,6 +2526,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
     if frame_slots is not None: snapshot['frame_slots']=max(1,min(8,int(frame_slots)))
     snapshot['render_status']='processing'
     snapshot['print_still_ready']=False
+    snapshot['prepared_still_ready']=False
     snapshot['print_qr_ready']=False
     snapshot['print_qr_source_revision']=None
     with render_jobs_lock:
@@ -2548,11 +2552,12 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
             job['version']+=1
             job['finish_requested']=bool(job.get('finish_requested') or finish_requested)
             job['ready']=False
+            job['prepared_still_ready']=False
             if not job.get('running'):
                 job['running']=True
                 threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
         else:
-            render_jobs[snapshot['id']]={'session':snapshot,'selected_numbers':list(selected_numbers or []),'version':1,'finish_requested':bool(finish_requested),'running':True,'ready':False}
+            render_jobs[snapshot['id']]={'session':snapshot,'selected_numbers':list(selected_numbers or []),'version':1,'finish_requested':bool(finish_requested),'running':True,'ready':False,'prepared_still_ready':False}
             threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
     return snapshot
 
@@ -4131,6 +4136,9 @@ class Handler(BaseHTTPRequestHandler):
                                           and not (render_jobs.get(sid) or {}).get('ready'))
             if (pending_final_render or manifest.get('render_status')=='processing') and not manifest.get('print_still_ready'):
                 still_ready=False
+            with render_jobs_lock:
+                prepared_job=render_jobs.get(sid)
+                prepared_still_ready=bool(prepared_job.get('prepared_still_ready')) if prepared_job else bool(manifest.get('prepared_still_ready') or manifest.get('print_still_ready'))
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
             if live_preview not in ('output_live.webm','output_live.mp4'): live_preview=''
@@ -4172,7 +4180,7 @@ class Handler(BaseHTTPRequestHandler):
                     write_manifest(manifest)
             qr_available=bool(share_url and manifest.get('qr_url_fingerprint')==qr_fingerprint and any(
                 os.path.isfile(candidate) and os.path.getsize(candidate)>0 for candidate in qr_candidates))
-            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':still_ready,'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(still_ready and manifest.get('drive_qr_enabled') and manifest.get('print_qr_source_revision')==manifest.get('render_revision') and manifest.get('print_qr_ready') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_still_ready':bool(manifest.get('print_still_ready')),'preview_no_text_ready':os.path.isfile(os.path.join(session_dir,'output_preview_no_text.jpg')),'print_text_rendered':bool(manifest.get('print_text_rendered')),'render_revision':manifest.get('render_revision'),'print_asset_ready':bool(still_ready and (not manifest.get('drive_qr_enabled') or (_preferred_share_url(manifest).startswith('https://') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg')) and manifest.get('print_qr_ready')))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
+            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':still_ready,'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(still_ready and manifest.get('drive_qr_enabled') and manifest.get('print_qr_source_revision')==manifest.get('render_revision') and manifest.get('print_qr_ready') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_still_ready':bool(manifest.get('print_still_ready')),'prepared_still_ready':prepared_still_ready,'preview_no_text_ready':os.path.isfile(os.path.join(session_dir,'output_preview_no_text.jpg')),'print_text_rendered':bool(manifest.get('print_text_rendered')),'render_revision':manifest.get('render_revision'),'print_asset_ready':bool(still_ready and (not manifest.get('drive_qr_enabled') or (_preferred_share_url(manifest).startswith('https://') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg')) and manifest.get('print_qr_ready')))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
         if path.startswith('/api/session/') and path.endswith('/drive-diagnostic'):
             sid=path.split('/')[-2]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
