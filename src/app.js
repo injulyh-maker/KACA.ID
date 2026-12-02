@@ -1176,14 +1176,14 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     keypad.querySelector('[data-word-row="controls"]').innerHTML=
       keyButton(uppercase?'⇧ ABC':'⇧ abc','SHIFT')+
       keyButton('Spasi','SPACE')+keyButton('⌫','BACKSPACE')+
-      keyButton('Hapus','CLEAR')+keyButton('Tutup','DONE');
+      keyButton('Hapus','CLEAR')+keyButton('Selesai','DONE');
     keypad.querySelector('[data-word-key="SPACE"]').classList.add('word-space-key');
   };
   const applyWordKey=key=>{
     const start=modalInput.selectionStart??modalInput.value.length;
     const end=modalInput.selectionEnd??start;
     if(key==='SHIFT'){uppercase=!uppercase;renderWordKeys();return;}
-    if(key==='DONE'){modalInput.focus({preventScroll:true});return;}
+    if(key==='DONE'){$('#kacaWordApply').click();return;}
     let pos=start;
     if(key==='CLEAR'){modalInput.value='';pos=0;}
     else if(key==='BACKSPACE'){
