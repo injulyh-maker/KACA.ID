@@ -52,6 +52,7 @@ jobs:
           node --check main.js
           node --check preload.js
           node tests/current_layout_preview_and_camera_icon_test.js
+          node tests/timed_photo_capture_expiry_test.js
           node tests/session_loading_watchdog_test.js
           node tests/session_lifecycle_stress_test.js
           node tests/filter_text_native_focus_test.js
