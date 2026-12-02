@@ -1884,14 +1884,15 @@ if(payload.print_text?.text&&!finalTextVerified){
   const textError=$cap('#resultRenderStatus');
   if(textError){textError.hidden=false;textError.textContent='Foto dapat dilihat, tetapi teks belum terverifikasi pada JPG final. Cetak ditahan hingga pemrosesan selesai.';}
 }
-if(img&&finalRevision&&img.dataset.renderStamp!==finalRevision){
+if(img&&finalRevision&&img.dataset.renderStamp!==finalRevision&&Date.now()>=Number(img.dataset.retryAfter||0)){
   img.dataset.renderStamp=finalRevision;
   img.dataset.resultLoaded='1';
   img.dataset.printQrReady='';
   img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};
   img.onerror=()=>{
-    // Do not hide the result pane after a transient image request error.
-    // Polling will retry when a later completed output revision is reported.
+    // Retry on a subsequent status poll even if the render stamp is unchanged.
+    img.dataset.renderStamp='';
+    img.dataset.retryAfter=String(Date.now()+4000);
     const note=$cap('#resultRenderStatus');
     if(note){note.hidden=false;note.textContent='Preview foto belum dapat dibuka. Hasil JPG sedang diperiksa; periksa Arsip Sesi jika masih gagal.';}
   };
