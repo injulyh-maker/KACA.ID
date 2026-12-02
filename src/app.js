@@ -168,8 +168,8 @@ async function initDashboardPreview(){
   if(st.camera_open||st.ok){
    img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
    img.style.display='block';
-   img.onload=()=>{placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
-   img.onerror=()=>{placeholder.style.display='grid';state.textContent='PREVIEW TERPUTUS';};
+   img.onload=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
+   img.onerror=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='grid';state.textContent='PREVIEW TERPUTUS';};
    state.textContent='KAMERA TERHUBUNG';
   }else{placeholder.style.display='grid';state.textContent='KAMERA BELUM TERBUKA';}
  }catch(e){placeholder.style.display='grid';state.textContent='KAMERA TIDAK TERSEDIA';}
@@ -478,7 +478,30 @@ async function renderGeneralSettings(){
  $('#saveDashboardModes').onclick=async()=>{settings.enablePhotoMode=$('#enablePhotoMode').checked;settings.enableVideoMode=$('#enableVideoMode').checked;await saveScopedSettings();$('#dashboardModesStatus').textContent='Pengaturan mode dasbor berhasil disimpan.';};
  $('#saveGeneralQuality').onclick=async()=>{settings.jpegQuality=Math.max(60,Math.min(100,Number($('#generalJpeg').value)||100));settings.videoQuality=$('#generalVideoQuality').value;settings.videoDurationSeconds=Math.max(5,Math.min(300,Number($('#generalVideoDuration').value)||30));settings.printDpi=Number($('#generalDpi').value);await saveScopedSettings();$('#generalQualityStatus').textContent='Kualitas foto tersimpan. Foto sumber tidak diubah ukurannya; JPEG disimpan pada kualitas sesuai nilai yang dipilih.';};
  const connectMultiCamera=async(slot)=>{const id=$('#multiCamera'+slot).value;if(!id)throw new Error(`Pilih Kamera ${slot} terlebih dahulu.`);if(slot===1){const r=id.startsWith('canon_edsdk_')?await api('/api/canon/open',{method:'POST',body:JSON.stringify({id})}):await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:Number(id)})});if(!r.ok&&r.camera_open!==true)throw new Error(r.error||'Kamera 1 gagal diaktifkan.');}else{const r=id.startsWith('canon_edsdk_')?await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id})}):await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(id)})});if(!r.ok)throw new Error(r.error||'Kamera 2 gagal diaktifkan.');}return id;};
- const showMultiPreview=async(slot)=>{const btn=$('#showMultiPreview'+slot),img=$('#multiPreview'+slot);btn.disabled=true;try{await connectMultiCamera(slot);img.src=`http://127.0.0.1:8765/${slot===1?'api/stream.mjpg':'api/stream-secondary.mjpg'}?preview=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;img.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;updatePreviewVisuals();img.style.display='block';updatePreviewVisuals();img.onload=()=>{$('#multiStatus').textContent=`Preview Kamera ${slot} tampil.`;};img.onerror=()=>{$('#multiStatus').textContent=`Kamera ${slot} aktif tetapi stream preview belum tersedia.`;};if(slot===2)settings.multicamCamera2Ready=true;else settings.cameraDeviceId=$('#multiCamera1').value;await saveScopedSettings();}catch(e){$('#multiStatus').textContent=`Preview Kamera ${slot} gagal: ${e.message}`;}finally{btn.disabled=false;void loadCameraCapabilities(slot).catch(error=>console.warn('[KACA_CAMERA_CONTROLS]',error));}};
+ const showMultiPreview=async(slot)=>{
+  const btn=$('#showMultiPreview'+slot),img=$('#multiPreview'+slot);
+  if(!btn||!img||btn.disabled)return;
+  const originalRoot=$('#content');
+  const valid=()=>originalRoot===$('#content')&&img.isConnected&&btn.isConnected;
+  const statusMessage=message=>{const el=$('#multiStatus');if(valid()&&el)el.textContent=message;};
+  btn.disabled=true;
+  // Stream callbacks may fire AFTER navigation; never access removed elements.
+  img.onload=()=>statusMessage(`Preview Kamera ${slot} tampil.`);
+  img.onerror=()=>statusMessage(`Kamera ${slot} aktif tetapi stream preview belum tersedia.`);
+  try{
+    await connectMultiCamera(slot);
+    if(!valid())return;
+    img.src=`http://127.0.0.1:8765/${slot===1?'api/stream.mjpg':'api/stream-secondary.mjpg'}?preview=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;
+    img.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;
+    updatePreviewVisuals();img.style.display='block';updatePreviewVisuals();
+    if(slot===2)settings.multicamCamera2Ready=true;else settings.cameraDeviceId=$('#multiCamera1')?.value||settings.cameraDeviceId;
+    await saveScopedSettings();
+  }catch(e){statusMessage(`Preview Kamera ${slot} gagal: ${e.message}`);}
+  finally{
+    if(valid())btn.disabled=false;
+    if(valid())void loadCameraCapabilities(slot).catch(error=>console.warn('[KACA_CAMERA_CONTROLS]',error));
+  }
+ };
  $('#showMultiPreview1').onclick=()=>showMultiPreview(1);$('#showMultiPreview2').onclick=()=>showMultiPreview(2);
  $('#openMultiCams').onclick=async()=>{try{const first=$('#multiCamera1').value,second=$('#multiCamera2').value;if(!first||!second)throw new Error('Deteksi dan pilih Kamera 1 serta Kamera 2 terlebih dahulu.');if(first===second)throw new Error('Kamera 1 dan Kamera 2 harus perangkat berbeda.');await connectMultiCamera(1);await connectMultiCamera(2);settings.multicamCamera2Ready=true;settings.cameraDeviceId=first;if(!first.startsWith('canon_edsdk_'))settings.cameraDevice=Number(first);settings.multicamCamera2=second;await saveScopedSettings();$('#multiStatus').textContent='Kedua kamera berhasil diaktifkan. Gunakan tombol di bawah masing-masing layar untuk menampilkan preview.';}catch(e){$('#multiStatus').textContent='MultiCam gagal diaktifkan: '+e.message;settings.multicamCamera2Ready=false;}};
  $('#saveMultiCams').onclick=async()=>{settings.multicamEnabled=$('#multicamEnabled').checked;const first=$('#multiCamera1').value,second=$('#multiCamera2').value;if(settings.multicamEnabled&&(!first||!second)){$('#multiStatus').textContent='Pilih Kamera 1 dan Kamera 2 terlebih dahulu.';return;}if(settings.multicamEnabled&&second&&first===second){$('#multiStatus').textContent='Kamera 1 dan Kamera 2 harus perangkat berbeda.';return;}if(first){settings.cameraDeviceId=first;if(!first.startsWith('canon_edsdk_'))settings.cameraDevice=Number(first);}settings.multicamCamera2=second||null;settings.multicamCamera2Ready=!!(settings.multicamEnabled&&settings.multicamCamera2Ready);settings.activeCameraAngle=0;if(!settings.multicamEnabled){await api('/api/camera/secondary/close',{method:'POST',body:'{}'}).catch(()=>{});settings.multicamCamera2Ready=false;}await saveScopedSettings();$('#multiStatus').textContent=settings.multicamEnabled?'MultiCam aktif. Pilihan ANGLE 1/ANGLE 2 akan tampil di sesi foto.':'MultiCam nonaktif; hanya kamera utama yang digunakan.';};
