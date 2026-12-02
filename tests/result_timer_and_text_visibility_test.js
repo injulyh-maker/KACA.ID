@@ -28,7 +28,7 @@ assert(app.includes("const finalRevision=st.still_ready?"),'Result image must no
 assert(app.includes("const allowPrinting=st.still_ready&&finalTextVerified"),'Printing remains guarded separately');
 assert(!app.includes('<img id="resultFrameImage" hidden'),'Result photo must not be hidden on initial paint');
 assert(app.includes("if(!printStatus.still_ready)"),'Printing must not be gated on live conversion');
-assert(backend.includes("JPG hasil cetak masih memperbarui tulisan."),'Print endpoint must reject stale text JPG');
+assert(backend.includes("'code':'PRINT_TEXT_NOT_READY'"),'Print endpoint must reject stale text JPG with diagnostic code');
 
 assert(app.includes("printStatus.output_text_revision!==printStatus.print_text_revision"),'Do not print previous JPG');
 console.log('RESULT TIMER 30s CONFIG AND VISIBLE FINAL TEXT: PASS');
