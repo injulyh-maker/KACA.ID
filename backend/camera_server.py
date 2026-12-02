@@ -3653,24 +3653,6 @@ class Handler(BaseHTTPRequestHandler):
                  'payment_method':'','amount_idr':0,'verified_paid':False,
                  'drive_url':v.get('url') or '', 'photo_count':0}
                 for v in jobs if v.get('reference_id') or v.get('id') ]})
-        if path.startswith('/api/session/') and path.endswith('/print-queue'):
-            sid=path.split('/')[3]
-            manifest=read_manifest(sid)
-            if not manifest:
-                return self.send_json({'ok':False,'error':'Sesi tidak ditemukan'},404)
-            if not data.get('auto_print'):
-                return self.send_json({'ok':False,'error':'Antrean ini khusus cetak otomatis'},400)
-            try:
-                job=print_queue.enqueue(sid, data)
-            except ValueError as exc:
-                return self.send_json({'ok':False,'error':str(exc)},400)
-            return self.send_json({'ok':True,'job':job,'message':'Pekerjaan cetak tersimpan. Pencetakan berjalan meski pelanggan menekan Selesai.'})
-        if path == '/api/print-queue/retry':
-            try:
-                job=print_queue.retry(data.get('job_id'))
-                return self.send_json({'ok':True,'job':job})
-            except (ValueError, TypeError) as exc:
-                return self.send_json({'ok':False,'error':str(exc)},400)
         if path == '/api/cloud/media-policy':
             return self.send_json({'ok':True,**media_storage_policy})
         if path == '/api/cloud/booth-state':
@@ -4383,6 +4365,24 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length) or b'{}')
         except Exception:
             data = {}
+        if path.startswith('/api/session/') and path.endswith('/print-queue'):
+            sid=path.split('/')[3]
+            manifest=read_manifest(sid)
+            if not manifest:
+                return self.send_json({'ok':False,'error':'Sesi tidak ditemukan'},404)
+            if not data.get('auto_print'):
+                return self.send_json({'ok':False,'error':'Antrean ini khusus cetak otomatis'},400)
+            try:
+                job=print_queue.enqueue(sid, data)
+            except ValueError as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
+            return self.send_json({'ok':True,'job':job,'message':'Pekerjaan cetak tersimpan. Pencetakan berjalan meski pelanggan menekan Selesai.'})
+        if path == '/api/print-queue/retry':
+            try:
+                job=print_queue.retry(data.get('job_id'))
+                return self.send_json({'ok':True,'job':job})
+            except (ValueError, TypeError) as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
         if path == '/api/cloud/media-policy':
             mode=str(data.get('mode') or 'local')
             share=str(data.get('share') or 'drive')
