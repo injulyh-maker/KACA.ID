@@ -50,6 +50,8 @@ assert(backend.includes("session['print_qr_source_revision']=session.get('render
 assert(backend.includes("snapshot['render_revision']=str(time.time_ns())"));
 assert(backend.includes("manifest.get('print_qr_source_revision')==manifest.get('render_revision')"));
 assert(backend.includes("current_job['prepared_still_ready']=True"));
+assert(backend.includes("if not current_revision:\n                continue"));
+assert(backend.indexOf("if not current_revision:\n                continue") < backend.indexOf("live_output=compose_live_output(snapshot"));
 assert(backend.includes("if session.get('print_text') else False"));
 assert(mirror.includes('data:image/webp;base64,'));
 assert(mirror.includes('viewBox="0 0 64 64"'));
