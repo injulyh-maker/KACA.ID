@@ -110,6 +110,11 @@ video_test_height = 0
 video_test_passed = False
 render_jobs = {}
 render_jobs_lock = threading.RLock()
+# Serialize primary USB/DirectShow camera lifecycle. Do not block HTTP worker
+# threads on a second open while a camera driver may already be stalled.
+primary_camera_operation_lock = threading.Lock()
+camera_operation_diagnostics = {'last_error': None, 'busy_rejections': 0, 'last_operation_ms': 0}
+
 
 
 # Local photobooth session storage. Electron supplies a writable per-user data directory.
@@ -3556,7 +3561,7 @@ class Handler(BaseHTTPRequestHandler):
             if cv2 is None:
                 return self.send_json({'ok': False, 'pid': os.getpid(), 'opencv': None,
                     'error': 'OpenCV gagal dimuat. Jalankan setup.bat dan periksa log Python.'}, 503)
-            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3'))})
+            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3')), 'camera_lifecycle_busy': primary_camera_operation_lock.locked(), 'camera_lifecycle_diagnostics': dict(camera_operation_diagnostics)})
         if path == '/api/print-queue':
             return self.send_json({'ok': True, 'jobs': print_queue.list()})
         if path == '/api/google-drive/callback':
@@ -5075,15 +5080,35 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
             idx = data.get('index')
             if idx is None:
                 return self.send_json({'ok': False, 'error': 'Index kamera belum dipilih.'}, 400)
-            ok = open_camera(idx)
-            with state_lock:
-                result = dict(state)
-            result['ok'] = ok
-            return self.send_json(result, 200 if ok else 500)
+            if not primary_camera_operation_lock.acquire(blocking=False):
+                camera_operation_diagnostics['busy_rejections'] += 1
+                print('[CAMERA_LIFECYCLE_BUSY] ignored concurrent open', flush=True)
+                return self.send_json({'ok': False, 'error': 'Kamera sedang dibuka atau ditutup. Coba lagi setelah operasi selesai.', 'retryable': True}, 409)
+            started = time.monotonic()
+            try:
+                with state_lock:
+                    already_open = bool(state.get('camera_open') and str(state.get('selected')) == str(idx) and state.get('reader_alive'))
+                    existing = dict(state) if already_open else None
+                if existing is not None:
+                    return self.send_json({'ok': True, **existing, 'reused': True})
+                ok = open_camera(idx)
+                with state_lock:
+                    result = dict(state)
+                result['ok'] = ok
+                if not ok: camera_operation_diagnostics['last_error'] = result.get('error')
+                return self.send_json(result, 200 if ok else 500)
+            finally:
+                camera_operation_diagnostics['last_operation_ms'] = round((time.monotonic()-started)*1000)
+                primary_camera_operation_lock.release()
         if path == '/api/camera/close':
-            close_camera()
-            with state_lock:
-                return self.send_json({'ok': True, **state})
+            if not primary_camera_operation_lock.acquire(blocking=False):
+                return self.send_json({'ok': False, 'error': 'Operasi kamera sebelumnya belum selesai.', 'retryable': True}, 409)
+            try:
+                closed = close_camera()
+                with state_lock:
+                    return self.send_json({'ok': bool(closed), **state}, 200 if closed else 409)
+            finally:
+                primary_camera_operation_lock.release()
         if path in ('/api/video/start', '/api/booth/video/start'):
             try:
                 angle = 1 if int(data.get('angle', 0) or 0) == 1 else 0

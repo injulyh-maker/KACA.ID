@@ -168,8 +168,8 @@ async function initDashboardPreview(){
   if(st.camera_open||st.ok){
    img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
    img.style.display='block';
-   img.onload=()=>{placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
-   img.onerror=()=>{placeholder.style.display='grid';state.textContent='PREVIEW TERPUTUS';};
+   img.onload=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
+   img.onerror=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='grid';state.textContent='PREVIEW TERPUTUS';};
    state.textContent='KAMERA TERHUBUNG';
   }else{placeholder.style.display='grid';state.textContent='KAMERA BELUM TERBUKA';}
  }catch(e){placeholder.style.display='grid';state.textContent='KAMERA TIDAK TERSEDIA';}
@@ -292,7 +292,29 @@ async function renderPaymentSettings(){
 }
 function renderForm(page){let fields=schemas[page]||[];return `<div class="panel"><div class="eyebrow2">KACA.ID / ${page.toUpperCase()}</div><h3>${titles[page]}</h3><p class="muted">${descriptions[page]}</p><div class="form-grid">${fields.map(([label,key,def,type])=>{let value=settings[key]??def;return `<div class="field"><label>${label}</label>${type==='select'?`<select data-key="${key}">${selectOptions(key).map(v=>`<option value="${v}" ${String(value)===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-key="${key}" value="${String(value).replaceAll('"','&quot;')}" ${(['accentColor','boothButtonColor'].includes(key)?'type="color"':(['boothButtonOpacity','boothButtonScale'].includes(key)?'type="number" min="10" max="140" step="1"':''))}>`}</div>`}).join('')}</div><div class="actions"><button class="btn" id="save">Simpan Pengaturan</button><button class="btn secondary" id="reset">Reset Form</button></div></div>`}
 function requestVoucherCode(){return new Promise(resolve=>{const overlay=document.createElement('div');overlay.className='session-pin-overlay';overlay.innerHTML=`<form class="session-pin-card voucher-entry-card"><div class="eyebrow2">KACA.ID / VOUCHER</div><h3>Masukkan Kode Voucher</h3><p>Masukkan kode voucher yang diberikan oleh admin.</p><input id="voucherCustomerCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CONTOH A7K2P" required><div class="voucher-virtual-keyboard" aria-label="Keyboard voucher"><div class="voucher-key-row">${'1234567890'.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>${['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(row=>`<div class="voucher-key-row">${row.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>`).join('')}<div class="voucher-key-row voucher-key-actions"><button type="button" data-voucher-action="backspace">⌫ HAPUS</button><button type="button" data-voucher-action="clear">BERSIHKAN</button></div></div><small class="pin-error" id="voucherEntryError" aria-live="polite"></small><div class="actions"><button type="button" class="btn secondary" data-voucher-cancel>Batal</button><button type="submit" class="btn">Periksa Voucher</button></div></form>`;document.body.appendChild(overlay);const form=overlay.querySelector('form'),input=overlay.querySelector('#voucherCustomerCode');const close=value=>{overlay.remove();resolve(value);};overlay.querySelector('[data-voucher-cancel]').onclick=()=>close(null);overlay.addEventListener('click',e=>{if(e.target===overlay)close(null);});overlay.querySelectorAll('[data-voucher-key]').forEach(key=>key.onclick=()=>{input.value=(input.value+key.dataset.voucherKey).slice(0,32);input.focus();});overlay.querySelector('[data-voucher-action="backspace"]').onclick=()=>{input.value=input.value.slice(0,-1);input.focus();};overlay.querySelector('[data-voucher-action="clear"]').onclick=()=>{input.value='';input.focus();};form.onsubmit=e=>{e.preventDefault();const code=input.value.trim().toUpperCase();if(!/^[A-Z0-9]{3,32}$/.test(code)){overlay.querySelector('#voucherEntryError').textContent='Kode harus 3–32 karakter huruf dan angka.';input.focus();return;}close(code);};input.focus();});}
-async function api(path,options={}){const headers={Accept:'application/json',...(options.headers||{})};if(options.body!==undefined&&options.body!==null&&!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='text/plain;charset=UTF-8';const controller=typeof AbortController!=='undefined'?new AbortController():null;const timer=controller?setTimeout(()=>controller.abort(),20000):null;try{const r=await fetch(`http://127.0.0.1:8765${path}`,{...options,headers,signal:controller?controller.signal:options.signal});let d;try{d=await r.json()}catch{throw new Error(`Backend membalas HTTP ${r.status}`)}if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);return d;}catch(e){if(e.name==='AbortError')throw new Error('Backend tidak merespons dalam 20 detik. Periksa status backend kamera.');if(e instanceof TypeError)throw new Error('Tidak dapat terhubung ke backend lokal (127.0.0.1:8765). Backend mungkin berhenti atau koneksi lokal diblokir.');throw e;}finally{if(timer)clearTimeout(timer);}}
+async function api(path,options={}){
+ const started=Date.now(),method=String(options.method||'GET').toUpperCase();
+ const headers={Accept:'application/json',...(options.headers||{})};
+ if(options.body!==undefined&&options.body!==null&&!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='text/plain;charset=UTF-8';
+ const controller=typeof AbortController!=='undefined'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),20000):null;
+ try{
+  const r=await fetch(`http://127.0.0.1:8765${path}`,{...options,headers,signal:controller?controller.signal:options.signal});
+  let d;try{d=await r.json();}catch{throw new Error(`Backend membalas HTTP ${r.status}`);}
+  if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);
+  return d;
+ }catch(e){
+  const elapsed=Date.now()-started,kind=e?.name==='AbortError'?'timeout':e instanceof TypeError?'connection':'request';
+  try{window.kaca?.reportRendererError?.({level:'api-failure',message:`${method} ${path.split('?')[0]} ${kind} elapsed_ms=${elapsed} message=${e.message}`});}catch{}
+  if(e.name==='AbortError')throw new Error('Backend tidak merespons dalam 20 detik. Periksa status backend kamera.');
+  if(e instanceof TypeError)throw new Error('Tidak dapat terhubung ke backend lokal (127.0.0.1:8765). Backend mungkin berhenti atau koneksi lokal diblokir.');
+  throw e;
+ }finally{
+  if(timer)clearTimeout(timer);
+  const elapsed=Date.now()-started;
+  if(elapsed>4000)try{window.kaca?.reportRendererError?.({level:'api-slow',message:`${method} ${path.split('?')[0]} elapsed_ms=${elapsed}`});}catch{}
+ }
+}
 // KACA.ID v0.9.83 — group existing settings without recreating controls or losing handlers.
 function mountGeneralSettingsSubmenus(onCameraOpen){
  const content=$('#content');if(!content)return;
@@ -478,7 +500,30 @@ async function renderGeneralSettings(){
  $('#saveDashboardModes').onclick=async()=>{settings.enablePhotoMode=$('#enablePhotoMode').checked;settings.enableVideoMode=$('#enableVideoMode').checked;await saveScopedSettings();$('#dashboardModesStatus').textContent='Pengaturan mode dasbor berhasil disimpan.';};
  $('#saveGeneralQuality').onclick=async()=>{settings.jpegQuality=Math.max(60,Math.min(100,Number($('#generalJpeg').value)||100));settings.videoQuality=$('#generalVideoQuality').value;settings.videoDurationSeconds=Math.max(5,Math.min(300,Number($('#generalVideoDuration').value)||30));settings.printDpi=Number($('#generalDpi').value);await saveScopedSettings();$('#generalQualityStatus').textContent='Kualitas foto tersimpan. Foto sumber tidak diubah ukurannya; JPEG disimpan pada kualitas sesuai nilai yang dipilih.';};
  const connectMultiCamera=async(slot)=>{const id=$('#multiCamera'+slot).value;if(!id)throw new Error(`Pilih Kamera ${slot} terlebih dahulu.`);if(slot===1){const r=id.startsWith('canon_edsdk_')?await api('/api/canon/open',{method:'POST',body:JSON.stringify({id})}):await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:Number(id)})});if(!r.ok&&r.camera_open!==true)throw new Error(r.error||'Kamera 1 gagal diaktifkan.');}else{const r=id.startsWith('canon_edsdk_')?await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id})}):await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(id)})});if(!r.ok)throw new Error(r.error||'Kamera 2 gagal diaktifkan.');}return id;};
- const showMultiPreview=async(slot)=>{const btn=$('#showMultiPreview'+slot),img=$('#multiPreview'+slot);btn.disabled=true;try{await connectMultiCamera(slot);img.src=`http://127.0.0.1:8765/${slot===1?'api/stream.mjpg':'api/stream-secondary.mjpg'}?preview=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;img.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;updatePreviewVisuals();img.style.display='block';updatePreviewVisuals();img.onload=()=>{$('#multiStatus').textContent=`Preview Kamera ${slot} tampil.`;};img.onerror=()=>{$('#multiStatus').textContent=`Kamera ${slot} aktif tetapi stream preview belum tersedia.`;};if(slot===2)settings.multicamCamera2Ready=true;else settings.cameraDeviceId=$('#multiCamera1').value;await saveScopedSettings();}catch(e){$('#multiStatus').textContent=`Preview Kamera ${slot} gagal: ${e.message}`;}finally{btn.disabled=false;void loadCameraCapabilities(slot).catch(error=>console.warn('[KACA_CAMERA_CONTROLS]',error));}};
+ const showMultiPreview=async(slot)=>{
+  const btn=$('#showMultiPreview'+slot),img=$('#multiPreview'+slot);
+  if(!btn||!img||btn.disabled)return;
+  const originalRoot=$('#content');
+  const valid=()=>originalRoot===$('#content')&&img.isConnected&&btn.isConnected;
+  const statusMessage=message=>{const el=$('#multiStatus');if(valid()&&el)el.textContent=message;};
+  btn.disabled=true;
+  // Stream callbacks may fire AFTER navigation; never access removed elements.
+  img.onload=()=>statusMessage(`Preview Kamera ${slot} tampil.`);
+  img.onerror=()=>statusMessage(`Kamera ${slot} aktif tetapi stream preview belum tersedia.`);
+  try{
+    await connectMultiCamera(slot);
+    if(!valid())return;
+    img.src=`http://127.0.0.1:8765/${slot===1?'api/stream.mjpg':'api/stream-secondary.mjpg'}?preview=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;
+    img.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;
+    updatePreviewVisuals();img.style.display='block';updatePreviewVisuals();
+    if(slot===2)settings.multicamCamera2Ready=true;else settings.cameraDeviceId=$('#multiCamera1')?.value||settings.cameraDeviceId;
+    await saveScopedSettings();
+  }catch(e){statusMessage(`Preview Kamera ${slot} gagal: ${e.message}`);}
+  finally{
+    if(valid())btn.disabled=false;
+    if(valid())void loadCameraCapabilities(slot).catch(error=>console.warn('[KACA_CAMERA_CONTROLS]',error));
+  }
+ };
  $('#showMultiPreview1').onclick=()=>showMultiPreview(1);$('#showMultiPreview2').onclick=()=>showMultiPreview(2);
  $('#openMultiCams').onclick=async()=>{try{const first=$('#multiCamera1').value,second=$('#multiCamera2').value;if(!first||!second)throw new Error('Deteksi dan pilih Kamera 1 serta Kamera 2 terlebih dahulu.');if(first===second)throw new Error('Kamera 1 dan Kamera 2 harus perangkat berbeda.');await connectMultiCamera(1);await connectMultiCamera(2);settings.multicamCamera2Ready=true;settings.cameraDeviceId=first;if(!first.startsWith('canon_edsdk_'))settings.cameraDevice=Number(first);settings.multicamCamera2=second;await saveScopedSettings();$('#multiStatus').textContent='Kedua kamera berhasil diaktifkan. Gunakan tombol di bawah masing-masing layar untuk menampilkan preview.';}catch(e){$('#multiStatus').textContent='MultiCam gagal diaktifkan: '+e.message;settings.multicamCamera2Ready=false;}};
  $('#saveMultiCams').onclick=async()=>{settings.multicamEnabled=$('#multicamEnabled').checked;const first=$('#multiCamera1').value,second=$('#multiCamera2').value;if(settings.multicamEnabled&&(!first||!second)){$('#multiStatus').textContent='Pilih Kamera 1 dan Kamera 2 terlebih dahulu.';return;}if(settings.multicamEnabled&&second&&first===second){$('#multiStatus').textContent='Kamera 1 dan Kamera 2 harus perangkat berbeda.';return;}if(first){settings.cameraDeviceId=first;if(!first.startsWith('canon_edsdk_'))settings.cameraDevice=Number(first);}settings.multicamCamera2=second||null;settings.multicamCamera2Ready=!!(settings.multicamEnabled&&settings.multicamCamera2Ready);settings.activeCameraAngle=0;if(!settings.multicamEnabled){await api('/api/camera/secondary/close',{method:'POST',body:'{}'}).catch(()=>{});settings.multicamCamera2Ready=false;}await saveScopedSettings();$('#multiStatus').textContent=settings.multicamEnabled?'MultiCam aktif. Pilihan ANGLE 1/ANGLE 2 akan tampil di sesi foto.':'MultiCam nonaktif; hanya kamera utama yang digunakan.';};
@@ -2254,6 +2299,9 @@ async function renderCloudControl(){
  $('#cloudThumbConsent').onchange=async e=>{await window.kaca.cloudShareThumbnails(e.target.checked);await refresh()};
 }
 let navigationGeneration=0;
+// Prevent repeat navigation while an asynchronous renderer remains unresolved.
+let kacaMenuInFlight=null;
+
 async function renderKacaMenuOnce(page){if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
 // v0.9.84 — bounded structural menu self-healing.
 // A non-empty page is NOT necessarily a complete page. Each admin page has a
@@ -2355,11 +2403,30 @@ async function go(page,{autoRecovered=false}={}){
  for(let attempt=0;attempt<3;attempt++){
   if(request!==kacaMenuRequest)return false;
   try{
+    if(kacaMenuInFlight?.page===page && !kacaMenuInFlight.settled){
+      kacaShowMenuRecovery(page,'Pemuatan sebelumnya masih berlangsung. Tidak menjalankan permintaan duplikat.');
+      return false;
+    }
+    const work={page,settled:false};
+    kacaMenuInFlight=work;
+    const renderPromise=renderKacaMenuOnce(page).then(
+      ()=>({ok:true}),error=>({ok:false,error})
+    ).finally(()=>{work.settled=true;if(kacaMenuInFlight===work)kacaMenuInFlight=null;});
     const result=await Promise.race([
-      renderKacaMenuOnce(page).then(()=>({ok:true}),err=>({ok:false,error:err})),
+      renderPromise,
       new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),5500))
     ]);
-    if(!result.ok){lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (5,5 detik).':(result.error?.message||String(result.error));if(result.timeout)navigationGeneration++;}
+    if(!result.ok){
+      lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (5,5 detik).':(result.error?.message||String(result.error));
+      if(result.timeout){
+        // Promise.race does NOT cancel the old async renderer. Never launch
+        // another render while the old one can still mutate the same DOM.
+        console.warn('[KACA_MENU_TIMEOUT_SINGLE_FLIGHT]',page,lastFailure);
+        try{window.kaca?.reportRendererError?.({level:'menu-timeout',message:page+' '+lastFailure});}catch{}
+        kacaShowMenuRecovery(page,lastFailure+' Proses lama masih mungkin berjalan; pilih Coba Muat Ulang setelah respons kembali.');
+        return false;
+      }
+    }
    }catch(err){lastFailure=err?.message||String(err);}
   if(request!==kacaMenuRequest)return false;
   await kacaCheckAfterPaint();
@@ -2412,6 +2479,41 @@ setInterval(()=>{
   }
  }
 },2500);
+// Passive heartbeat only: never restart backend or interrupt an active session.
+// Three consecutive failures provide useful diagnostics without false alarms.
+let kacaHeartbeatFailures=0,kacaHeartbeatBusy=false;
+setInterval(async()=>{
+ if(kacaHeartbeatBusy || document.body.classList.contains('kaca-booting'))return;
+ kacaHeartbeatBusy=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+ try{
+  const response=await fetch('http://127.0.0.1:8765/health',{signal:controller.signal,cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const health=await response.json();
+  if(!health.ok)throw new Error(health.error||'health not ready');
+  if(kacaHeartbeatFailures>=3)
+    window.kaca?.reportRendererError?.({level:'backend-recovered',message:'Backend heartbeat restored after '+kacaHeartbeatFailures+' failures'});
+  kacaHeartbeatFailures=0;
+ }catch(error){
+  kacaHeartbeatFailures++;
+  if(kacaHeartbeatFailures===3 || kacaHeartbeatFailures%10===0)
+    window.kaca?.reportRendererError?.({level:'backend-health-warning',message:'heartbeat failures='+kacaHeartbeatFailures+' reason='+error.message});
+ }finally{clearTimeout(timer);kacaHeartbeatBusy=false;}
+},15000);
+
+// Log a slow loading overlay once, without force-restarting or skipping stages.
+let kacaLoadingWatchId='',kacaLoadingWatchSince=0,kacaLoadingWatchLogged=false;
+setInterval(()=>{
+ const overlay=document.querySelector('#flowSlideLoading:not([hidden]), #videoSlideLoading:not([hidden])');
+ const id=overlay?.id||'';
+ if(id!==kacaLoadingWatchId){kacaLoadingWatchId=id;kacaLoadingWatchSince=Date.now();kacaLoadingWatchLogged=false;}
+ if(!id||kacaLoadingWatchLogged||Date.now()-kacaLoadingWatchSince<12000)return;
+ kacaLoadingWatchLogged=true;
+ const stage=document.querySelector('#content')?.dataset.flowStep||'video';
+ const label=overlay.querySelector('#flowSlideLoadingText, #videoLoadingText')?.textContent||'unknown';
+ try{window.kaca?.reportRendererError?.({level:'loading-slow',message:'stage='+stage+' elapsed_ms='+(Date.now()-kacaLoadingWatchSince)+' label='+label});}catch{}
+},1000);
+
 // Ctrl+Alt+R reloads only the renderer from Electron, useful if the UI thread freezes.
 // On-screen numeric keyboard for PIN and customer WhatsApp fields (touch-screen booths).
 let kacaKeyboardTarget=null;
