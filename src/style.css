@@ -1999,3 +1999,145 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
  min-height:36px!important;min-width:82px!important;font-size:12px!important;
  padding:6px 10px!important;
 }
+
+/* STABILITY_V1: hidden loader subcontrols must not intercept the next slide. */
+#content.photo-session-content #flowSlideLoading .flow-slide-loading-spinner[hidden],
+#content.photo-session-content #flowSlideLoading #flowStabilityActions[hidden]{
+  display:none!important;
+}
+#content.photo-session-content #flowStabilityActions{
+  display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
+  max-width:min(92vw,650px);margin-top:16px;
+}
+
+/* Accessible resilient keyboard for KACA.ID photo-text editing. */
+.kaca-print-text-keyboard{position:fixed;z-index:10060;bottom:12px;left:50%;transform:translateX(-50%);width:min(760px,94vw);background:#17151f;border:2px solid #dfc783;border-radius:18px;box-shadow:0 14px 40px #000a;padding:10px 12px;color:#fff}
+.kaca-print-text-keyboard[hidden]{display:none!important}
+.kaca-print-keyboard-header{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;letter-spacing:.06em;gap:10px;margin-bottom:8px}
+.kaca-print-keyboard-header button{border:1px solid #e4c87e;border-radius:9px;padding:8px 14px;background:#e4c87e;color:#181428;font-weight:800;cursor:pointer}
+.kaca-print-keyboard-row{display:flex;justify-content:center;gap:5px;margin:5px 0;min-width:0}
+.kaca-print-keyboard-row button{flex:1;max-width:70px;min-width:0;min-height:39px;border:1px solid #58515f;background:#292537;color:#fff;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.kaca-print-keyboard-row button:active{background:#69578f}
+.kaca-print-keyboard-row .kaca-print-key-wide{flex:3;max-width:240px}
+@media(max-width:680px){.kaca-print-keyboard-row{gap:2px}.kaca-print-keyboard-row button{font-size:12px;min-height:34px}.kaca-print-text-keyboard{bottom:4px;padding:7px}}
+
+/* KACA_UI_LAYOUT_PREVIEW_V2: accurate, compact replicas of the current
+   capture, frame selection, three-column filter and split result screens. */
+#uiDesignerStage>.kaca-theme-stage{
+  position:relative!important;inset:auto!important;display:flex!important;
+  flex-direction:column!important;gap:10px!important;
+  width:100%!important;height:100%!important;min-height:100%!important;
+  overflow:auto!important;box-sizing:border-box!important;padding:13px!important;
+  background:#0b0a16!important;color:#f1e8d5!important;
+  font:500 11px/1.4 system-ui,sans-serif!important;
+}
+#uiDesignerStage .kaca-theme-stage *{box-sizing:border-box}
+#uiDesignerStage .kaca-theme-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;color:#e8ca83}
+#uiDesignerStage .kaca-theme-header small{font-size:10px;color:#aaa4a2}
+#uiDesignerStage .kaca-theme-camera-frame{position:relative;flex:1;min-height:220px;border:2px solid #e5e8ef;border-radius:22px;background:linear-gradient(145deg,#111042,#08070c);display:grid;place-items:center}
+#uiDesignerStage .kaca-theme-frame-label{letter-spacing:.15em;font-weight:800;color:#c8b7a9}
+#uiDesignerStage .kaca-theme-camera-controls{position:absolute!important;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+#uiDesignerStage .kaca-theme-icon{padding:9px 11px;border-radius:14px;background:#171622;border:1px solid #d8b56a;color:#e8ca83}
+#uiDesignerStage .kaca-theme-shutter,#uiDesignerStage .kaca-theme-continue{background:#f1f0ee;color:#151040;padding:10px 17px;border-radius:25px;font-weight:800;text-align:center}
+#uiDesignerStage .kaca-theme-gallery{display:flex;gap:8px;align-items:center;min-height:46px;color:#e9c782}
+#uiDesignerStage .kaca-theme-gallery .kaca-theme-thumbnail{width:56px;min-height:34px;display:grid;place-items:center;background:#302b30;border:1px solid #9b825c;border-radius:7px;font-size:9px}
+#uiDesignerStage .kaca-theme-frame-layout{display:grid;grid-template-columns:1.15fr .85fr;gap:12px;flex:1;min-height:220px}
+#uiDesignerStage .kaca-theme-frame-library,#uiDesignerStage .kaca-theme-frame-preview,#uiDesignerStage .kaca-theme-filter-slots,#uiDesignerStage .kaca-theme-filter-tools{min-width:0;padding:10px;background:#17151d;border:1px solid #494455;border-radius:13px;display:flex;flex-direction:column;gap:8px}
+#uiDesignerStage .kaca-theme-frame-thumbnails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1}
+#uiDesignerStage .kaca-theme-frame-thumbnails span{display:grid;place-items:center;background:#ddd3c5;color:#30261b;border:5px solid #d8b56a;border-radius:6px;min-height:80px}
+#uiDesignerStage .kaca-theme-frame-paper{flex:1;max-width:165px;width:100%;align-self:center;display:flex;flex-direction:column;gap:6px;padding:12px;background:#f6f0e7;color:#3a3023;border:6px solid #c5af82;border-radius:7px}
+#uiDesignerStage .kaca-theme-frame-paper span{flex:1;min-height:65px;background:#49414c;display:grid;place-items:center;color:#fff}
+#uiDesignerStage .kaca-theme-filter-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.65fr) minmax(0,1fr);gap:10px;flex:1;min-height:245px}
+#uiDesignerStage .kaca-theme-filter-paper{min-height:240px;display:flex;flex-direction:column;gap:6px;padding:10px;border:2px solid #ddd6ce;border-radius:17px;background:#141143}
+#uiDesignerStage .kaca-theme-photo-slot{flex:1;display:grid;place-items:center;color:#fff;background:#282533;border:5px solid #d5be8b;border-radius:7px;min-height:60px}
+#uiDesignerStage .kaca-theme-filter-paper small{text-align:center;color:#c6b69d;font-size:8px}
+#uiDesignerStage .kaca-theme-filter-slots>div:not(.kaca-theme-filter-thumb){font-weight:700;padding:7px;background:#292533;border:1px solid #d7b67a;border-radius:5px}
+#uiDesignerStage .kaca-theme-filter-thumb{flex:1;min-height:35px;background:#4a4344;border-radius:5px;display:grid;place-items:center;color:#eee}
+#uiDesignerStage .kaca-theme-filter-tools .kaca-theme-text-field{padding:8px;border-radius:6px;background:#07070b;border:1px solid #8f6d5d;color:#b3b0b8}
+#uiDesignerStage .kaca-theme-filter-tools small{font-size:9px;color:#a4a0ac}
+#uiDesignerStage .kaca-theme-range{height:5px;background:linear-gradient(90deg,#4f80e7 40%,#ddd 40%);border-radius:4px}
+#uiDesignerStage .kaca-theme-filter-options{display:grid;grid-template-columns:1fr;gap:5px}
+#uiDesignerStage .kaca-theme-filter-options span{border:1px solid #5d4d34;border-radius:5px;padding:5px;background:#211d21}
+#uiDesignerStage .kaca-theme-filter-tools .kaca-theme-continue{font-size:10px;padding:9px}
+#uiDesignerStage .kaca-theme-result-workspace{flex:1;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px;min-height:230px}
+#uiDesignerStage .kaca-theme-result-media{display:grid;grid-template-columns:1fr 1fr;gap:7px;background:#050505;border:1px solid #49422c;border-radius:13px;padding:8px}
+#uiDesignerStage .kaca-theme-result-photo,#uiDesignerStage .kaca-theme-result-live{min-width:0;min-height:220px;display:flex}
+#uiDesignerStage .kaca-theme-result-paper{background:#faf1e6;border:6px solid #e8d8ba;color:#594c3c;border-radius:5px;flex:1;display:flex;flex-direction:column;gap:7px;padding:8px;min-width:0}
+#uiDesignerStage .kaca-theme-result-paper>span{flex:1;display:grid;place-items:center;background:#5c5357;color:#fff;border:1px solid #d3b279;min-height:52px}
+#uiDesignerStage .kaca-theme-result-paper>small{font-size:8px;text-align:center}
+#uiDesignerStage .kaca-theme-result-live .kaca-theme-result-paper{background:#17171d;border-color:#8e825f;color:#ded6c8}
+#uiDesignerStage .kaca-theme-result-live .kaca-theme-result-paper>span{background:#29242f}
+#uiDesignerStage .kaca-theme-result-share{min-width:0;display:flex;flex-direction:column;gap:8px}
+#uiDesignerStage .kaca-theme-result-qr{flex:1;display:grid;place-items:center;gap:4px;background:#1a1a1a;border:1px solid #363235;border-radius:12px;padding:8px}
+#uiDesignerStage .kaca-theme-qr-graphic{background:#fff;color:#121212;font-size:80px;line-height:1;min-width:110px;text-align:center;padding:6px}
+#uiDesignerStage .kaca-theme-result-actions{display:flex;gap:4px;flex-wrap:wrap;color:#fafafa}
+#uiDesignerStage .kaca-theme-result-actions>div{flex:0 0 100%;padding:6px;border:1px solid #514b4b;border-radius:5px}
+#uiDesignerStage .kaca-theme-result-actions>span{flex:1;text-align:center;border-radius:6px;padding:7px 3px;background:#34333a;font-size:9px}
+#uiDesignerStage .kaca-theme-result-actions>span:first-of-type{background:#457d51}
+#uiDesignerStage .kaca-theme-result-countdown{display:flex;justify-content:space-between;gap:6px;color:#d1c5b1;background:#242121;border-radius:9px;padding:8px}
+#uiDesignerStage .kaca-theme-result-countdown span{background:#b6533c;padding:2px 9px;border-radius:6px;color:#fff}
+@media(max-width:900px){
+ #uiDesignerStage .kaca-theme-stage{font-size:9px!important;padding:7px!important}
+ #uiDesignerStage .kaca-theme-filter-layout{gap:4px}
+ #uiDesignerStage .kaca-theme-result-workspace{gap:6px}
+ #uiDesignerStage .kaca-theme-qr-graphic{font-size:45px;min-width:55px}
+}
+/* A 2-arrow camera glyph drawn from the supplied icon is used by the original
+   photo and video mirror buttons; handlers and ids stay unchanged. */
+.preview-mirror-button .preview-icon-asset{width:70%!important;height:70%!important;object-fit:contain!important}
+
+/* KACA_SWITCH_CAMERA_BUTTON_V2: photo and video use the supplied dual-arrow
+   camera silhouette, no change to capture/mirror event handlers. */
+body.photo-session-mode #content[data-flow-step="3"] #mirrorButton,
+#videoMirror.preview-mirror-button{
+  border:1px solid rgba(231,198,127,.72)!important;
+  border-radius:17px!important;
+  background:linear-gradient(145deg,rgba(32,29,58,.95),rgba(9,8,22,.95))!important;
+  box-shadow:0 7px 19px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.12)!important;
+  opacity:1!important;display:inline-flex!important;
+  align-items:center!important;justify-content:center!important;
+  cursor:pointer;transition:filter .15s ease,transform .15s ease,box-shadow .15s ease;
+}
+#mirrorButton:hover,#videoMirror:hover{filter:brightness(1.16);box-shadow:0 10px 24px rgba(0,0,0,.5)!important}
+#mirrorButton:active,#videoMirror:active{filter:brightness(.92);transform:scale(.96)}
+#mirrorButton:focus-visible,#videoMirror:focus-visible{outline:2px solid #efd593;outline-offset:3px}
+#uiDesignerStage .kaca-theme-camera-action{display:inline-flex!important;align-items:center;gap:6px}
+#uiDesignerStage .kaca-theme-camera-action img{display:block;width:20px;height:20px;object-fit:contain}
+
+/* KACA_TIMED_CAPTURE_RECOVERY_V1 — button '+' must receive real clicks. */
+body.photo-session-mode #content[data-flow-step="3"] #captureGrid #shotGallery::after{
+  content:none!important;display:none!important;
+}
+body.photo-session-mode #content[data-flow-step="3"] #captureGrid #shotGallery .timed-gallery-add-photo{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:clamp(135px,15vw,195px)!important;min-width:clamp(135px,15vw,195px)!important;
+  height:clamp(90px,14vh,118px)!important;max-height:118px!important;
+  background:#22232c!important;color:#b9bbc4!important;
+  border:2px solid #555769!important;border-radius:13px!important;
+  font-size:clamp(42px,5.5vw,62px)!important;line-height:1!important;
+  padding:0!important;cursor:pointer!important;
+  pointer-events:auto!important;touch-action:manipulation!important;
+  z-index:20!important;position:relative!important;
+}
+body.photo-session-mode #content[data-flow-step="3"] #shotGallery .timed-gallery-add-photo:disabled{
+ opacity:.45!important;cursor:not-allowed!important;
+}
+body.photo-session-mode #content[data-flow-step="3"] #shotGallery .timed-gallery-add-photo:focus-visible{
+ outline:3px solid #e7cd7f!important;outline-offset:3px!important;
+}
+body.photo-session-mode #content[data-flow-step="3"] #captureGrid #capturePreview #takePhoto{
+ pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;z-index:12!important;
+}
+#content.photo-session-content #timedEmptyRecovery[hidden]{display:none!important}
+body.photo-session-mode #content[data-flow-step="3"] #timedEmptyRecovery:not([hidden]){
+ position:absolute!important;z-index:35!important;inset:auto 6% 18%!important;
+ background:rgba(15,13,33,.96)!important;color:#f4e3bc!important;
+ border:2px solid #e7cd7f!important;border-radius:15px!important;
+ padding:18px!important;display:flex!important;flex-direction:column!important;
+ gap:12px!important;text-align:center!important;
+ box-shadow:0 15px 50px rgba(0,0,0,.65)!important;
+ pointer-events:auto!important;
+}
+body.photo-session-mode #content[data-flow-step="3"] #timedEmptyRecovery button{
+ pointer-events:auto!important;align-self:center!important;min-height:44px!important;
+}

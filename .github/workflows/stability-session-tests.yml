@@ -1,0 +1,75 @@
+name: KACA.ID Stability Session Regression
+on:
+  pull_request:
+    paths:
+      - 'src/app.js'
+      - 'src/session_lifecycle.js'
+      - 'src/ui_layout_preview.js'
+      - 'src/assets/mirror-camera.svg'
+      - 'src/index.html'
+      - 'src/style.css'
+      - 'main.js'
+      - 'preload.js'
+      - 'tests/session_loading_watchdog_test.js'
+      - 'tests/session_lifecycle_stress_test.js'
+      - 'tests/filter_text_native_focus_test.js'
+      - 'src/print_text_keyboard.js'
+      - 'tests/print_text_keyboard_final_result_test.js'
+      - 'tests/result_timer_and_text_visibility_test.js'
+      - 'tests/result_frame_visible_regression_test.js'
+      - 'tests/current_layout_preview_and_camera_icon_test.js'
+      - 'tests/timed_photo_capture_expiry_test.js'
+      - 'backend/camera_server.py'
+      - 'tests/final_text_render_queue_test.py'
+      - 'tests/print_share_provider_test.py'
+      - '.github/workflows/stability-session-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  session-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Python for isolated backend queue tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax checks
+        run: |
+          node --check src/app.js
+          node --check main.js
+          node --check preload.js
+          node --check tests/session_loading_watchdog_test.js
+          node --check src/session_lifecycle.js
+          node --check tests/session_lifecycle_stress_test.js
+          node --check tests/filter_text_native_focus_test.js
+          node --check src/print_text_keyboard.js
+          node --check tests/print_text_keyboard_final_result_test.js
+          node --check tests/result_timer_and_text_visibility_test.js
+          node --check tests/result_frame_visible_regression_test.js
+          node --check src/ui_layout_preview.js
+          node --check tests/current_layout_preview_and_camera_icon_test.js
+          node --check tests/timed_photo_capture_expiry_test.js
+      - name: Session loading and recovery regression
+        run: |
+          node tests/session_loading_watchdog_test.js
+          node tests/session_lifecycle_stress_test.js
+          node tests/filter_text_native_focus_test.js
+          node tests/print_text_keyboard_final_result_test.js
+          node tests/result_timer_and_text_visibility_test.js
+          node tests/result_frame_visible_regression_test.js
+          node tests/current_layout_preview_and_camera_icon_test.js
+          node tests/timed_photo_capture_expiry_test.js
+      - name: Backend final text render queue regression
+        run: |
+          python -m py_compile backend/camera_server.py
+          python -m unittest discover -s tests -p final_text_render_queue_test.py
+          python -m unittest discover -s tests -p print_share_provider_test.py
+      - name: Existing customer flow regression
+        run: |
+          node tests/camera_recovery_customer_flow_test.js
+          node tests/customer_frame_slot_retake_regression_test.js

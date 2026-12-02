@@ -1554,9 +1554,16 @@ def _paint_print_text(canvas,raw):
         if font is None:font=ImageFont.load_default()
         x=int(spec['x']*W);y=int(spec['y']*H)
         rgb=tuple(int(spec['color'][i:i+2],16) for i in (1,3,5))
-        try:draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',
-                      stroke_width=0)
-        except ValueError:draw.text((x,y),spec['text'],fill=rgb,font=font)
+        # Keep a clean, unoutlined font (customer frame regression contract).
+        # An offset contrast shadow helps light lettering over pale frames.
+        shadow=(28,25,23) if sum(rgb)>382 else (245,242,237)
+        shadow_offset=max(1,min(2,round(W/1400)))
+        try:
+            draw.text((x+shadow_offset,y+shadow_offset),spec['text'],fill=shadow,font=font,anchor='mm',stroke_width=0)
+            draw.text((x,y),spec['text'],fill=rgb,font=font,anchor='mm',stroke_width=0)
+        except (ValueError,TypeError):
+            draw.text((x+shadow_offset,y+shadow_offset),spec['text'],fill=shadow,font=font,stroke_width=0)
+            draw.text((x,y),spec['text'],fill=rgb,font=font,stroke_width=0)
         canvas[:]=cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
         return True
     except Exception as exc:
@@ -1601,6 +1608,10 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         from PIL import Image
         im=Image.open(out); im.save(out,format='JPEG',quality=int((session.get('settings',{}) or {}).get('jpegQuality',100)),dpi=(int((session.get('settings',{}) or {}).get('print_dpi',300)),int((session.get('settings',{}) or {}).get('print_dpi',300))))
     except Exception as dpi_exc: print('[JPEG_DPI_METADATA]',repr(dpi_exc),flush=True)
+    # Monotonic rendering revision, so the result slide never keeps a stale
+    # pre-rendered JPG after text or frame changes.
+    session['output_rendered_at']=time.time_ns()
+    session['output_text_revision']=session.get('print_text_revision')
     session['output']='output.jpg'
     if mark_finished:
         session['status']='finished'; session['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
@@ -2421,6 +2432,23 @@ def _render_session_worker(session_id):
                     if original_image is not None:
                         cv2.imwrite(edited_path,apply_filter(original_image,filter_name),[int(cv2.IMWRITE_JPEG_QUALITY),max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))])
             compose_output(snapshot,selected or None,mark_finished=False)
+            # Publish the completed still JPG immediately. Live Photo/GIF conversion
+            # can continue for minutes; the result screen must not hide the text
+            # already rendered in output.jpg while those assets are processing.
+            with render_jobs_lock:
+                current_job=render_jobs.get(session_id)
+                if not current_job: return
+                if current_job['version'] != version:
+                    continue
+                latest_manifest=read_manifest(session_id) or {}
+                for cloud_key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
+                                  'drive_share_warning','drive_error','drive_uploaded_assets',
+                                  'drive_upload_manifest_complete','web_url','share_url'):
+                    if cloud_key in latest_manifest:
+                        snapshot[cloud_key]=latest_manifest[cloud_key]
+                snapshot['still_render_status']='ready'
+                snapshot['render_status']='processing'
+                write_manifest(snapshot)
             by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
             selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
             live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
@@ -2494,7 +2522,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
         job=render_jobs.get(snapshot['id'])
         if job:
             current=job.get('session',{})
-            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('print_text')==snapshot.get('print_text'))
+            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('print_text')==snapshot.get('print_text') and current.get('print_text_revision')==snapshot.get('print_text_revision'))
             if same_request and job.get('ready'):
                 snapshot=job['session']
                 if finish_requested:
@@ -4125,7 +4153,7 @@ class Handler(BaseHTTPRequestHandler):
                     write_manifest(manifest)
             qr_available=bool(share_url and manifest.get('qr_url_fingerprint')==qr_fingerprint and any(
                 os.path.isfile(candidate) and os.path.getsize(candidate)>0 for candidate in qr_candidates))
-            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':still_ready,'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(manifest.get('drive_qr_enabled') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
+            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':bool(still_ready and (manifest.get('still_render_status')=='ready' or manifest.get('render_status')=='ready') and (not manifest.get('print_text_revision') or manifest.get('output_text_revision')==manifest.get('print_text_revision'))),'output_rendered_at':manifest.get('output_rendered_at'), 'print_text_rendered':bool(manifest.get('print_text_rendered')), 'print_text_expected':bool(manifest.get('print_text')), 'print_text_revision':manifest.get('print_text_revision'), 'output_text_revision':manifest.get('output_text_revision'), 'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(manifest.get('drive_qr_enabled') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
         if path.startswith('/api/session/') and path.endswith('/drive-diagnostic'):
             sid=path.split('/')[-2]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
@@ -4845,15 +4873,35 @@ class Handler(BaseHTTPRequestHandler):
             # for that JPG only; never wait for video composition before sending a print job.
             deadline=time.monotonic()+25.0
             manifest=read_manifest(sid)
-            while (not os.path.isfile(image_path)) and time.monotonic()<deadline:
+            # Do not mistake an old preview output.jpg for a finished print asset.
+            # Briefly retry only JPG/text readiness; video encoding is independent.
+            while time.monotonic()<deadline:
+                manifest=read_manifest(sid) or manifest
+                jpg_ready=bool(os.path.isfile(image_path) and manifest)
+                text_ready=bool(jpg_ready and (
+                    not manifest.get('print_text') or
+                    (manifest.get('print_text_rendered') and (
+                        not manifest.get('print_text_revision') or
+                        manifest.get('output_text_revision') == manifest.get('print_text_revision')))))
+                if text_ready: break
                 time.sleep(.2)
             manifest=read_manifest(sid) or manifest
-            if not manifest or not os.path.isfile(image_path): return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu tekan Cetak Hasil kembali.'},409)
+            if not manifest or not os.path.isfile(image_path):
+                return self.send_json({'ok':False,'error':'Hasil JPG belum selesai dirender. Tunggu sebentar lalu coba cetak kembali.','code':'PRINT_JPG_NOT_READY','retryable':True},409)
+            if manifest.get('print_text') and (
+                    not manifest.get('print_text_rendered') or
+                    (manifest.get('print_text_revision') and
+                     manifest.get('output_text_revision') != manifest.get('print_text_revision'))):
+                return self.send_json({'ok':False,'error':'JPG hasil cetak belum memuat tulisan final. Coba lagi setelah render selesai.','code':'PRINT_TEXT_NOT_READY','retryable':True},409)
             if manifest.get('drive_qr_enabled'):
-                if not manifest.get('drive_url'):
-                    return self.send_json({'ok':False,'error':'QR Drive untuk frame cetak belum tersedia. Tunggu folder Drive siap sebelum mencetak.','retryable':True},409)
+                # This flag enables a QR on the print, regardless of whether the
+                # selected sharing provider is Web Gallery or Google Drive.
+                share_url=_preferred_share_url(manifest)
+                if not share_url.startswith('https://'):
+                    provider='Galeri Web' if media_storage_policy.get('share')=='web' else 'Google Drive'
+                    return self.send_json({'ok':False,'error':'Link '+provider+' untuk QR cetak belum tersedia. Periksa status unggahan atau nonaktifkan QR pada frame cetak di pengaturan.','code':'PRINT_QR_LINK_NOT_READY','retryable':True},409)
                 if not _refresh_drive_qr_output(manifest):
-                    return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
+                    return self.send_json({'ok':False,'error':'QR '+('Galeri Web' if media_storage_policy.get('share')=='web' else 'Google Drive')+' belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'code':'PRINT_QR_IMAGE_NOT_READY','retryable':True},409)
                 image_path=os.path.join(folder,'output_print_qr.jpg')
                 write_manifest(manifest)
             if bool(data.get('auto_print')) and manifest.get('auto_print_completed'):
@@ -5132,6 +5180,24 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['live_recording']=False
                     write_manifest(active_session)
                 return self.send_json({'ok':True,'recording':False,'discarded':True})
+        if path == '/api/session/abandon-empty':
+            # Only an empty timed session can be abandoned from the timeout
+            # recovery screen. ID guard prevents clearing another session.
+            with session_lock:
+                sid=str(data.get('session_id') or '')
+                if not active_session or active_session.get('id') != sid:
+                    return self.send_json({'ok':False,'error':'Sesi sudah berubah; periksa Dashboard.'},409)
+                if active_session.get('session_mode') != 'timed' or active_session.get('photos'):
+                    return self.send_json({'ok':False,'error':'Sesi ini berisi foto dan tidak boleh dihapus.'},409)
+                active_session['capture_open']=False
+                active_session['recording']=False
+                active_session['live_recording']=False
+                active_session['status']='abandoned'
+                stop_shot_live_photo(discard=True)
+                stop_session_video()
+                write_manifest(active_session)
+                active_session=None
+                return self.send_json({'ok':True,'abandoned':True,'session_id':sid})
         if path == '/api/session/stop-recording':
             with session_lock:
                 if not active_session or active_session.get('status') != 'active': return self.send_json({'ok':False,'error':'Tidak ada sesi aktif.'},409)
@@ -5311,12 +5377,27 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                         active_session['print_text']=_safe_print_text(raw_text)
                         if isinstance(raw_text,dict) and str(raw_text.get('text') or '').strip() and not active_session['print_text']:
                             return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
+                    # Commit a final-only generation before queuing the render.
+                    # An older preview JPG must not be treated as final text output.
+                    active_session['print_text_revision']=str(time.time_ns())
+                    active_session['render_status']='processing'
+                    active_session['output_text_revision']=None
+                    active_session['print_text_rendered']=False
+                    active_session.pop('output_rendered_at',None)
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
+                    # Record the intended final text and revision before the worker
+                    # can begin. Worker may temporarily return an older preview
+                    # job snapshot while rerendering this final generation.
+                    requested_text=copy.deepcopy(active_session.get('print_text'))
+                    requested_revision=active_session['print_text_revision']
+                    write_manifest(active_session)
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)
                     sid=active_session['id']
                     active_session=None
                     result=dict(snapshot)
+                    result['print_text']=requested_text
+                    result['print_text_revision']=requested_revision
                     result['status']='processing'
                     result['render_status']='processing'
                     base=f'http://127.0.0.1:{PORT}/api/session/{sid}'

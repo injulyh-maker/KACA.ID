@@ -44,6 +44,24 @@ jobs:
       - name: Validate branded KACA.ID icons before building
         shell: pwsh
         run: python build/check-brand-assets.py
+      - name: Pre-build UI and session stability tests
+        shell: pwsh
+        run: |
+          node --check src/app.js
+          node --check src/ui_layout_preview.js
+          node --check main.js
+          node --check preload.js
+          node tests/current_layout_preview_and_camera_icon_test.js
+          node tests/timed_photo_capture_expiry_test.js
+          node tests/session_loading_watchdog_test.js
+          node tests/session_lifecycle_stress_test.js
+          node tests/filter_text_native_focus_test.js
+          node tests/print_text_keyboard_final_result_test.js
+          node tests/result_timer_and_text_visibility_test.js
+          node tests/result_frame_visible_regression_test.js
+          python -m py_compile backend/camera_server.py
+          python -m unittest discover -s tests -p final_text_render_queue_test.py
+          python -m unittest discover -s tests -p print_share_provider_test.py
       - name: Prepare embedded runtime and Microsoft VC++
         shell: pwsh
         run: ./build/prepare-windows-runtime.ps1 -Force

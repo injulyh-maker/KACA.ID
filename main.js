@@ -71,6 +71,14 @@ process.on('unhandledRejection', reason => { writeAppLog('error', reason?.stack 
 ipcMain.on('app:renderer-log', (_event, entry) => { if(entry && typeof entry.message==='string') writeAppLog(entry.level||'error', `[renderer] ${entry.message}`); });
 // Operator-initiated camera service recovery. Never kill an active photo session
 // unless the operator explicitly approves it when the service is unresponsive.
+// Read-only probe: never kills a camera process or interrupts a customer session.
+ipcMain.handle('camera:backend-health',async()=>{
+  const state=await readBackendHealth();
+  return {ok:Boolean(state&&state.backend_protocol===3&&state.app_version===app.getVersion()),
+    running:Boolean(state),pid:state?.pid||null,
+    message:state?'Backend terdeteksi.':'Backend tidak merespons.',
+    recoveryBusy:backendRestarting||Boolean(backendRestartTimer)};
+});
 ipcMain.handle('camera:recover-backend',async (_event,confirmUnknown=false)=>{
   if(appClosing||backendRestarting)throw new Error('Pemulihan kamera sedang berjalan.');
   const health=await readBackendHealth();
@@ -194,12 +202,15 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
-ipcMain.on('window:focus-text-entry', event => {
+ipcMain.handle('window:focus-text-entry', async event => {
   const win=BrowserWindow.fromWebContents(event.sender);
-  // Only the main renderer may request native keyboard focus.
-  if(!win||win!==mainWindow||win.isDestroyed()||win.isMinimized())return;
+  // Acknowledged native-focus operation. Renderer must focus the text element
+  // AFTER this IPC returns; focusing it before webContents may lose the caret.
+  if(!win||win!==mainWindow||win.isDestroyed()||win.isMinimized())
+    return {ok:false,reason:'window unavailable'};
   if(!win.isFocused())win.focus();
   if(!win.webContents.isFocused())win.webContents.focus();
+  return {ok:win.isFocused()&&win.webContents.isFocused()};
 });
 
 function pythonPath(){
