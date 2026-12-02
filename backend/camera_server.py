@@ -2423,6 +2423,21 @@ def _render_session_worker(session_id):
                     if original_image is not None:
                         cv2.imwrite(edited_path,apply_filter(original_image,filter_name),[int(cv2.IMWRITE_JPEG_QUALITY),max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))])
             compose_output(snapshot,selected or None,mark_finished=False)
+            # Commit the FINAL still separately from slower Live Photo/GIF work.
+            # The print worker may start as soon as the exact text/frame revision
+            # is painted; it must never print a prior preview revision.
+            with render_jobs_lock:
+                current_job=render_jobs.get(session_id)
+                current_revision=bool(current_job and current_job.get('version')==version)
+                final_still=bool(current_revision and current_job.get('finish_requested'))
+                if final_still:
+                    latest=read_manifest(session_id) or {}
+                    for key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
+                                'web_url','drive_share_warning','drive_error'):
+                        if key in latest: snapshot[key]=latest[key]
+                    snapshot['print_still_ready']=True
+                    snapshot['print_still_revision']=version
+                    write_manifest(snapshot)
             by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
             selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
             live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
@@ -2492,6 +2507,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
     if layout_slots: snapshot['layout_slots']=layout_slots
     if frame_slots is not None: snapshot['frame_slots']=max(1,min(8,int(frame_slots)))
     snapshot['render_status']='processing'
+    snapshot['print_still_ready']=False
     with render_jobs_lock:
         job=render_jobs.get(snapshot['id'])
         if job:
@@ -2501,6 +2517,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
                 snapshot=job['session']
                 if finish_requested:
                     _cleanup_session_live_sources(snapshot)
+                    snapshot['print_still_ready']=True
                     snapshot['status']='finished'; snapshot['finished_at']=datetime.datetime.now().isoformat(timespec='seconds'); snapshot['render_status']='ready'
                     enqueue_local_session_archive(snapshot, final=True)
                     write_manifest(snapshot)
@@ -4095,7 +4112,7 @@ class Handler(BaseHTTPRequestHandler):
             with render_jobs_lock:
                 pending_final_render=bool((render_jobs.get(sid) or {}).get('finish_requested')
                                           and not (render_jobs.get(sid) or {}).get('ready'))
-            if pending_final_render:
+            if pending_final_render and not manifest.get('print_still_ready'):
                 still_ready=False
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
@@ -4874,9 +4891,11 @@ class Handler(BaseHTTPRequestHandler):
             # The file may exist while the final composition (including text) is
             # still being rendered; presence alone is NOT print readiness.
             manifest=read_manifest(sid)
-            if (not manifest or manifest.get('status') != 'finished'
-                    or manifest.get('render_status') != 'ready'
-                    or not os.path.isfile(image_path)):
+            final_jpg_ready=bool(manifest and (
+                manifest.get('print_still_ready') or
+                (manifest.get('status')=='finished' and manifest.get('render_status')=='ready')
+            ))
+            if not final_jpg_ready or not os.path.isfile(image_path):
                 return self.send_json({'ok':False,'error':'JPG final belum siap; antrean cetak menunggu render hasil akhir.','retryable':True},409)
             if manifest.get('print_text') and not manifest.get('print_text_rendered'):
                 return self.send_json({'ok':False,'error':'Teks final belum tertanam dalam JPG; antrean menunggu render selesai.','retryable':True},409)
