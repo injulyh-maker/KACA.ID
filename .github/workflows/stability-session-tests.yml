@@ -21,6 +21,7 @@ on:
       - 'tests/timed_photo_capture_expiry_test.js'
       - 'backend/camera_server.py'
       - 'tests/final_text_render_queue_test.py'
+      - 'tests/print_share_provider_test.py'
       - '.github/workflows/stability-session-tests.yml'
   workflow_dispatch:
 permissions:
@@ -67,6 +68,7 @@ jobs:
         run: |
           python -m py_compile backend/camera_server.py
           python -m unittest discover -s tests -p final_text_render_queue_test.py
+          python -m unittest discover -s tests -p print_share_provider_test.py
       - name: Existing customer flow regression
         run: |
           node tests/camera_recovery_customer_flow_test.js
