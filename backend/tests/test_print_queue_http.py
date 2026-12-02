@@ -60,6 +60,28 @@ class PrintQueueHTTPTests(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertEqual(len(queued['jobs']), 1)
 
+    def test_never_print_unfinished_or_unpainted_text(self):
+        sid = 'test-session-012345'
+        folder = Path(self.tmp.name) / sid
+        folder.mkdir()
+        (folder / 'output.jpg').write_bytes(b'jpeg exists but is a stale preview')
+        request = {'printer_name': 'TEST Windows Printer', 'auto_print': True}
+        with patch.object(server, 'SESSIONS_DIR', self.tmp.name):
+            with patch.object(server, 'read_manifest', return_value={
+                'id': sid, 'status': 'processing', 'render_status': 'processing',
+                'print_text': {'text': 'Hello KACA'}, 'print_text_rendered': False
+            }):
+                code, result = self.request(f'/api/session/{sid}/print', request)
+                self.assertEqual(code, 409, result)
+                self.assertTrue(result.get('retryable'))
+            with patch.object(server, 'read_manifest', return_value={
+                'id': sid, 'status': 'finished', 'render_status': 'ready',
+                'print_text': {'text': 'Hello KACA'}, 'print_text_rendered': False
+            }):
+                code, result = self.request(f'/api/session/{sid}/print', request)
+                self.assertEqual(code, 409, result)
+                self.assertIn('Teks', result['error'])
+
     def test_retry_is_post_not_get(self):
         code, result = self.request('/api/print-queue/retry', {'job_id': 9999})
         self.assertEqual(code, 400, result)
