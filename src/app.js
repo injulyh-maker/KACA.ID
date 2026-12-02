@@ -939,7 +939,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaSaveText" class="btn" type="button">Simpan Text</button><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
- root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="kaca-word-keyboard" id="kacaWordKeypad" aria-label="Keyboard virtual tulisan"><div class="kaca-word-keyboard-rows"><div class="kaca-word-keyboard-row" data-word-row="digits"></div><div class="kaca-word-keyboard-row" data-word-row="top"></div><div class="kaca-word-keyboard-row" data-word-row="middle"></div><div class="kaca-word-keyboard-row" data-word-row="bottom"></div><div class="kaca-word-keyboard-row" data-word-row="controls"></div></div></div><div class="actions wrap"><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
+ root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="kaca-word-keyboard" id="kacaWordKeypad" aria-label="Keyboard virtual tulisan"><div class="kaca-word-keyboard-rows"><div class="kaca-word-keyboard-row" data-word-row="digits"></div><div class="kaca-word-keyboard-row" data-word-row="top"></div><div class="kaca-word-keyboard-row" data-word-row="middle"></div><div class="kaca-word-keyboard-row" data-word-row="bottom"></div><div class="kaca-word-keyboard-row" data-word-row="symbols"></div><div class="kaca-word-keyboard-row" data-word-row="controls"></div></div></div><div class="actions wrap"><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
  const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext')); $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
  let flowStep=0,flowSlideLoadingTimer=null;const showFlowSlideLoading=(n)=>{
   const loader=$('#flowSlideLoading'),label=$('#flowSlideLoadingText');if(!loader)return;
@@ -1165,7 +1165,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     ['digits','1234567890'],
     ['top','qwertyuiop'],
     ['middle','asdfghjkl'],
-    ['bottom','zxcvbnm']
+    ['bottom','zxcvbnm'],
+    ['symbols','.,!?@&-/']
   ];
   const keyButton=(label,value=label)=>`<button type="button" data-word-key="${value}" aria-label="${label}">${label}</button>`;
   const renderWordKeys=()=>{
