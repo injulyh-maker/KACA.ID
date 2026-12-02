@@ -1155,9 +1155,12 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const restoreTextFocus=()=>{
     if(!textEntry || !textEntry.isConnected || flowStep!==4)return;
     textEntry.focus({preventScroll:true});
+    // Explicit Windows touch keyboard; a focused Electron field alone does
+    // not guarantee that TabTip appears on desktop/touchscreen installations.
     Promise.resolve(window.kaca?.focusTextInput?.()).then(()=>{
       if(textEntry.isConnected && flowStep===4)textEntry.focus({preventScroll:true});
-    }).catch(()=>{ if(textEntry.isConnected)textEntry.focus({preventScroll:true}); });
+      return window.kaca?.openTouchKeyboard?.();
+    }).catch(err=>console.warn('[KACA_TOUCH_KEYBOARD]',err));
   };
   if(textEntry){
     textEntry.addEventListener('pointerup',restoreTextFocus);
@@ -1744,8 +1747,8 @@ const img=$cap('#resultFrameImage');
 if(st.still_ready&&st.print_qr_ready&&img&&img.dataset.printQrReady!=='1'&&(!img.dataset.printQrRequestAt||Number(img.dataset.printQrRequestAt)<Date.now()-5000)){
  img.dataset.printQrRequestAt=String(Date.now());
  img.dataset.resultLoaded='1'; // Do not immediately overwrite the QR JPG with plain output.jpg.
- img.onload=()=>{img.dataset.printQrReady='1';hideFlowSlideLoading();};
- img.onerror=()=>{img.dataset.printQrReady='';img.onerror=null;img.onload=()=>hideFlowSlideLoading();
+ img.onload=()=>{img.hidden=false;img.dataset.printQrReady='1';hideFlowSlideLoading();};
+ img.onerror=()=>{img.dataset.printQrReady='';img.dataset.resultLoaded='';img.onerror=null;img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};
    img.src=`${base}/output.jpg?v=${Date.now()}`;
    const note=$cap('#shareNotice');if(note)note.textContent='Preview QR cetak belum dapat dibuka. Coba lagi atau periksa konfigurasi QR.';};
  img.src=`${base}/output-print-qr.jpg?stamp=${Date.now()}`;
