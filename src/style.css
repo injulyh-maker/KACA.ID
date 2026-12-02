@@ -2085,3 +2085,21 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
 /* A 2-arrow camera glyph drawn from the supplied icon is used by the original
    photo and video mirror buttons; handlers and ids stay unchanged. */
 .preview-mirror-button .preview-icon-asset{width:70%!important;height:70%!important;object-fit:contain!important}
+
+/* KACA_SWITCH_CAMERA_BUTTON_V2: photo and video use the supplied dual-arrow
+   camera silhouette, no change to capture/mirror event handlers. */
+body.photo-session-mode #content[data-flow-step="3"] #mirrorButton,
+#videoMirror.preview-mirror-button{
+  border:1px solid rgba(231,198,127,.72)!important;
+  border-radius:17px!important;
+  background:linear-gradient(145deg,rgba(32,29,58,.95),rgba(9,8,22,.95))!important;
+  box-shadow:0 7px 19px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.12)!important;
+  opacity:1!important;display:inline-flex!important;
+  align-items:center!important;justify-content:center!important;
+  cursor:pointer;transition:filter .15s ease,transform .15s ease,box-shadow .15s ease;
+}
+#mirrorButton:hover,#videoMirror:hover{filter:brightness(1.16);box-shadow:0 10px 24px rgba(0,0,0,.5)!important}
+#mirrorButton:active,#videoMirror:active{filter:brightness(.92);transform:scale(.96)}
+#mirrorButton:focus-visible,#videoMirror:focus-visible{outline:2px solid #efd593;outline-offset:3px}
+#uiDesignerStage .kaca-theme-camera-action{display:inline-flex!important;align-items:center;gap:6px}
+#uiDesignerStage .kaca-theme-camera-action img{display:block;width:20px;height:20px;object-fit:contain}
