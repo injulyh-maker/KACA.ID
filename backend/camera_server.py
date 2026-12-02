@@ -2458,6 +2458,10 @@ def _render_session_worker(session_id):
                     snapshot['print_still_ready']=True
                     snapshot['print_still_revision']=version
                     write_manifest(snapshot)
+            # If the customer saved newer text while an older filter render
+            # was running, skip expensive Live/GIF work for the obsolete revision.
+            if not current_revision:
+                continue
             by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
             selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
             live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
