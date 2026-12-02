@@ -933,7 +933,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
  root.insertAdjacentHTML('beforeend',`<div class="flow-slide-loading" id="flowSlideLoading" hidden role="status" aria-live="polite"><div class="flow-slide-loading-spinner"></div><strong>Tunggu kakak...😊</strong><span id="flowSlideLoadingText">Menyiapkan slide hingga siap ditampilkan…</span><div class="flow-frame-load-progress" id="flowFrameLoadProgress" hidden><div id="flowFrameLoadBar"></div></div><button class="btn secondary" type="button" id="flowFrameRetry" hidden>Coba Muat Frame Lagi</button><div class="flow-result-loading-actions" id="flowResultLoadingActions" hidden><button class="btn" type="button" id="flowResultSkip">Lewati Proses → Hasil Sesi</button><button class="btn secondary" type="button" id="flowResultRetry">Coba Lagi</button><button class="btn secondary" type="button" id="flowResultDashboard">Kembali ke Dashboard</button></div></div>`);
  root.insertAdjacentHTML('beforeend',`<div class="panel flow-frame-panel" id="flowFramePanel" hidden><div class="flow-frame-heading"><div class="eyebrow2">KACA.ID / FRAME STUDIO</div><h3>Pilih Frame Foto</h3><p class="muted">Pilih desain frame yang tersedia untuk sesi foto Anda.</p></div><div class="flow-frame-layout"><div class="flow-frame-list-wrap"><div class="flow-frame-list-label">DAFTAR FRAME</div><div class="flow-frame-grid" id="flowFrameGrid"><div class="empty">Memuat frame…</div></div></div><div class="flow-frame-preview-wrap"><div class="flow-frame-preview-label">PREVIEW FRAME TERPILIH</div><div class="flow-frame-preview-stage"><img id="flowFramePreviewImage" alt="Preview frame terpilih" hidden></div><div id="flowFrameNextMount"></div><div class="notice flow-frame-status" id="flowFrameStatus" role="status" aria-live="polite">Pilih frame, lalu tekan Lanjut.</div></div></div></div>`);
  root.insertAdjacentHTML('beforeend',`<section class="filter-review-panel" id="flowFilterPanel" hidden><div class="filter-review-head"><div><div class="eyebrow2">KACA.ID / FILTER STUDIO</div><h3>Atur Nuansa Foto</h3><p>Pilih filter di kanan. Pratinjau di kiri menampilkan foto yang sudah tersusun di dalam frame.</p></div></div><div class="filter-review-layout"><div class="filter-preview-column"><div class="filter-preview-frame"><canvas id="filterPreviewCanvas" aria-label="Pratinjau foto dalam frame"></canvas><div id="filterPreviewEmpty" hidden>Foto akan tampil di sini setelah sesi pemotretan.</div></div><div class="filter-preview-caption" id="filterPreviewCaption">PREVIEW HASIL CETAK · PROPORSI FRAME DIPERTAHANKAN</div></div><div class="filter-photo-column"><div class="filter-picker-title">PILIH FOTO</div><div class="filter-photo-picker" id="filterPhotoPicker" hidden></div></div><div class="filter-picker-column"><div class="filter-actions-sticky"><button type="button" class="btn secondary filter-retake-button" id="filterRetake">↶ ULANGI FOTO TERAKHIR</button></div><div class="filter-picker-title">PILIH FILTER</div><div class="filter-picker-scroll"><div class="filter-picker-grid" id="flowFilterChoices"></div></div><div id="kacaPrintTextTools" class="kaca-print-text-tools" hidden>
-<h4>Teks pada Frame</h4><label class="field">Tulisan<input id="kacaPrintText" maxlength="100" placeholder="Nama / ucapan…"></label>
+<h4>Teks pada Frame</h4><label class="field">Tulisan<input id="kacaPrintText" maxlength="100" placeholder="Nama / ucapan…" autocomplete="off"></label><button type="button" class="btn secondary" id="kacaOpenKeyboard" aria-label="Tampilkan keyboard virtual Windows">⌨ Tampilkan Keyboard</button>
 <div class="field"><label>Font</label><select id="kacaPrintFont"><option value="sans">Arial</option><option value="serif">Georgia</option><option value="mono">Consolas</option><option value="script">Italic</option></select></div>
 <div class="field"><label>Warna</label><input id="kacaPrintColor" type="color" value="#ffffff"></div>
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
@@ -1148,26 +1148,24 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Chromium/Electron on Windows can leave the renderer without keyboard focus
-  // after a touchscreen/canvas interaction. Restore BOTH the window and field
-  // on a direct click; do not steal focus during pointerdown before native focus.
+  // Native input must retain focus: invoking mainWindow.focus() on pointerup
+  // stole focus from the editable field on some Windows touch installations.
   const textEntry=textControls.querySelector('#kacaPrintText');
-  const restoreTextFocus=()=>{
-    if(!textEntry || !textEntry.isConnected || flowStep!==4)return;
-    textEntry.focus({preventScroll:true});
-    // Explicit Windows touch keyboard; a focused Electron field alone does
-    // not guarantee that TabTip appears on desktop/touchscreen installations.
-    Promise.resolve(window.kaca?.focusTextInput?.()).then(()=>{
-      if(textEntry.isConnected && flowStep===4)textEntry.focus({preventScroll:true});
-      return window.kaca?.openTouchKeyboard?.();
-    }).catch(err=>console.warn('[KACA_TOUCH_KEYBOARD]',err));
-  };
+  const keyboardButton=textControls.querySelector('#kacaOpenKeyboard');
+  const openNativeKeyboard=()=>Promise.resolve(window.kaca?.openTouchKeyboard?.())
+    .catch(err=>console.warn('[KACA_TOUCH_KEYBOARD]',err));
   if(textEntry){
-    textEntry.addEventListener('pointerup',restoreTextFocus);
-    textEntry.addEventListener('click',restoreTextFocus);
-    textEntry.addEventListener('focus',()=>{textEntry.setAttribute('data-text-input-focused','1');});
-    textEntry.addEventListener('blur',()=>{textEntry.removeAttribute('data-text-input-focused');});
+    textEntry.addEventListener('pointerdown',e=>e.stopPropagation());
+    textEntry.addEventListener('click',e=>{e.stopPropagation();});
+    textEntry.addEventListener('focus',()=>{textEntry.dataset.textInputFocused='1';});
+    textEntry.addEventListener('blur',()=>{delete textEntry.dataset.textInputFocused;});
   }
+  if(keyboardButton)keyboardButton.onclick=async e=>{
+    e.preventDefault();e.stopPropagation();
+    await openNativeKeyboard();
+    // Do not forcibly re-focus the Electron window after Windows opens TabTip.
+    if(textEntry?.isConnected)textEntry.focus({preventScroll:true});
+  };
   const updateText=()=>{
    printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
     font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
@@ -1536,8 +1534,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      try{await api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(snapshot)});}
      catch(err){console.warn('[KACA_AUTO_PRINT_ENQUEUE_RETRY]',sid,err);}
    }
-   const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base,!!settings.livePhotoEnabled);
-   if(!readyAssets)return true;
+   // Opening result must not wait for the Live Photo/WebM preflight.
+   // Final JPG and QR are polled independently; Live Photo auto-plays when ready.
+   const readyAssets={video:null,videoName:'',skipped:false};
    setFlowStep(5);
    if(readyAssets.skipped){const live=$cap('#resultLiveStatus');if(live){live.hidden=false;live.textContent='Live Photo sedang diproses di latar belakang. Foto dan QR tetap bisa digunakan.';}}
    // Reuse only the running Live Photo. JPG and QR are loaded by their
@@ -1744,17 +1743,14 @@ if(qrStatus&&st.drive_share_warning&&st.drive_url&&!st.web_url){
 }
 const statusEl=$cap('#resultRenderStatus');if(st.render_status==='error'){if(statusEl)statusEl.textContent='Render hasil foto/Live Photo gagal: '+(st.render_error||'kesalahan tidak diketahui');}else{if(st.local_archive_status==='error'){if(statusEl)statusEl.textContent='Preview siap, tetapi penyimpanan arsip lokal gagal: '+(st.local_archive_error||'periksa izin folder penyimpanan');}else if(st.local_archive_status==='ready'){if(st.drive_status==='ready'&&st.drive_url){if(statusEl)statusEl.textContent='Hasil tersimpan lokal dan Google Drive.';}else if(statusEl)statusEl.textContent='Hasil tersimpan di lokal. Upload Google Drive berjalan di latar belakang.';}else if(statusEl)statusEl.textContent='Memproses dan menyimpan hasil sesi…';}
 const img=$cap('#resultFrameImage');
-if(st.still_ready&&st.print_qr_ready&&img&&img.dataset.printQrReady!=='1'&&(!img.dataset.printQrRequestAt||Number(img.dataset.printQrRequestAt)<Date.now()-5000)){
- img.dataset.printQrRequestAt=String(Date.now());
- img.dataset.resultLoaded='1'; // Do not immediately overwrite the QR JPG with plain output.jpg.
- img.onload=()=>{img.hidden=false;img.dataset.printQrReady='1';hideFlowSlideLoading();};
- img.onerror=()=>{img.dataset.printQrReady='';img.dataset.resultLoaded='';img.onerror=null;img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};
-   img.src=`${base}/output.jpg?v=${Date.now()}`;
-   const note=$cap('#shareNotice');if(note)note.textContent='Preview QR cetak belum dapat dibuka. Coba lagi atau periksa konfigurasi QR.';};
- img.src=`${base}/output-print-qr.jpg?stamp=${Date.now()}`;
- const note=$cap('#shareNotice');if(note)note.textContent='Menampilkan JPG cetak dengan QR sumber berbagi yang dipilih…';
+// Show the plain final JPG as soon as still is ready. QR and Live Photo
+// must not block or replace the primary still preview.
+if(img&&st.still_ready&&!img.dataset.resultLoaded&&!img.dataset.resultLoading){
+  img.dataset.resultLoading='1';
+  img.onload=()=>{img.hidden=false;img.dataset.resultLoaded='1';img.dataset.resultLoading='';hideFlowSlideLoading();};
+  img.onerror=()=>{img.dataset.resultLoading='';img.dataset.resultLoaded='';const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Foto final belum dapat dibuka. Memeriksa ulang file JPG…';}};
+  img.src=`${base}/output.jpg?v=${Date.now()}`;
 }
-if(img&&st.still_ready&&!img.dataset.resultLoaded){img.onload=()=>{img.hidden=false;hideFlowSlideLoading();};img.onerror=()=>hideFlowSlideLoading();img.src=`${base}/output.jpg?v=${Date.now()}`;img.dataset.resultLoaded='1';}
 const livePlaceholderImage=$cap('#resultLivePlaceholder');if(livePlaceholderImage&&st.still_ready&&!livePlaceholderImage.dataset.resultLoaded){livePlaceholderImage.hidden=false;livePlaceholderImage.src=`${base}/output.jpg?v=${Date.now()}`;livePlaceholderImage.dataset.resultLoaded='1';}
 // v0.9.66: media-state orchestration, independent of QR/Drive and backend flags.
 if(st.live_photo_enabled && (st.live_output_available || st.live_output_preview_available || st.live_output)){
