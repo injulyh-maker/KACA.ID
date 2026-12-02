@@ -1999,3 +1999,9 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
  min-height:36px!important;min-width:82px!important;font-size:12px!important;
  padding:6px 10px!important;
 }
+
+/* KACA 0.9.98: use the operator-supplied transparent mirror artwork at readable size. */
+body.photo-session-mode #content[data-flow-step="3"] #mirrorButton.preview-mirror-button{opacity:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+body.photo-session-mode #content[data-flow-step="3"] #mirrorButton .preview-icon-asset{width:64px!important;height:64px!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;opacity:1!important}
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools #kacaPrintText{-webkit-app-region:no-drag!important;caret-color:#ffffff!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important}
+body.photo-session-mode #flowFilterPanel #kacaPrintTextTools #kacaPrintText:focus{outline:2px solid #e7c67f!important;outline-offset:2px!important}
