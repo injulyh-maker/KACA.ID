@@ -4,6 +4,9 @@ on:
     paths:
       - 'src/app.js'
       - 'src/session_lifecycle.js'
+      - 'src/ui_layout_preview.js'
+      - 'src/assets/mirror-camera.svg'
+      - 'src/index.html'
       - 'src/style.css'
       - 'main.js'
       - 'preload.js'
@@ -14,6 +17,7 @@ on:
       - 'tests/print_text_keyboard_final_result_test.js'
       - 'tests/result_timer_and_text_visibility_test.js'
       - 'tests/result_frame_visible_regression_test.js'
+      - 'tests/current_layout_preview_and_camera_icon_test.js'
       - 'backend/camera_server.py'
       - 'tests/final_text_render_queue_test.py'
       - '.github/workflows/stability-session-tests.yml'
@@ -45,6 +49,8 @@ jobs:
           node --check tests/print_text_keyboard_final_result_test.js
           node --check tests/result_timer_and_text_visibility_test.js
           node --check tests/result_frame_visible_regression_test.js
+          node --check src/ui_layout_preview.js
+          node --check tests/current_layout_preview_and_camera_icon_test.js
       - name: Session loading and recovery regression
         run: |
           node tests/session_loading_watchdog_test.js
@@ -53,6 +59,7 @@ jobs:
           node tests/print_text_keyboard_final_result_test.js
           node tests/result_timer_and_text_visibility_test.js
           node tests/result_frame_visible_regression_test.js
+          node tests/current_layout_preview_and_camera_icon_test.js
       - name: Backend final text render queue regression
         run: |
           python -m py_compile backend/camera_server.py
