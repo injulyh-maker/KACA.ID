@@ -1409,6 +1409,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  // Drive status and upload are handled independently on the result screen.
  // Retain the off-screen video element once playback advances so WebM does not
  // restart or flash when the result screen becomes visible.
+ let resultLoadingSkipRequested=false;
  const prepareFinalAssetsBeforeOpening=async(sid,base,requireLive)=>{
    const label=$('#flowSlideLoadingText'),progress=$('#flowFrameLoadProgress'),frameRetryButton=$('#flowFrameRetry');
    const actions=$('#flowResultLoadingActions'),retryButton=$('#flowResultRetry'),backButton=$('#flowResultDashboard'),skipButton=$('#flowResultSkip');
@@ -1426,7 +1427,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    if(actions)actions.hidden=false;
    if(retryButton)retryButton.hidden=true;
    if(backButton)backButton.hidden=true;
-   if(skipButton){skipButton.hidden=false;skipButton.onclick=()=>{skipped=true;skipButton.disabled=true;setLabel('Membuka hasil foto tanpa menunggu Live Photo…');};}
+   if(skipButton){skipButton.hidden=false;skipButton.onclick=()=>{skipped=true;resultLoadingSkipRequested=true;skipButton.disabled=true;setLabel('Membuka preview foto dan frame tanpa teks. Cetak final tetap diproses…');};}
    const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    const setLabel=msg=>{if(label)label.textContent=msg;};
    const testVideo=(name)=>new Promise((resolve,reject)=>{
@@ -1502,7 +1503,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
          if(skipButton)skipButton.onclick=()=>resolve('skip');
        });
        if(actions)actions.hidden=true;
-       if(decision==='skip')return {video:null,videoName:'',st:null,skipped:true};
+       if(decision==='skip'){resultLoadingSkipRequested=true;return {video:null,videoName:'',st:null,skipped:true};}
        if(decision==='dashboard'){
          await go('dashboard');
          return null;
@@ -1539,9 +1540,46 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      try{await api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(snapshot)});}
      catch(err){console.warn('[KACA_AUTO_PRINT_ENQUEUE_RETRY]',sid,err);}
    }
-   // Opening result must not wait for the Live Photo/WebM preflight.
-   // Final JPG and QR are polled independently; Live Photo auto-plays when ready.
-   const readyAssets={video:null,videoName:'',skipped:false};
+   // Preserve the established Live Photo preflight/QR flow. In addition,
+   // keep the loading screen until the FINAL text JPG is ready. Skipping
+   // affects only the customer-facing preview, never the persistent print job.
+   resultLoadingSkipRequested=false;
+   showFlowSlideLoading('result');
+   const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base,!!settings.livePhotoEnabled);
+   if(!readyAssets)return true;
+   let skippedResultTextPreview=Boolean(readyAssets.skipped||resultLoadingSkipRequested);
+   if(!skippedResultTextPreview){
+     const loader=$('#flowSlideLoadingText');
+     const actions=$('#flowResultLoadingActions');
+     const skip=$('#flowResultSkip');
+     const retry=$('#flowResultRetry');
+     const back=$('#flowResultDashboard');
+     showFlowSlideLoading('result');
+     if(actions)actions.hidden=false;
+     if(retry)retry.hidden=true;
+     if(back)back.hidden=true;
+     if(skip){
+       skip.hidden=false;skip.disabled=false;
+       skip.onclick=()=>{resultLoadingSkipRequested=true;skip.disabled=true;};
+     }
+     while(root===$('#content')&&!resultLoadingSkipRequested){
+       try{
+         const st=await api(`/api/session/${sid}/render-status`);
+         if(st.render_status==='error'){
+           if(loader)loader.textContent='Render teks/foto gagal. Tekan Lewati untuk menampilkan preview tanpa teks; cetak final tidak akan menggunakan file yang gagal.';
+         }else if(st.print_still_ready && (!payload.print_text?.text || st.print_text_rendered)){
+           break;
+         }else if(loader){
+           loader.textContent=payload.print_text?.text
+             ? 'Menyelesaikan render tulisan pada foto cetak…'
+             : 'Menyelesaikan preview foto dalam frame…';
+         }
+       }catch(err){if(loader)loader.textContent='Menyiapkan JPG final: '+err.message+' — Anda dapat menekan Lewati.';}
+       if(!resultLoadingSkipRequested)await new Promise(resolve=>setTimeout(resolve,250));
+     }
+     skippedResultTextPreview=Boolean(resultLoadingSkipRequested);
+     if(actions)actions.hidden=true;
+   }
    setFlowStep(5);
    if(readyAssets.skipped){const live=$cap('#resultLiveStatus');if(live){live.hidden=false;live.textContent='Live Photo sedang diproses di latar belakang. Foto dan QR tetap bisa digunakan.';}}
    // Reuse only the running Live Photo. JPG and QR are loaded by their
@@ -1750,11 +1788,14 @@ const statusEl=$cap('#resultRenderStatus');if(st.render_status==='error'){if(sta
 const img=$cap('#resultFrameImage');
 // Show the plain final JPG as soon as still is ready. QR and Live Photo
 // must not block or replace the primary still preview.
-if(img&&st.still_ready&&!img.dataset.resultLoaded&&!img.dataset.resultLoading){
+if(img&&(skippedResultTextPreview||st.still_ready)&&!img.dataset.resultLoaded&&!img.dataset.resultLoading){
   img.dataset.resultLoading='1';
   img.onload=()=>{img.hidden=false;img.dataset.resultLoaded='1';img.dataset.resultLoading='';hideFlowSlideLoading();};
-  img.onerror=()=>{img.dataset.resultLoading='';img.dataset.resultLoaded='';const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Foto final belum dapat dibuka. Memeriksa ulang file JPG…';}};
-  img.src=`${base}/output.jpg?v=${Date.now()}`;
+  img.onerror=()=>{img.dataset.resultLoading='';img.dataset.resultLoaded='';const note=$cap('#resultRenderStatus');if(note){note.hidden=false;note.textContent='Foto preview sedang disiapkan. Sistem akan mencoba lagi…';}};
+  // A skip deliberately shows the separate text-free preview. Never redirect
+  // the printer to this file; its output.jpg remains the fully rendered JPG.
+  const stillFile=skippedResultTextPreview?'output-preview-no-text.jpg':'output.jpg';
+  img.src=`${base}/${stillFile}?v=${Date.now()}`;
 }
 const livePlaceholderImage=$cap('#resultLivePlaceholder');if(livePlaceholderImage&&st.still_ready&&!livePlaceholderImage.dataset.resultLoaded){livePlaceholderImage.hidden=false;livePlaceholderImage.src=`${base}/output.jpg?v=${Date.now()}`;livePlaceholderImage.dataset.resultLoaded='1';}
 // v0.9.66: media-state orchestration, independent of QR/Drive and backend flags.
@@ -1773,7 +1814,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
  }}
 }catch(e){const note=$cap('#resultRenderStatus');if(note)note.textContent='Menghubungkan kembali ke status hasil… '+e.message;const qrNote=$cap('#driveQrStatus');if(qrNote)qrNote.textContent='Memeriksa kembali QR lokal: '+e.message;console.warn('[KACA_RESULT_STATUS_POLL]',e);}finally{renderPollBusy=false;}};renderPoll=setInterval(pollResultStatus,1500);void maybeStartAutoPrint({});pollResultStatus();maybeStartResultCountdown();return true;}catch(e){if(finalizedSessionId){/* Hanya ID yang diterima dari respons finish yang membuktikan sesi sudah difinalisasi. */const sid=finalizedSessionId;status.textContent='Sesi berhasil difinalisasi. Tampilan hasil mengalami kendala saat dimuat.';try{if(sid){const base=`http://127.0.0.1:8765/api/session/${sid}`;const result=$cap('#finishedResult');if(result&&!result.innerHTML.trim())result.innerHTML=`<div class="result-card"><h3>Hasil sesi ${sid}</h3><p>Foto Anda sudah difinalisasi dan sedang diproses.</p><img src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto" style="display:block;max-width:100%;height:auto"><p id="resultFallbackStatus">Memuat hasil sesi…</p><button type="button" class="btn secondary" id="resultFallbackReturn">KEMBALI KE DASHBOARD</button></div>`;const back=$cap('#resultFallbackReturn');if(back)back.onclick=()=>{result.innerHTML='';photos=[];selectedNumbers=[];go('dashboard');};}setFlowStep(5);const note=$cap('#flowFilterNote');if(note)note.textContent='Sesi sudah tersimpan. Tampilan hasil sedang dipulihkan; jangan ulangi finalisasi.';}catch(fallbackError){console.error('[CUSTOMER_RESULT_UI_ERROR]',fallbackError);try{setFlowStep(5);}catch{}}return true;}status.textContent='Gagal menyelesaikan sesi: '+e.message;throw e;}finally{busy=false;update();}};
  $cap('#flowCaptureStart').hidden=true;
- $('#flowFilterNext').onclick=async()=>{if(mode==='timed'&&!selectionMode){await enterSelection('Pilih foto terbaik untuk hasil akhir.');setFlowStep(4);return;}if(!photos.length){status.textContent='Belum ada foto dalam sesi.';return;}if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0)){const note=$('#flowFilterNote');if(note)note.textContent='Isi semua '+target()+' slot sebelum lanjut. Sentuh slot lalu foto yang diinginkan.';return;}const btn=$('#flowFilterNext');try{btn.disabled=true;btn.textContent='MENYIMPAN HASIL…';const note=$('#flowFilterNote');if(note)note.textContent='Menyelesaikan sesi. Live Photo akan disiapkan sebelum hasil ditampilkan; QR dan upload berjalan terpisah.';/* Jangan menunggu render preview 120 detik di layar pelanggan. Endpoint finish mengantrekan render final dan segera mengembalikan session ID. */if(settings.livePhotoEnabled)showFlowSlideLoading('result');const finished=await finish.onclick();if(finished!==true)throw new Error(status.textContent||'Backend belum mengonfirmasi finalisasi sesi.');}catch(e){hideFlowSlideLoading();const note=$('#flowFilterNote');if(note)note.textContent='Finalisasi belum berhasil: '+e.message;status.textContent='Finalisasi belum berhasil: '+e.message;console.error('[KACA_FILTER_FINALIZE_BLOCKED]',e);btn.textContent='COBA LAGI';}finally{if(root===$('#content')){btn.disabled=false;if(btn.textContent!=='COBA LAGI')btn.textContent='LANJUT KE HASIL';}}};
+ $('#flowFilterNext').onclick=async()=>{if(mode==='timed'&&!selectionMode){await enterSelection('Pilih foto terbaik untuk hasil akhir.');setFlowStep(4);return;}if(!photos.length){status.textContent='Belum ada foto dalam sesi.';return;}if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0)){const note=$('#flowFilterNote');if(note)note.textContent='Isi semua '+target()+' slot sebelum lanjut. Sentuh slot lalu foto yang diinginkan.';return;}const btn=$('#flowFilterNext');try{btn.disabled=true;btn.textContent='MENYIMPAN HASIL…';const note=$('#flowFilterNote');if(note)note.textContent='Menyiapkan Live Photo, preview frame dan teks cetak. Tombol Lewati tetap memungkinkan proses cetak berjalan di belakang.';/* Jangan menunggu render preview 120 detik di layar pelanggan. Endpoint finish mengantrekan render final dan segera mengembalikan session ID. */showFlowSlideLoading('result');const finished=await finish.onclick();if(finished!==true)throw new Error(status.textContent||'Backend belum mengonfirmasi finalisasi sesi.');}catch(e){hideFlowSlideLoading();const note=$('#flowFilterNote');if(note)note.textContent='Finalisasi belum berhasil: '+e.message;status.textContent='Finalisasi belum berhasil: '+e.message;console.error('[KACA_FILTER_FINALIZE_BLOCKED]',e);btn.textContent='COBA LAGI';}finally{if(root===$('#content')){btn.disabled=false;if(btn.textContent!=='COBA LAGI')btn.textContent='LANJUT KE HASIL';}}};
  const voucherEnabled=settings.enableVoucherPayment!==false,qrisEnabled=settings.enableQrisPayment!==false;const transactionEnabled=voucherEnabled||qrisEnabled;
  const transactionStep=root.querySelector('[data-step-label="1"]');
  root.classList.toggle('skip-transaction',!transactionEnabled);
