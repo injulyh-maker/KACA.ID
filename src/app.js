@@ -1188,7 +1188,11 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   $('#kacaSaveText').onclick=async()=>{
     if(textSaveBusy||!session)return;
     const btn=$('#kacaSaveText'),payload=buildRenderPayload();
-    if(!payload.print_text?.text){
+    const hasWords=Boolean(payload.print_text?.text);
+    let previousWords=false;
+    try{previousWords=Boolean(savedTextSignature && JSON.parse(savedTextSignature).print_text?.text);}catch{}
+    if(!hasWords&&!previousWords){
+      // On a never-used text field there is nothing extra to rasterize.
       savedTextSignature=JSON.stringify(payload);textDirty=false;
       if(textStatus)textStatus.textContent='Tidak ada teks: proses render tulisan dilewati';
       return;
@@ -1205,12 +1209,12 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       while(Date.now()<expires){
         const st=await api(`/api/session/${session.id}/render-status`);
         if(st.render_status==='error')throw new Error(st.render_error||'Render teks gagal.');
-        if(st.prepared_still_ready && st.print_text_rendered){rendered=true;break;}
+        if(st.prepared_still_ready && (!hasWords || st.print_text_rendered)){rendered=true;break;}
         await new Promise(resolve=>setTimeout(resolve,250));
       }
       if(!rendered)throw new Error('Render text melewati batas waktu; coba simpan kembali.');
       savedTextSignature=signature;textDirty=textSignature()!==signature;
-      if(textStatus)textStatus.textContent=textDirty?'Perubahan belum disimpan':'Teks tersimpan dan sudah dirender ke frame';
+      if(textStatus)textStatus.textContent=textDirty?'Perubahan belum disimpan':(hasWords?'Teks tersimpan dan sudah dirender ke frame':'Teks dihapus dan frame tersimpan tanpa tulisan');
     }catch(err){textDirty=true;if(textStatus)textStatus.textContent='Gagal menyimpan teks: '+err.message;}
     finally{textSaveBusy=false;btn.disabled=false;btn.textContent='Simpan Text';}
   };
