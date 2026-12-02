@@ -56,7 +56,10 @@ jobs:
           immediate_enqueue=source.index("if(settings.autoPrintEnabled){", finish)
           open_results=source.index("setFlowStep(5);", finish)
           assert finish < immediate_enqueue < open_results, 'print job must be saved before showing results'
-          assert "const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base" not in source, 'Live Photo preflight must not block results'
+          assert "const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base,!!settings.livePhotoEnabled);" in source, 'Live Photo preflight must be preserved'
+          assert "const stillFile=skippedResultTextPreview?'output-preview-no-text.jpg':'output.jpg';" in source
+          assert "if(st.print_still_ready && (!payload.print_text?.text || st.print_text_rendered))" in source
+          assert "output_preview_no_text.jpg" in server
           assert 'qrImage.dataset.qrScanDeadlineExtended' in source
           assert 'resultDeadline=Math.max(resultDeadline,Date.now()+resultCountdownSeconds*1000)' not in source
           PY
