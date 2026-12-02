@@ -33,7 +33,7 @@ vm.runInNewContext(block+';this.timedAPI={enterSelection,completeTimedExpiry,tic
 async function flush(){await new Promise(resolve=>setImmediate(resolve));}
 (async()=>{
  context.timedAPI.tick();await flush();
- assert.equal(transitionCount,1,'Timed session with photos must reach filter without waiting for backend stop');
+ assert.equal(transitionCount,1,'Timed session with photos must reach filter without waiting for backend stop. Status: '+status.textContent);
  assert.equal(context.selectionMode,true);
  assert.equal(backendCalls,1);
  assert.equal(take.disabled,true);
