@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.100",
-  "description": "KACA.ID 0.9.100 customer text focus and fast final JPG preview without waiting for QR or Live Photo",
+  "version": "0.9.101",
+  "description": "KACA.ID 0.9.101 stable QR and Live Photo loading, final text print and skip preview without text",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
