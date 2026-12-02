@@ -2005,3 +2005,6 @@ body.photo-session-mode #content[data-flow-step="3"] #mirrorButton.preview-mirro
 body.photo-session-mode #content[data-flow-step="3"] #mirrorButton .preview-icon-asset{width:64px!important;height:64px!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;opacity:1!important}
 body.photo-session-mode #flowFilterPanel #kacaPrintTextTools #kacaPrintText{-webkit-app-region:no-drag!important;caret-color:#ffffff!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important}
 body.photo-session-mode #flowFilterPanel #kacaPrintTextTools #kacaPrintText:focus{outline:2px solid #e7c67f!important;outline-offset:2px!important}
+
+/* KACA 0.9.99: match the operator's pale-gold camera/mirror artwork. */
+body.photo-session-mode #content[data-flow-step="3"] #mirrorButton .preview-icon-asset{filter:brightness(0) saturate(100%) invert(88%) sepia(28%) saturate(582%) hue-rotate(324deg) brightness(111%) contrast(103%)!important}
