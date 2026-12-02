@@ -2299,6 +2299,9 @@ async function renderCloudControl(){
  $('#cloudThumbConsent').onchange=async e=>{await window.kaca.cloudShareThumbnails(e.target.checked);await refresh()};
 }
 let navigationGeneration=0;
+// Prevent repeat navigation while an asynchronous renderer remains unresolved.
+let kacaMenuInFlight=null;
+
 async function renderKacaMenuOnce(page){if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
 // v0.9.84 — bounded structural menu self-healing.
 // A non-empty page is NOT necessarily a complete page. Each admin page has a
@@ -2400,8 +2403,17 @@ async function go(page,{autoRecovered=false}={}){
  for(let attempt=0;attempt<3;attempt++){
   if(request!==kacaMenuRequest)return false;
   try{
+    if(kacaMenuInFlight?.page===page && !kacaMenuInFlight.settled){
+      kacaShowMenuRecovery(page,'Pemuatan sebelumnya masih berlangsung. Tidak menjalankan permintaan duplikat.');
+      return false;
+    }
+    const work={page,settled:false};
+    kacaMenuInFlight=work;
+    const renderPromise=renderKacaMenuOnce(page).then(
+      ()=>({ok:true}),error=>({ok:false,error})
+    ).finally(()=>{work.settled=true;if(kacaMenuInFlight===work)kacaMenuInFlight=null;});
     const result=await Promise.race([
-      renderKacaMenuOnce(page).then(()=>({ok:true}),err=>({ok:false,error:err})),
+      renderPromise,
       new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),5500))
     ]);
     if(!result.ok){
@@ -2467,6 +2479,41 @@ setInterval(()=>{
   }
  }
 },2500);
+// Passive heartbeat only: never restart backend or interrupt an active session.
+// Three consecutive failures provide useful diagnostics without false alarms.
+let kacaHeartbeatFailures=0,kacaHeartbeatBusy=false;
+setInterval(async()=>{
+ if(kacaHeartbeatBusy || document.body.classList.contains('kaca-booting'))return;
+ kacaHeartbeatBusy=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+ try{
+  const response=await fetch('http://127.0.0.1:8765/health',{signal:controller.signal,cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const health=await response.json();
+  if(!health.ok)throw new Error(health.error||'health not ready');
+  if(kacaHeartbeatFailures>=3)
+    window.kaca?.reportRendererError?.({level:'backend-recovered',message:'Backend heartbeat restored after '+kacaHeartbeatFailures+' failures'});
+  kacaHeartbeatFailures=0;
+ }catch(error){
+  kacaHeartbeatFailures++;
+  if(kacaHeartbeatFailures===3 || kacaHeartbeatFailures%10===0)
+    window.kaca?.reportRendererError?.({level:'backend-health-warning',message:'heartbeat failures='+kacaHeartbeatFailures+' reason='+error.message});
+ }finally{clearTimeout(timer);kacaHeartbeatBusy=false;}
+},15000);
+
+// Log a slow loading overlay once, without force-restarting or skipping stages.
+let kacaLoadingWatchId='',kacaLoadingWatchSince=0,kacaLoadingWatchLogged=false;
+setInterval(()=>{
+ const overlay=document.querySelector('#flowSlideLoading:not([hidden]), #videoSlideLoading:not([hidden])');
+ const id=overlay?.id||'';
+ if(id!==kacaLoadingWatchId){kacaLoadingWatchId=id;kacaLoadingWatchSince=Date.now();kacaLoadingWatchLogged=false;}
+ if(!id||kacaLoadingWatchLogged||Date.now()-kacaLoadingWatchSince<12000)return;
+ kacaLoadingWatchLogged=true;
+ const stage=document.querySelector('#content')?.dataset.flowStep||'video';
+ const label=overlay.querySelector('#flowSlideLoadingText, #videoLoadingText')?.textContent||'unknown';
+ try{window.kaca?.reportRendererError?.({level:'loading-slow',message:'stage='+stage+' elapsed_ms='+(Date.now()-kacaLoadingWatchSince)+' label='+label});}catch{}
+},1000);
+
 // Ctrl+Alt+R reloads only the renderer from Electron, useful if the UI thread freezes.
 // On-screen numeric keyboard for PIN and customer WhatsApp fields (touch-screen booths).
 let kacaKeyboardTarget=null;
