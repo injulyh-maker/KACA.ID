@@ -292,7 +292,29 @@ async function renderPaymentSettings(){
 }
 function renderForm(page){let fields=schemas[page]||[];return `<div class="panel"><div class="eyebrow2">KACA.ID / ${page.toUpperCase()}</div><h3>${titles[page]}</h3><p class="muted">${descriptions[page]}</p><div class="form-grid">${fields.map(([label,key,def,type])=>{let value=settings[key]??def;return `<div class="field"><label>${label}</label>${type==='select'?`<select data-key="${key}">${selectOptions(key).map(v=>`<option value="${v}" ${String(value)===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-key="${key}" value="${String(value).replaceAll('"','&quot;')}" ${(['accentColor','boothButtonColor'].includes(key)?'type="color"':(['boothButtonOpacity','boothButtonScale'].includes(key)?'type="number" min="10" max="140" step="1"':''))}>`}</div>`}).join('')}</div><div class="actions"><button class="btn" id="save">Simpan Pengaturan</button><button class="btn secondary" id="reset">Reset Form</button></div></div>`}
 function requestVoucherCode(){return new Promise(resolve=>{const overlay=document.createElement('div');overlay.className='session-pin-overlay';overlay.innerHTML=`<form class="session-pin-card voucher-entry-card"><div class="eyebrow2">KACA.ID / VOUCHER</div><h3>Masukkan Kode Voucher</h3><p>Masukkan kode voucher yang diberikan oleh admin.</p><input id="voucherCustomerCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CONTOH A7K2P" required><div class="voucher-virtual-keyboard" aria-label="Keyboard voucher"><div class="voucher-key-row">${'1234567890'.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>${['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(row=>`<div class="voucher-key-row">${row.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>`).join('')}<div class="voucher-key-row voucher-key-actions"><button type="button" data-voucher-action="backspace">⌫ HAPUS</button><button type="button" data-voucher-action="clear">BERSIHKAN</button></div></div><small class="pin-error" id="voucherEntryError" aria-live="polite"></small><div class="actions"><button type="button" class="btn secondary" data-voucher-cancel>Batal</button><button type="submit" class="btn">Periksa Voucher</button></div></form>`;document.body.appendChild(overlay);const form=overlay.querySelector('form'),input=overlay.querySelector('#voucherCustomerCode');const close=value=>{overlay.remove();resolve(value);};overlay.querySelector('[data-voucher-cancel]').onclick=()=>close(null);overlay.addEventListener('click',e=>{if(e.target===overlay)close(null);});overlay.querySelectorAll('[data-voucher-key]').forEach(key=>key.onclick=()=>{input.value=(input.value+key.dataset.voucherKey).slice(0,32);input.focus();});overlay.querySelector('[data-voucher-action="backspace"]').onclick=()=>{input.value=input.value.slice(0,-1);input.focus();};overlay.querySelector('[data-voucher-action="clear"]').onclick=()=>{input.value='';input.focus();};form.onsubmit=e=>{e.preventDefault();const code=input.value.trim().toUpperCase();if(!/^[A-Z0-9]{3,32}$/.test(code)){overlay.querySelector('#voucherEntryError').textContent='Kode harus 3–32 karakter huruf dan angka.';input.focus();return;}close(code);};input.focus();});}
-async function api(path,options={}){const headers={Accept:'application/json',...(options.headers||{})};if(options.body!==undefined&&options.body!==null&&!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='text/plain;charset=UTF-8';const controller=typeof AbortController!=='undefined'?new AbortController():null;const timer=controller?setTimeout(()=>controller.abort(),20000):null;try{const r=await fetch(`http://127.0.0.1:8765${path}`,{...options,headers,signal:controller?controller.signal:options.signal});let d;try{d=await r.json()}catch{throw new Error(`Backend membalas HTTP ${r.status}`)}if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);return d;}catch(e){if(e.name==='AbortError')throw new Error('Backend tidak merespons dalam 20 detik. Periksa status backend kamera.');if(e instanceof TypeError)throw new Error('Tidak dapat terhubung ke backend lokal (127.0.0.1:8765). Backend mungkin berhenti atau koneksi lokal diblokir.');throw e;}finally{if(timer)clearTimeout(timer);}}
+async function api(path,options={}){
+ const started=Date.now(),method=String(options.method||'GET').toUpperCase();
+ const headers={Accept:'application/json',...(options.headers||{})};
+ if(options.body!==undefined&&options.body!==null&&!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='text/plain;charset=UTF-8';
+ const controller=typeof AbortController!=='undefined'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),20000):null;
+ try{
+  const r=await fetch(`http://127.0.0.1:8765${path}`,{...options,headers,signal:controller?controller.signal:options.signal});
+  let d;try{d=await r.json();}catch{throw new Error(`Backend membalas HTTP ${r.status}`);}
+  if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);
+  return d;
+ }catch(e){
+  const elapsed=Date.now()-started,kind=e?.name==='AbortError'?'timeout':e instanceof TypeError?'connection':'request';
+  try{window.kaca?.reportRendererError?.({level:'api-failure',message:`${method} ${path.split('?')[0]} ${kind} elapsed_ms=${elapsed} message=${e.message}`});}catch{}
+  if(e.name==='AbortError')throw new Error('Backend tidak merespons dalam 20 detik. Periksa status backend kamera.');
+  if(e instanceof TypeError)throw new Error('Tidak dapat terhubung ke backend lokal (127.0.0.1:8765). Backend mungkin berhenti atau koneksi lokal diblokir.');
+  throw e;
+ }finally{
+  if(timer)clearTimeout(timer);
+  const elapsed=Date.now()-started;
+  if(elapsed>4000)try{window.kaca?.reportRendererError?.({level:'api-slow',message:`${method} ${path.split('?')[0]} elapsed_ms=${elapsed}`});}catch{}
+ }
+}
 // KACA.ID v0.9.83 — group existing settings without recreating controls or losing handlers.
 function mountGeneralSettingsSubmenus(onCameraOpen){
  const content=$('#content');if(!content)return;
@@ -2382,7 +2404,17 @@ async function go(page,{autoRecovered=false}={}){
       renderKacaMenuOnce(page).then(()=>({ok:true}),err=>({ok:false,error:err})),
       new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),5500))
     ]);
-    if(!result.ok){lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (5,5 detik).':(result.error?.message||String(result.error));if(result.timeout)navigationGeneration++;}
+    if(!result.ok){
+      lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (5,5 detik).':(result.error?.message||String(result.error));
+      if(result.timeout){
+        // Promise.race does NOT cancel the old async renderer. Never launch
+        // another render while the old one can still mutate the same DOM.
+        console.warn('[KACA_MENU_TIMEOUT_SINGLE_FLIGHT]',page,lastFailure);
+        try{window.kaca?.reportRendererError?.({level:'menu-timeout',message:page+' '+lastFailure});}catch{}
+        kacaShowMenuRecovery(page,lastFailure+' Proses lama masih mungkin berjalan; pilih Coba Muat Ulang setelah respons kembali.');
+        return false;
+      }
+    }
    }catch(err){lastFailure=err?.message||String(err);}
   if(request!==kacaMenuRequest)return false;
   await kacaCheckAfterPaint();
