@@ -5167,6 +5167,24 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['live_recording']=False
                     write_manifest(active_session)
                 return self.send_json({'ok':True,'recording':False,'discarded':True})
+        if path == '/api/session/abandon-empty':
+            # Only an empty timed session can be abandoned from the timeout
+            # recovery screen. ID guard prevents clearing another session.
+            with session_lock:
+                sid=str(data.get('session_id') or '')
+                if not active_session or active_session.get('id') != sid:
+                    return self.send_json({'ok':False,'error':'Sesi sudah berubah; periksa Dashboard.'},409)
+                if active_session.get('session_mode') != 'timed' or active_session.get('photos'):
+                    return self.send_json({'ok':False,'error':'Sesi ini berisi foto dan tidak boleh dihapus.'},409)
+                active_session['capture_open']=False
+                active_session['recording']=False
+                active_session['live_recording']=False
+                active_session['status']='abandoned'
+                stop_shot_live_photo(discard=True)
+                stop_session_video()
+                write_manifest(active_session)
+                active_session=None
+                return self.send_json({'ok':True,'abandoned':True,'session_id':sid})
         if path == '/api/session/stop-recording':
             with session_lock:
                 if not active_session or active_session.get('status') != 'active': return self.send_json({'ok':False,'error':'Tidak ada sesi aktif.'},409)
