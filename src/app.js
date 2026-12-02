@@ -939,7 +939,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaSaveText" class="btn" type="button">Simpan Text</button><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
- root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="actions wrap"><button class="btn secondary" type="button" id="kacaWordKeyboard">⌨ Keyboard Virtual</button><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
+ root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="kaca-word-keyboard" id="kacaWordKeypad" aria-label="Keyboard virtual tulisan"><div class="kaca-word-keyboard-rows"><div class="kaca-word-keyboard-row" data-word-row="digits"></div><div class="kaca-word-keyboard-row" data-word-row="top"></div><div class="kaca-word-keyboard-row" data-word-row="middle"></div><div class="kaca-word-keyboard-row" data-word-row="bottom"></div><div class="kaca-word-keyboard-row" data-word-row="controls"></div></div></div><div class="actions wrap"><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
  const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext')); $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
  let flowStep=0,flowSlideLoadingTimer=null;const showFlowSlideLoading=(n)=>{
   const loader=$('#flowSlideLoading'),label=$('#flowSlideLoadingText');if(!loader)return;
@@ -1157,16 +1157,61 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     textDirty=true;
     if(textStatus)textStatus.textContent=printText.text.trim()?'Perubahan belum disimpan':'Belum ada teks';
   };
-  const openNativeKeyboard=()=>Promise.resolve(window.kaca?.openTouchKeyboard?.()).catch(e=>console.warn('[KACA_WORD_KEYBOARD]',e));
+  // Built-in QWERTY keyboard, like the reliable admin PIN keypad.
+  // It is part of the modal and never invokes Windows TabTip/OSK.
+  const keypad=$('#kacaWordKeypad');
+  let uppercase=false;
+  const wordRows=[
+    ['digits','1234567890'],
+    ['top','qwertyuiop'],
+    ['middle','asdfghjkl'],
+    ['bottom','zxcvbnm']
+  ];
+  const keyButton=(label,value=label)=>`<button type="button" data-word-key="${value}" aria-label="${label}">${label}</button>`;
+  const renderWordKeys=()=>{
+    for(const [row,letters] of wordRows){
+      const el=keypad.querySelector(`[data-word-row="${row}"]`);
+      el.innerHTML=[...letters].map(key=>keyButton(uppercase?key.toUpperCase():key,uppercase?key.toUpperCase():key)).join('');
+    }
+    keypad.querySelector('[data-word-row="controls"]').innerHTML=
+      keyButton(uppercase?'⇧ ABC':'⇧ abc','SHIFT')+
+      keyButton('Spasi','SPACE')+keyButton('⌫','BACKSPACE')+
+      keyButton('Hapus','CLEAR')+keyButton('Tutup','DONE');
+    keypad.querySelector('[data-word-key="SPACE"]').classList.add('word-space-key');
+  };
+  const applyWordKey=key=>{
+    const start=modalInput.selectionStart??modalInput.value.length;
+    const end=modalInput.selectionEnd??start;
+    if(key==='SHIFT'){uppercase=!uppercase;renderWordKeys();return;}
+    if(key==='DONE'){modalInput.focus({preventScroll:true});return;}
+    let pos=start;
+    if(key==='CLEAR'){modalInput.value='';pos=0;}
+    else if(key==='BACKSPACE'){
+      const from=start===end?Math.max(0,start-1):start;
+      modalInput.value=modalInput.value.slice(0,from)+modalInput.value.slice(end);
+      pos=from;
+    }else{
+      const insert=key==='SPACE'?' ':key;
+      modalInput.value=(modalInput.value.slice(0,start)+insert+modalInput.value.slice(end)).slice(0,100);
+      pos=Math.min(modalInput.value.length,start+insert.length);
+    }
+    modalInput.dispatchEvent(new Event('input',{bubbles:true}));
+    modalInput.focus({preventScroll:true});
+    modalInput.setSelectionRange(pos,pos);
+  };
+  keypad.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+  keypad.addEventListener('click',e=>{
+    const key=e.target.closest('[data-word-key]');
+    if(key)applyWordKey(key.dataset.wordKey);
+  });
   const showWordModal=()=>{
     modalInput.value=textEntry.value;
+    uppercase=false;renderWordKeys();
     modal.hidden=false;
-    requestAnimationFrame(()=>{modalInput.focus({preventScroll:true});modalInput.select();});
-    void openNativeKeyboard();
+    requestAnimationFrame(()=>{modalInput.focus({preventScroll:true});modalInput.setSelectionRange(modalInput.value.length,modalInput.value.length);});
   };
   const closeWordModal=()=>{modal.hidden=true;};
   $('#kacaMasukanKata').onclick=e=>{e.preventDefault();showWordModal();};
-  $('#kacaWordKeyboard').onclick=e=>{e.preventDefault();void openNativeKeyboard();modalInput.focus({preventScroll:true});};
   $('#kacaWordCancel').onclick=closeWordModal;
   $('#kacaWordApply').onclick=()=>{
     textEntry.value=modalInput.value.replace(/[\\r\\n]/g,' ').slice(0,100);
