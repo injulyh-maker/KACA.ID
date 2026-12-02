@@ -1514,6 +1514,18 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    // Slide 4 parks captureGrid in a DocumentFragment. The controls inside it are
    // invisible to document.querySelector until slide 5 moves finishedResult to root.
    // Do that BEFORE binding print/share buttons (previously a null onclick exception).
+   // Register the print job as soon as finish returns, before preparing Live Photo/slide 5.
+   if(settings.autoPrintEnabled){
+     const snapshot={
+       printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',
+       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
+       copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),
+       dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,
+       driver_paper_name:settings.printerDriverPaper||'',auto_print:true
+     };
+     try{await api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(snapshot)});}
+     catch(err){console.warn('[KACA_AUTO_PRINT_ENQUEUE_RETRY]',sid,err);}
+   }
    const readyAssets=await prepareFinalAssetsBeforeOpening(sid,base,!!settings.livePhotoEnabled);
    if(!readyAssets)return true;
    setFlowStep(5);
@@ -1527,16 +1539,14 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const placeholder=$cap('#resultLivePlaceholder');if(placeholder)placeholder.hidden=true;
    }
    hideFlowSlideLoading();
-   let resultTimer=null,renderPoll=null;let resultLeaving=false;let liveLoadWatchdog=null;const returnToDashboard=()=>{if(liveLoadWatchdog){clearTimeout(liveLoadWatchdog);liveLoadWatchdog=null;}const live=$cap("#resultLiveVideo");if(live){try{live.pause();live.removeAttribute("src");live.load();}catch{}}if(resultLeaving)return;resultLeaving=true;if(resultTimer){clearInterval(resultTimer);resultTimer=null;}if(renderPoll){clearInterval(renderPoll);renderPoll=null;}try{stopTimer();}catch(e){console.warn('[KACA_RESULT_STOP_TIMER]',e);}photos=[];selectedNumbers=[];try{const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='';}catch(e){console.warn('[KACA_RESULT_CLEAR]',e);}api(`/api/session/${sid}/cleanup-previews`,{method:'POST',body:'{}'}).catch(e=>console.warn('[KACA_RESULT_PREVIEW_CLEANUP]',e));Promise.resolve(go('dashboard')).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}let resultCountdownSeconds=Math.max(settings.driveQrEnabled?45:5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
+   let resultTimer=null,renderPoll=null;let resultLeaving=false;let liveLoadWatchdog=null;const returnToDashboard=()=>{if(liveLoadWatchdog){clearTimeout(liveLoadWatchdog);liveLoadWatchdog=null;}const live=$cap("#resultLiveVideo");if(live){try{live.pause();live.removeAttribute("src");live.load();}catch{}}if(resultLeaving)return;resultLeaving=true;if(resultTimer){clearInterval(resultTimer);resultTimer=null;}if(renderPoll){clearInterval(renderPoll);renderPoll=null;}try{stopTimer();}catch(e){console.warn('[KACA_RESULT_STOP_TIMER]',e);}photos=[];selectedNumbers=[];try{const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='';}catch(e){console.warn('[KACA_RESULT_CLEAR]',e);}api(`/api/session/${sid}/cleanup-previews`,{method:'POST',body:'{}'}).catch(e=>console.warn('[KACA_RESULT_PREVIEW_CLEANUP]',e));Promise.resolve(go('dashboard')).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}let resultCountdownSeconds=Math.max(5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
  // Web upload may require multiple cloud sync cycles. Keep QR scanning available
  // longer while retaining the operator's explicit Selesai button.
  const cloudMediaState=window.kaca.cloudStatus().then(state=>{
    if(state.shareProvider==='web'&&['web','both'].includes(state.storageMode)){
-     resultCountdownSeconds=Math.max(resultCountdownSeconds,150);
-     if(resultCountdownStarted){resultDeadline=Math.max(resultDeadline,Date.now()+150000);updateResultCountdown();}
-     else if($cap('#resultReturnCountdown'))$cap('#resultReturnCountdown').textContent=String(resultCountdownSeconds);
+     // Cloud status must never override the operator-configured return timer.
      const qrNote=$cap('#driveQrStatus');
-     if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID. QR akan muncul setelah unggahan pertama selesai.';
+     if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID di latar belakang.';
    }
  }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
  const makePrintRequest=async(copies,automatic=false)=>{
@@ -1708,7 +1718,7 @@ let renderPollBusy=false;const pollResultStatus=async()=>{if(renderPollBusy)retu
 if(qrImage&&!qrImage.dataset.qrLoaded){if(!qrImage.dataset.qrRequest||qrImage.dataset.qrRequestAt<Date.now()-2500){qrImage.dataset.qrRequest='1';qrImage.dataset.qrRequestAt=String(Date.now());qrImage.onload=()=>{qrImage.hidden=false;qrImage.dataset.qrLoaded='1';qrImage.dataset.qrFailed='';hideFlowSlideLoading();maybeStartResultCountdown();
  if(resultCountdownStarted&&!qrImage.dataset.qrScanDeadlineExtended){
   qrImage.dataset.qrScanDeadlineExtended='1';
-  resultDeadline=Math.max(resultDeadline,Date.now()+resultCountdownSeconds*1000);
+  // QR readiness must not reset the operator-configured countdown.
   updateResultCountdown();
  }if(qrStatus)qrStatus.textContent=st.share_url?'QR Code siap dipindai. Hasil digital tersimpan pada metode berbagi yang dipilih.':'QR lokal berhasil dimuat.';};qrImage.onerror=async()=>{qrImage.hidden=true;qrImage.dataset.qrLoaded='';qrImage.dataset.qrFailed='1';hideFlowSlideLoading();maybeStartResultCountdown();try{const response=await fetch(`${base}/qr.png?diagnostic=${Date.now()}`,{cache:'no-store'});let detail='QR belum tersedia pada backend.';if(!response.ok){try{const body=await response.json();detail=body.error||detail;}catch{detail=`HTTP ${response.status}`;}}if(qrStatus)qrStatus.textContent=detail;}catch(err){if(qrStatus)qrStatus.textContent='Tidak dapat memuat QR lokal: '+err.message;}};qrImage.src=`${base}/qr.png?local=${Date.now()}`;qrImage.hidden=false;}}
 if(qrOpen){qrOpen.hidden=!st.share_url;if(st.share_url){qrOpen.href=st.share_url;qrOpen.textContent=st.web_url&&st.share_url===st.web_url?'Buka hasil Galeri Web':'Buka folder Google Drive';}}
