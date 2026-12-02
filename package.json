@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.99",
-  "description": "KACA.ID 0.9.99 touch keyboard, final text QR revision, print queue and gold mirror icon",
+  "version": "0.9.100",
+  "description": "KACA.ID 0.9.100 customer text focus and fast final JPG preview without waiting for QR or Live Photo",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
