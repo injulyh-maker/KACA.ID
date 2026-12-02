@@ -23,7 +23,7 @@ const context={
  timedExpiryPending:false,timedExpiryRunning:false,deadline:Date.now()-10,
  durationMinutes:1,take,endCapture,status,liveStatus,overlay,selectionControls:{hidden:true},
  finish:{textContent:'xx'},selectedNumbers:[],activeSlotIndex:-1,progress:{style:{}},
- timerEl:{hidden:true,textContent:''},
+ timerEl:{hidden:true,textContent:''},target:()=>2,
  $cap:id=>elements[id],stopTimer(){stopCount++},draw(){drawCount++},update(){},
  api(){backendCalls++;return new Promise(()=>{});},setFlowStep(n){if(n===4)transitionCount++;},
  document:{createElement(tag){return {tagName:tag,style:{},textContent:'',className:'',onclick:null,append(){}};}},
