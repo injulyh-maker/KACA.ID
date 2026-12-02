@@ -82,6 +82,25 @@ class PrintQueueHTTPTests(unittest.TestCase):
                 self.assertEqual(code, 409, result)
                 self.assertIn('Teks', result['error'])
 
+    def test_final_still_may_print_before_live_photo_finishes(self):
+        sid = 'test-session-012345'
+        folder = Path(self.tmp.name) / sid
+        folder.mkdir()
+        (folder / 'output.jpg').write_bytes(b'finished still placeholder')
+        # Under Linux the request reaches the platform guard (501) only
+        # after passing final-still readiness. Under Windows mock the platform
+        # for this guard without calling a physical spooler.
+        with patch.object(server, 'SESSIONS_DIR', self.tmp.name), \
+             patch.object(server, 'read_manifest', return_value={
+                 'id': sid, 'status': 'processing', 'render_status': 'processing',
+                 'print_still_ready': True, 'print_text': {'text':'Hello'},
+                 'print_text_rendered': True
+             }), patch.object(server.sys, 'platform', 'linux'):
+            code, result = self.request(f'/api/session/{sid}/print', {
+                'printer_name':'TEST Windows Printer','auto_print':True
+            })
+            self.assertEqual(code, 501, result)
+
     def test_retry_is_post_not_get(self):
         code, result = self.request('/api/print-queue/retry', {'job_id': 9999})
         self.assertEqual(code, 400, result)
