@@ -58,6 +58,9 @@ class PrintQueueTests(unittest.TestCase):
         with patch('urllib.request.urlopen', side_effect=error):
             self.queue.process_once()
         self.assertEqual(self.queue.list()[0]['status'], 'pending')
+        with self.queue._connect() as db:
+            row=db.execute('SELECT updated,next_try FROM print_jobs').fetchone()
+        self.assertAlmostEqual(row['next_try']-row['updated'], 2, delta=0.2)
 
     def test_unexpected_connection_failure_is_not_auto_retried(self):
         self.queue.enqueue('session-012345', self.settings)
