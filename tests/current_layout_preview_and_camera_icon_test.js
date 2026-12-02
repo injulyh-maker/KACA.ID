@@ -26,6 +26,8 @@ assert(result.includes('kaca-theme-result-qr'),'Missing QR card');
 assert(result.includes('kaca-theme-result-countdown'),'Missing results countdown');
 assert(result.includes('Tambah Cetak'),'Missing customer print option');
 assert(layouts.render('preview').includes('kaca-theme-camera-controls'),'Missing real camera controls');
+assert(layouts.render('preview').includes('src="assets/mirror-camera.svg"'),'The new camera icon must appear in Appearance preview');
+assert(css.includes('KACA_SWITCH_CAMERA_BUTTON_V2'),'Button visual style missing');
 assert(layouts.render('frame').includes('kaca-theme-frame-preview'),'Missing selected frame preview');
 assert(html.indexOf('ui_layout_preview.js')<html.indexOf('app.js'),'Load preview module before app');
 assert(css.includes('KACA_UI_LAYOUT_PREVIEW_V2'),'New theme CSS missing');
