@@ -1596,6 +1596,17 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
         canvas[y:min(H,y+ch),x:min(W,x+cw)] = resized[oy:oy+min(ch,H-y),ox:ox+min(cw,W-x)]
     _blend_frame_png(canvas,session)
+    # Customer-facing fallback only: store the photo+frame WITHOUT any text.
+    # Never give this image to the print queue or upload it as the final JPG.
+    preview_dir=os.path.join(SESSIONS_DIR,session['id'])
+    preview_path=os.path.join(preview_dir,'output_preview_no_text.jpg')
+    preview_temp=preview_path+'.tmp.jpg'
+    try:
+        if not cv2.imwrite(preview_temp,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),90]):
+            raise OSError('Gagal menyiapkan pratinjau tanpa teks.')
+        os.replace(preview_temp,preview_path)
+    finally:
+        if os.path.isfile(preview_temp): os.unlink(preview_temp)
     session['print_text_rendered']=_paint_print_text(canvas,session.get('print_text'))
     if session.get('print_text') and not session['print_text_rendered']:
         raise RuntimeError('Teks foto belum tergambar; hasil tidak boleh ditandai siap cetak.')
@@ -4315,6 +4326,14 @@ class Handler(BaseHTTPRequestHandler):
             if not _refresh_drive_qr_output(manifest): return self.send_json({'ok':False,'error':manifest.get('print_qr_error') or 'JPG QR belum siap.'},409)
             write_manifest(manifest)
             self.stream_file(os.path.join(SESSIONS_DIR,sid,'output_print_qr.jpg'),'image/jpeg');return
+        if path.startswith('/api/session/') and path.endswith('/output-preview-no-text.jpg'):
+            sid=path.split('/')[3]
+            if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
+                return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
+            preview_path=os.path.join(SESSIONS_DIR,sid,'output_preview_no_text.jpg')
+            if not os.path.isfile(preview_path):
+                return self.send_json({'ok':False,'error':'Preview foto dan frame sedang disiapkan.'},409)
+            self.stream_file(preview_path,'image/jpeg');return
         if path.startswith('/api/session/') and path.endswith('/output.jpg'):
             sid = path.split('/')[3]
             if not sid.replace('-', '').isalnum(): return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
