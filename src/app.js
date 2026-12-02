@@ -933,12 +933,13 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
  root.insertAdjacentHTML('beforeend',`<div class="flow-slide-loading" id="flowSlideLoading" hidden role="status" aria-live="polite"><div class="flow-slide-loading-spinner"></div><strong>Tunggu kakak...😊</strong><span id="flowSlideLoadingText">Menyiapkan slide hingga siap ditampilkan…</span><div class="flow-frame-load-progress" id="flowFrameLoadProgress" hidden><div id="flowFrameLoadBar"></div></div><button class="btn secondary" type="button" id="flowFrameRetry" hidden>Coba Muat Frame Lagi</button><div class="flow-result-loading-actions" id="flowResultLoadingActions" hidden><button class="btn" type="button" id="flowResultSkip">Lewati Proses → Hasil Sesi</button><button class="btn secondary" type="button" id="flowResultRetry">Coba Lagi</button><button class="btn secondary" type="button" id="flowResultDashboard">Kembali ke Dashboard</button></div></div>`);
  root.insertAdjacentHTML('beforeend',`<div class="panel flow-frame-panel" id="flowFramePanel" hidden><div class="flow-frame-heading"><div class="eyebrow2">KACA.ID / FRAME STUDIO</div><h3>Pilih Frame Foto</h3><p class="muted">Pilih desain frame yang tersedia untuk sesi foto Anda.</p></div><div class="flow-frame-layout"><div class="flow-frame-list-wrap"><div class="flow-frame-list-label">DAFTAR FRAME</div><div class="flow-frame-grid" id="flowFrameGrid"><div class="empty">Memuat frame…</div></div></div><div class="flow-frame-preview-wrap"><div class="flow-frame-preview-label">PREVIEW FRAME TERPILIH</div><div class="flow-frame-preview-stage"><img id="flowFramePreviewImage" alt="Preview frame terpilih" hidden></div><div id="flowFrameNextMount"></div><div class="notice flow-frame-status" id="flowFrameStatus" role="status" aria-live="polite">Pilih frame, lalu tekan Lanjut.</div></div></div></div>`);
  root.insertAdjacentHTML('beforeend',`<section class="filter-review-panel" id="flowFilterPanel" hidden><div class="filter-review-head"><div><div class="eyebrow2">KACA.ID / FILTER STUDIO</div><h3>Atur Nuansa Foto</h3><p>Pilih filter di kanan. Pratinjau di kiri menampilkan foto yang sudah tersusun di dalam frame.</p></div></div><div class="filter-review-layout"><div class="filter-preview-column"><div class="filter-preview-frame"><canvas id="filterPreviewCanvas" aria-label="Pratinjau foto dalam frame"></canvas><div id="filterPreviewEmpty" hidden>Foto akan tampil di sini setelah sesi pemotretan.</div></div><div class="filter-preview-caption" id="filterPreviewCaption">PREVIEW HASIL CETAK · PROPORSI FRAME DIPERTAHANKAN</div></div><div class="filter-photo-column"><div class="filter-picker-title">PILIH FOTO</div><div class="filter-photo-picker" id="filterPhotoPicker" hidden></div></div><div class="filter-picker-column"><div class="filter-actions-sticky"><button type="button" class="btn secondary filter-retake-button" id="filterRetake">↶ ULANGI FOTO TERAKHIR</button></div><div class="filter-picker-title">PILIH FILTER</div><div class="filter-picker-scroll"><div class="filter-picker-grid" id="flowFilterChoices"></div></div><div id="kacaPrintTextTools" class="kaca-print-text-tools" hidden>
-<h4>Teks pada Frame</h4><label class="field">Tulisan<input id="kacaPrintText" maxlength="100" placeholder="Nama / ucapan…" autocomplete="off"></label><button type="button" class="btn secondary" id="kacaOpenKeyboard" aria-label="Tampilkan keyboard virtual Windows">⌨ Tampilkan Keyboard</button>
+<h4>Teks pada Frame</h4><input id="kacaPrintText" type="hidden" value=""><button type="button" class="btn" id="kacaMasukanKata">Masukan Kata</button><div id="kacaTextSaveStatus" class="field-help" aria-live="polite">Belum ada teks</div>
 <div class="field"><label>Font</label><select id="kacaPrintFont"><option value="sans">Arial</option><option value="serif">Georgia</option><option value="mono">Consolas</option><option value="script">Italic</option></select></div>
 <div class="field"><label>Warna</label><input id="kacaPrintColor" type="color" value="#ffffff"></div>
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
-<p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
+<p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaSaveText" class="btn" type="button">Simpan Text</button><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
+ root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="actions wrap"><button class="btn secondary" type="button" id="kacaWordKeyboard">⌨ Keyboard Virtual</button><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
  const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext')); $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
  let flowStep=0,flowSlideLoadingTimer=null;const showFlowSlideLoading=(n)=>{
   const loader=$('#flowSlideLoading'),label=$('#flowSlideLoadingText');if(!loader)return;
@@ -1145,46 +1146,80 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const activeFilter=()=>filterDefs.find(f=>f.id===selectedFilter)||filterDefs[0];
  let filterPreviewRevision=0;
  let printText={text:'',font:'sans',color:'#ffffff',size:.05,x:.5,y:.88};
+ let textDirty=false,savedTextSignature=null,textSaveBusy=false;
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
-  // Native input must retain focus: invoking mainWindow.focus() on pointerup
-  // stole focus from the editable field on some Windows touch installations.
-  const textEntry=textControls.querySelector('#kacaPrintText');
-  const keyboardButton=textControls.querySelector('#kacaOpenKeyboard');
-  const openNativeKeyboard=()=>Promise.resolve(window.kaca?.openTouchKeyboard?.())
-    .catch(err=>console.warn('[KACA_TOUCH_KEYBOARD]',err));
-  if(textEntry){
-    textEntry.addEventListener('pointerdown',e=>e.stopPropagation());
-    textEntry.addEventListener('pointerup',e=>{
-      e.stopPropagation();
-      // Touchscreen use: request TabTip without forcibly focusing Electron.
-      if(e.pointerType==='touch' || e.pointerType==='pen')void openNativeKeyboard();
-    });
-    textEntry.addEventListener('click',e=>{e.stopPropagation();});
-    textEntry.addEventListener('focus',()=>{textEntry.dataset.textInputFocused='1';});
-    textEntry.addEventListener('blur',()=>{delete textEntry.dataset.textInputFocused;});
-  }
-  if(keyboardButton)keyboardButton.onclick=async e=>{
-    e.preventDefault();e.stopPropagation();
-    await openNativeKeyboard();
-    // Do not forcibly re-focus the Electron window after Windows opens TabTip.
-    if(textEntry?.isConnected)textEntry.focus({preventScroll:true});
+  const textEntry=$('#kacaPrintText'),textStatus=$('#kacaTextSaveStatus');
+  const modal=$('#kacaWordModal'),modalInput=$('#kacaWordModalInput');
+  const textSignature=()=>JSON.stringify(buildRenderPayload());
+  const markDirty=()=>{
+    textDirty=true;
+    if(textStatus)textStatus.textContent=printText.text.trim()?'Perubahan belum disimpan':'Belum ada teks';
   };
+  const openNativeKeyboard=()=>Promise.resolve(window.kaca?.openTouchKeyboard?.()).catch(e=>console.warn('[KACA_WORD_KEYBOARD]',e));
+  const showWordModal=()=>{
+    modalInput.value=textEntry.value;
+    modal.hidden=false;
+    requestAnimationFrame(()=>{modalInput.focus({preventScroll:true});modalInput.select();});
+    void openNativeKeyboard();
+  };
+  const closeWordModal=()=>{modal.hidden=true;};
+  $('#kacaMasukanKata').onclick=e=>{e.preventDefault();showWordModal();};
+  $('#kacaWordKeyboard').onclick=e=>{e.preventDefault();void openNativeKeyboard();modalInput.focus({preventScroll:true});};
+  $('#kacaWordCancel').onclick=closeWordModal;
+  $('#kacaWordApply').onclick=()=>{
+    textEntry.value=modalInput.value.replace(/[\\r\\n]/g,' ').slice(0,100);
+    closeWordModal();updateText();
+  };
+  modalInput.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();closeWordModal();}
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#kacaWordApply').click();}
+  });
   const updateText=()=>{
-   printText={...printText,text:$('#kacaPrintText').value.replace(/[\r\n]/g,' ').slice(0,100),
-    font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
-   void drawFilterReview();scheduleBackgroundRender();
+    printText={...printText,text:textEntry.value.replace(/[\\r\\n]/g,' ').slice(0,100),
+      font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
+    markDirty();void drawFilterReview();
+    // Only Simpan Text commits raster changes, avoiding repeated text renders.
   };
-  for(const id of ['kacaPrintText','kacaPrintFont','kacaPrintColor','kacaPrintSize'])
-   $('#'+id).addEventListener('input',updateText);
-  $('#kacaPrintReset').onclick=()=>{$('#kacaPrintText').value='';updateText();};
+  for(const id of ['kacaPrintFont','kacaPrintColor','kacaPrintSize'])
+    $('#'+id).addEventListener('input',updateText);
+  $('#kacaPrintReset').onclick=()=>{textEntry.value='';updateText();};
+  $('#kacaSaveText').onclick=async()=>{
+    if(textSaveBusy||!session)return;
+    const btn=$('#kacaSaveText'),payload=buildRenderPayload();
+    if(!payload.print_text?.text){
+      savedTextSignature=JSON.stringify(payload);textDirty=false;
+      if(textStatus)textStatus.textContent='Tidak ada teks: proses render tulisan dilewati';
+      return;
+    }
+    textSaveBusy=true;btn.disabled=true;btn.textContent='Menyimpan Text…';
+    if(textStatus)textStatus.textContent='Menyatukan teks ke frame, mohon tunggu…';
+    const signature=JSON.stringify(payload);
+    try{
+      if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}
+      await backgroundRenderPromise.catch(()=>{});
+      await api('/api/session/prepare',{method:'POST',body:JSON.stringify(payload)});
+      const expires=Date.now()+120000;
+      let rendered=false;
+      while(Date.now()<expires){
+        const st=await api(`/api/session/${session.id}/render-status`);
+        if(st.render_status==='error')throw new Error(st.render_error||'Render teks gagal.');
+        if(st.prepared_still_ready && st.print_text_rendered){rendered=true;break;}
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      if(!rendered)throw new Error('Render text melewati batas waktu; coba simpan kembali.');
+      savedTextSignature=signature;textDirty=textSignature()!==signature;
+      if(textStatus)textStatus.textContent=textDirty?'Perubahan belum disimpan':'Teks tersimpan dan sudah dirender ke frame';
+    }catch(err){textDirty=true;if(textStatus)textStatus.textContent='Gagal menyimpan teks: '+err.message;}
+    finally{textSaveBusy=false;btn.disabled=false;btn.textContent='Simpan Text';}
+  };
   const c=$('#filterPreviewCanvas');let dragging=false;let previewSlotRects=[];
   if(c){
    const move=e=>{const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      printText.x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width));
      printText.y=Math.max(0,Math.min(1,(e.clientY-box.top)/box.height));
-     void drawFilterReview();};
+     markDirty();void drawFilterReview();};
    c.addEventListener('pointerdown',e=>{
      const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
@@ -1198,7 +1233,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      }
    });
    c.addEventListener('pointermove',e=>{if(dragging)move(e);});
-   const end=()=>{if(dragging){dragging=false;scheduleBackgroundRender();}};
+   const end=()=>{if(dragging){dragging=false;markDirty();}};
    c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   }
  }
@@ -1287,7 +1322,10 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const waitForPreparedPreview=async()=>{
   if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}
   await backgroundRenderPromise.catch(()=>{});
-  const payload=buildRenderPayload();if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Isi semua '+target()+' slot foto terlebih dahulu.');if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
+  const payload=buildRenderPayload();
+  if(payload.print_text?.text && (textDirty || savedTextSignature!==JSON.stringify(payload)))
+    throw new Error('Perubahan teks belum disimpan. Tekan Simpan Text.');
+  if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Isi semua '+target()+' slot foto terlebih dahulu.');if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
   backgroundRenderRequested=true;
   await api('/api/session/prepare',{method:'POST',body:JSON.stringify(payload)});
   const started=Date.now();
@@ -1520,6 +1558,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   if(!session){status.textContent='Memeriksa status sesi pemotretan…';const recovered=await api('/api/session/active');if(!recovered?.active||!recovered.session?.id)throw new Error('Sesi aktif tidak ditemukan di aplikasi maupun backend. Kembali ke Dashboard, mulai sesi baru, lalu ambil foto kembali.');session=recovered.session;photos=Array.isArray(recovered.photos)?recovered.photos:(Array.isArray(session.photos)?session.photos:[]);if(!photos.length)throw new Error('Sesi ditemukan, tetapi daftar foto kosong. Periksa kembali hasil pengambilan foto.');}
   busy=true;update();
   const payload=buildRenderPayload();
+  if(payload.print_text?.text && (textDirty || savedTextSignature!==JSON.stringify(payload)))
+    throw new Error('Teks belum disimpan. Tekan Simpan Text sebelum melanjutkan.');
   if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
   if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Pilih foto untuk semua slot sebelum mencetak.');
   if(settings.customerPrintTextEnabled===true&&$('#kacaPrintText')?.value.trim()&&!payload.print_text?.text)
