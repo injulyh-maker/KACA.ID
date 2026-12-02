@@ -24,7 +24,9 @@ assert(backend.includes("session['print_text_rendered']=_paint_print_text(canvas
 assert(backend.includes("session['output_text_revision']=session.get('print_text_revision')"));
 assert(backend.includes("snapshot['still_render_status']='ready'"),'JPG must become ready before live conversion');
 assert(backend.indexOf("snapshot['still_render_status']='ready'") < backend.indexOf('live_output=compose_live_output('),'Still-ready notification must precede video encoding');
-assert(app.includes("const finalRevision=(st.still_ready&&st.output_rendered_at&&finalTextVerified)?"),'Result must display finalized still without waiting for live');
+assert(app.includes("const finalRevision=st.still_ready?"),'Result image must not depend on text verification');
+assert(app.includes("const allowPrinting=st.still_ready&&finalTextVerified"),'Printing remains guarded separately');
+assert(!app.includes('<img id="resultFrameImage" hidden'),'Result photo must not be hidden on initial paint');
 assert(app.includes("if(!printStatus.still_ready)"),'Printing must not be gated on live conversion');
 assert(backend.includes("JPG hasil cetak masih memperbarui tulisan."),'Print endpoint must reject stale text JPG');
 
