@@ -194,6 +194,27 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
+// Launch Windows touch keyboard explicitly. Chromium focus alone does not summon it.
+ipcMain.handle('window:open-touch-keyboard', async () => {
+  if (process.platform !== 'win32') return false;
+  const candidates = [
+    path.join(process.env.CommonProgramFiles || 'C:\\Program Files\\Common Files', 'microsoft shared', 'ink', 'TabTip.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Common Files', 'microsoft shared', 'ink', 'TabTip.exe'),
+    path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'osk.exe')
+  ];
+  for (const executable of [...new Set(candidates)]) {
+    if (!fs.existsSync(executable)) continue;
+    try {
+      const child = spawn(executable, [], { detached: true, stdio: 'ignore', windowsHide: false });
+      child.once('error', err => writeAppLog('warn', 'Keyboard launch: ' + err.message));
+      child.unref();
+      return true;
+    } catch (error) {
+      writeAppLog('warn', 'Touch keyboard unavailable: ' + error.message);
+    }
+  }
+  return false;
+});
 ipcMain.handle('window:focus-text-input', () => {
   if(!mainWindow || mainWindow.isDestroyed()) return false;
   if(mainWindow.isMinimized()) mainWindow.restore();
