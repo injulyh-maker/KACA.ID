@@ -140,7 +140,7 @@ async function renderAppearance(){
    el.style.translate=`${(c.x-d[0])*0.1}vw ${(c.y-d[1])*0.1}vh`;
    if(c.w!==d[2])el.style.setProperty('width',(c.w/d[2]*100)+'%','important');
    if(c.h!==d[3])el.style.setProperty('min-height',(c.h/d[3]*100)+'%','important');
-   el.style.opacity=String(c.opacity/100);el.style.setProperty('background-color',c.color,'important');el.style.setProperty('scale',String(c.scale/100),'important');el.classList.toggle('ui-design-selected',uiSelected===key);
+   el.style.opacity=String(c.opacity/100);if(c.color!==d[4])el.style.setProperty('background-color',c.color,'important');el.style.setProperty('scale',String(c.scale/100),'important');el.classList.toggle('ui-design-selected',uiSelected===key);
    const handle=document.createElement('i');handle.className='ui-real-resize';handle.title='Tarik untuk mengubah ukuran';el.appendChild(handle);
    el.addEventListener('pointerdown',ev=>{
     if(ev.target.closest('button')&&!ev.target.classList.contains('ui-real-resize'))ev.preventDefault();
