@@ -1413,7 +1413,8 @@ def _refresh_drive_qr_output(session):
         return False
     try:
         # The result may be rerendered when the customer changes filters.
-        revision = _preferred_share_url(session) + '|' + json.dumps(session.get('drive_qr_layout') or {},sort_keys=True)
+        revision = (_preferred_share_url(session) + '|' + json.dumps(session.get('drive_qr_layout') or {},sort_keys=True)
+                    + '|render=' + str(session.get('render_revision') or 'preview'))
         stamp = os.path.join(folder, 'output_print_qr.meta.json')
         fingerprint = hashlib.sha256(revision.encode('utf-8')).hexdigest()
         try:
@@ -1421,6 +1422,7 @@ def _refresh_drive_qr_output(session):
         except (OSError,ValueError):old={}
         if os.path.isfile(dst) and os.stat(dst).st_mtime_ns >= os.stat(src).st_mtime_ns and old.get('hash')==fingerprint:
             session['print_qr_ready']=True
+            session['print_qr_source_revision']=session.get('render_revision')
             archive=session.get('local_archive_path')
             if archive and os.path.isdir(archive):
                 target=os.path.join(archive,'Final_Results','Hasil_Frame_Dengan_QR.jpg')
@@ -1445,6 +1447,7 @@ def _refresh_drive_qr_output(session):
         finally:
             if os.path.isfile(temp):os.unlink(temp)
         session['print_qr_ready']=True
+        session['print_qr_source_revision']=session.get('render_revision')
         session.pop('print_qr_error',None)
         # The Drive URL often becomes available after the initial local archive.
         # Keep the printable QR copy in Final_Results up to date in that case.
@@ -2423,6 +2426,7 @@ def _render_session_worker(session_id):
                     if original_image is not None:
                         cv2.imwrite(edited_path,apply_filter(original_image,filter_name),[int(cv2.IMWRITE_JPEG_QUALITY),max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))])
             compose_output(snapshot,selected or None,mark_finished=False)
+            snapshot['render_revision']=str(time.time_ns())
             # Commit the FINAL still separately from slower Live Photo/GIF work.
             # The print worker may start as soon as the exact text/frame revision
             # is painted; it must never print a prior preview revision.
@@ -2508,6 +2512,8 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
     if frame_slots is not None: snapshot['frame_slots']=max(1,min(8,int(frame_slots)))
     snapshot['render_status']='processing'
     snapshot['print_still_ready']=False
+    snapshot['print_qr_ready']=False
+    snapshot['print_qr_source_revision']=None
     with render_jobs_lock:
         job=render_jobs.get(snapshot['id'])
         if job:
@@ -4112,7 +4118,7 @@ class Handler(BaseHTTPRequestHandler):
             with render_jobs_lock:
                 pending_final_render=bool((render_jobs.get(sid) or {}).get('finish_requested')
                                           and not (render_jobs.get(sid) or {}).get('ready'))
-            if pending_final_render and not manifest.get('print_still_ready'):
+            if (pending_final_render or manifest.get('render_status')=='processing') and not manifest.get('print_still_ready'):
                 still_ready=False
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
@@ -4155,7 +4161,7 @@ class Handler(BaseHTTPRequestHandler):
                     write_manifest(manifest)
             qr_available=bool(share_url and manifest.get('qr_url_fingerprint')==qr_fingerprint and any(
                 os.path.isfile(candidate) and os.path.getsize(candidate)>0 for candidate in qr_candidates))
-            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':still_ready,'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(manifest.get('drive_qr_enabled') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_asset_ready':bool(still_ready and (not manifest.get('drive_qr_enabled') or (_preferred_share_url(manifest).startswith('https://') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg')) and manifest.get('print_qr_ready')))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
+            return self.send_json({'ok':True,'status':manifest.get('status'),'render_status':manifest.get('render_status','ready' if still_ready else 'processing'),'still_ready':still_ready,'render_error':manifest.get('render_error'),'live_photo_enabled':bool(manifest.get('live_photo_enabled')),'live_output':manifest.get('live_output') or ('output_live.mp4' if live_master_ready else None),'live_output_available':bool(live_master_ready or live_preview_ready),'live_output_preview':live_preview if live_preview_ready else None,'live_output_preview_available':live_preview_ready,'gif_output':manifest.get('gif_output'),'gif_available':os.path.isfile(os.path.join(session_dir,'originals.gif')),'output':manifest.get('output'),'local_archive_path':manifest.get('local_archive_path'),'local_archive_status':manifest.get('local_archive_status'),'drive_status':manifest.get('drive_status'),'drive_url':manifest.get('drive_url'),'web_url':manifest.get('web_url'),'share_url':_preferred_share_url(manifest),'drive_folder_status':manifest.get('drive_folder_status'),'drive_folder_id':manifest.get('drive_folder_id'),'drive_error':manifest.get('drive_error'),'drive_share_warning':manifest.get('drive_share_warning'),'drive_qr_error':manifest.get('drive_qr_error'),'drive_qr_path_available':qr_available,'drive_qr_available':qr_available,'print_qr_ready':bool(still_ready and manifest.get('drive_qr_enabled') and manifest.get('print_qr_source_revision')==manifest.get('render_revision') and manifest.get('print_qr_ready') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg'))),'print_still_ready':bool(manifest.get('print_still_ready')),'print_text_rendered':bool(manifest.get('print_text_rendered')),'render_revision':manifest.get('render_revision'),'print_asset_ready':bool(still_ready and (not manifest.get('drive_qr_enabled') or (_preferred_share_url(manifest).startswith('https://') and os.path.isfile(os.path.join(session_dir,'output_print_qr.jpg')) and manifest.get('print_qr_ready')))),'print_qr_error':manifest.get('print_qr_error') or manifest.get('drive_qr_embed_error')})
         if path.startswith('/api/session/') and path.endswith('/drive-diagnostic'):
             sid=path.split('/')[-2]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
@@ -4904,8 +4910,8 @@ class Handler(BaseHTTPRequestHandler):
             if manifest.get('drive_qr_enabled'):
                 if not _preferred_share_url(manifest).startswith('https://'):
                     return self.send_json({'ok':False,'error':'Tautan Web/Drive untuk QR frame cetak belum tersedia.','retryable':True},409)
-                if not _refresh_drive_qr_output(manifest):
-                    return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
+                if not _refresh_drive_qr_output(manifest) or manifest.get('print_qr_source_revision')!=manifest.get('render_revision'):
+                    return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat dari revisi foto final: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
                 image_path=os.path.join(folder,'output_print_qr.jpg')
                 write_manifest(manifest)
             if bool(data.get('auto_print')) and manifest.get('auto_print_completed'):
