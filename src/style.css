@@ -2071,3 +2071,24 @@ body.photo-session-mode #kacaTextSaveStatus{margin:9px 0;font-weight:600}
 .photo-session-content > .kaca-operator-session-exit:hover{background:#78412a}
 #duplicateSlotSource{min-width:150px}
 #cloudFrameImportAll{white-space:nowrap}
+
+/* Operator controls: compact translucent icon; fullscreen control disappears when active. */
+.fullscreen-toggle.active,.fullscreen-toggle[hidden]{display:none!important}
+.photo-session-content > .kaca-operator-session-exit,
+.video-session-content > .kaca-operator-session-exit{
+ top:12px!important;right:12px!important;
+ width:44px!important;height:44px!important;min-width:44px!important;
+ padding:0!important;border-radius:11px!important;
+ background:rgba(28,31,38,.3)!important;
+ color:#fff!important;border:1px solid rgba(255,255,255,.25)!important;
+ opacity:.3!important;box-shadow:none!important;
+ transition:opacity .15s ease,background .15s ease!important;
+}
+.photo-session-content > .kaca-operator-session-exit:hover,
+.video-session-content > .kaca-operator-session-exit:hover,
+.photo-session-content > .kaca-operator-session-exit:focus-visible,
+.video-session-content > .kaca-operator-session-exit:focus-visible{
+ opacity:1!important;background:rgba(28,31,38,.85)!important;
+}
+.photo-session-content > .kaca-operator-session-exit svg,
+.video-session-content > .kaca-operator-session-exit svg{display:block;pointer-events:none}
