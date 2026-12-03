@@ -69,6 +69,7 @@ jobs:
           node tests/customer_frame_slot_retake_regression_test.js
           node tests/filter_text_print_pipeline_test.js
           node tests/stability_self_recovery_contract_test.js
+          node tests/operator_ui_features_regression_test.js
           node --check preload.js
           node --check cloud_control/agent.js
           ./runtime/python/python.exe -I -m py_compile cloud_control/web_gallery.py backend/camera_server.py
@@ -88,6 +89,7 @@ jobs:
           ./runtime/python/python.exe -I backend/tests/test_print_queue.py
           ./runtime/python/python.exe -I backend/tests/test_print_queue_http.py
           ./runtime/python/python.exe -I backend/tests/test_camera_lifecycle_http.py
+          ./runtime/python/python.exe -I backend/tests/test_operator_session_cancel_http.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py
           ./runtime/python/python.exe -I backend/tests/test_print_text_render.py
           ./runtime/python/python.exe -I backend/tests/test_drive_recovery.py
@@ -116,10 +118,10 @@ jobs:
       - name: Upload EXE for release
         uses: actions/upload-artifact@v4
         with:
-          name: KACA-ID-Setup-0.9.104-x64
+          name: KACA-ID-Setup-0.9.105-x64
           path: |
-            dist/KACA-ID-Setup-0.9.104-x64.exe
-            dist/KACA-ID-Setup-0.9.104-x64.exe.sha256
+            dist/KACA-ID-Setup-0.9.105-x64.exe
+            dist/KACA-ID-Setup-0.9.105-x64.exe.sha256
             runtime/runtime-build-complete.json
           if-no-files-found: error
           retention-days: 30

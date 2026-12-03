@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('kaca', {
   readEvents: () => ipcRenderer.invoke('events:read'),
   writeEvents: value => ipcRenderer.invoke('events:write', value),
   version: () => ipcRenderer.invoke('app:version'),
+  readAutoRun: () => ipcRenderer.invoke('app:autorun-read'),
+  setAutoRun: enabled => ipcRenderer.invoke('app:autorun-set', Boolean(enabled)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen-toggle'),
   isFullscreen: () => ipcRenderer.invoke('window:fullscreen-get'),
   focusTextInput: () => ipcRenderer.invoke('window:focus-text-input'),

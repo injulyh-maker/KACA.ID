@@ -5407,6 +5407,28 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 if isinstance(photo,dict): photo['live_photo_preview'] = None; photo['live_photo_preview_url'] = None
             write_manifest(manifest)
             return self.send_json({'ok':True,'removed':removed,'webm_persisted':True})
+        if path == '/api/session/cancel':
+            # Operator-only UI invokes this after PIN + explicit confirmation.
+            # Keep originals on disk for diagnosis; never queue a print or upload.
+            with session_lock:
+                if not active_session or active_session.get('status')!='active':
+                    return self.send_json({'ok':True,'cancelled':False,'reason':'no-active-session'})
+                sid=active_session.get('id')
+                try:
+                    stop_shot_live_photo(discard=True)
+                    stop_session_video()
+                    active_session['live_recording']=False
+                    active_session['capture_open']=False
+                    active_session['recording']=False
+                    active_session['status']='cancelled'
+                    active_session['cancelled_at']=datetime.datetime.now().isoformat(timespec='seconds')
+                    write_manifest(active_session)
+                    active_session=None
+                    print('[OPERATOR_SESSION_CANCELLED]',sid,flush=True)
+                    return self.send_json({'ok':True,'cancelled':True,'session_id':sid})
+                except Exception as error:
+                    print('[OPERATOR_SESSION_CANCEL_FAILED]',sid,repr(error),flush=True)
+                    return self.send_json({'ok':False,'error':'Gagal menghentikan sesi dengan aman: '+str(error)},500)
         if path == '/api/session/finish':
             with session_lock:
                 if active_session:
