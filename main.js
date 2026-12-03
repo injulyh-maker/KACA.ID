@@ -98,6 +98,21 @@ ipcMain.handle('camera:recover-backend',async (_event,confirmUnknown=false)=>{
   }finally{backendRestarting=false;}
 });
 ipcMain.handle('app:logs-read', () => { try { const files=[logFile(),...Array.from({length:3},(_,i)=>`${logFile()}.${i+1}`)]; const chunks=files.filter(f=>fs.existsSync(f)).map(f=>fs.readFileSync(f,'utf8')); return chunks.join('\n').split(/\r?\n/).filter(Boolean).slice(-500); } catch(e) { return [`Gagal membaca log: ${e.message}`]; } });
+// Windows auto-start for the current OS user only; never changes boot behavior by default.
+ipcMain.handle('app:autorun-read', () => {
+  if(process.platform!=='win32')return {supported:false,enabled:false};
+  const current=app.getLoginItemSettings();
+  return {supported:true,enabled:!!current.openAtLogin};
+});
+ipcMain.handle('app:autorun-set', (_event,enabled) => {
+  if(process.platform!=='win32')throw Error('Auto Run hanya tersedia di Windows.');
+  if(!app.isPackaged)throw Error('Auto Run hanya dapat diatur pada installer Windows resmi.');
+  app.setLoginItemSettings({openAtLogin:!!enabled,path:process.execPath,args:[]});
+  const current=app.getLoginItemSettings();
+  if(!!current.openAtLogin!==!!enabled)throw Error('Windows tidak mengonfirmasi perubahan Auto Run.');
+  writeAppLog('info','Auto Run Windows '+(enabled?'enabled':'disabled'));
+  return {supported:true,enabled:!!current.openAtLogin};
+});
 ipcMain.handle('app:logs-open', async () => { fs.mkdirSync(logDir(),{recursive:true}); await shell.openPath(logDir()); return true; });
 ipcMain.handle('app:logs-clear', () => { try { for(let i=0;i<=3;i++) fs.rmSync(i?`${logFile()}.${i}`:logFile(),{force:true}); writeAppLog('info','Log dibersihkan oleh pengguna.'); return true; } catch(e) { writeAppLog('error',`Gagal membersihkan log: ${e.message}`); return false; } });
 function readSettings(){
@@ -194,6 +209,34 @@ ipcMain.handle('payment:close-checkout', () => {
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('window:fullscreen-toggle', () => mainWindow && !mainWindow.isDestroyed() ? setWindowFullscreen(mainWindow, !mainWindow.isFullScreen()) : false);
 ipcMain.handle('window:fullscreen-get', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()));
+// Launch Windows touch keyboard explicitly. Chromium focus alone does not summon it.
+ipcMain.handle('window:open-touch-keyboard', async () => {
+  if (process.platform !== 'win32') return false;
+  const candidates = [
+    path.join(process.env.CommonProgramFiles || 'C:\\Program Files\\Common Files', 'microsoft shared', 'ink', 'TabTip.exe'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Common Files', 'microsoft shared', 'ink', 'TabTip.exe'),
+    path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'osk.exe')
+  ];
+  for (const executable of [...new Set(candidates)]) {
+    if (!fs.existsSync(executable)) continue;
+    try {
+      const child = spawn(executable, [], { detached: true, stdio: 'ignore', windowsHide: false });
+      child.once('error', err => writeAppLog('warn', 'Keyboard launch: ' + err.message));
+      child.unref();
+      return true;
+    } catch (error) {
+      writeAppLog('warn', 'Touch keyboard unavailable: ' + error.message);
+    }
+  }
+  return false;
+});
+ipcMain.handle('window:focus-text-input', () => {
+  if(!mainWindow || mainWindow.isDestroyed()) return false;
+  if(mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.focus();
+  return true;
+});
 function pythonPath(){
   const root = app.getAppPath();
   const candidates = process.platform === 'win32'
