@@ -188,6 +188,25 @@ function applyAppTheme(){
  root.setProperty('--kaca-ui-bg',settings.uiBg|| (light?'#f5f6f8':'#0b0b0d'));root.setProperty('--kaca-ui-panel',settings.uiPanel|| (light?'#ffffff':'#141416'));root.setProperty('--kaca-ui-text',settings.uiText|| (light?'#16181c':'#f4f1e9'));root.setProperty('--kaca-ui-muted',settings.uiMuted|| (light?'#60656e':'#88888f'));root.setProperty('--kaca-ui-border',settings.uiBorder|| (light?'#d8dce2':'#29292d'));
  root.setProperty('--kaca-preview-width',(Number(settings.uiPreviewWidth??100))+'%');root.setProperty('--kaca-preview-height',(Number(settings.uiPreviewHeight??260))+'px');root.setProperty('--kaca-preview-x',(Number(settings.uiPreviewX??0))+'px');root.setProperty('--kaca-preview-y',(Number(settings.uiPreviewY??0))+'px');root.setProperty('--kaca-logo-size',(Number(settings.uiLogoSize??84))+'px');root.setProperty('--kaca-logo-x',(Number(settings.uiLogoX??0))+'px');root.setProperty('--kaca-logo-y',(Number(settings.uiLogoY??0))+'px');root.setProperty('--kaca-button-scale',String(Number(settings.uiButtonScale??100)/100));root.setProperty('--kaca-button-x',(Number(settings.uiButtonX??0))+'px');root.setProperty('--kaca-button-y',(Number(settings.uiButtonY??0))+'px');root.setProperty('--kaca-result-width',(Number(settings.uiResultWidth??100))+'%');root.setProperty('--kaca-result-height',(Number(settings.uiResultHeight??420))+'px');root.setProperty('--kaca-frame-card-scale',String(Number(settings.uiFrameScale??100)/100));root.setProperty('--kaca-filter-card-scale',String(Number(settings.uiFilterScale??100)/100));root.setProperty('--kaca-preview-bg',settings.uiPreviewBg||'#050506');applyUiDesignerTheme();root.setProperty('--kaca-preview-alpha',(Number(settings.uiPreviewAlpha??100))+'%');root.setProperty('--kaca-result-alpha',(Number(settings.uiResultAlpha??100))+'%');
 }
+function mountSessionExitPinKeypad(gate){
+ const input=gate.querySelector('input[type="password"]');
+ if(!input)return;
+ input.setAttribute('inputmode','none');
+ const pad=document.createElement('div');
+ pad.className='kaca-pin-keypad';
+ pad.setAttribute('aria-label','Keypad PIN keluar dari sesi');
+ pad.innerHTML=['1','2','3','4','5','6','7','8','9','Hapus','0','⌫']
+   .map(key=>`<button type="button" data-session-pin-key="${key}">${key}</button>`).join('');
+ input.insertAdjacentElement('afterend',pad);
+ pad.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+ pad.querySelectorAll('[data-session-pin-key]').forEach(button=>button.onclick=()=>{
+  const key=button.dataset.sessionPinKey;
+  if(key==='Hapus')input.value='';
+  else if(key==='⌫')input.value=input.value.slice(0,-1);
+  else input.value=(input.value+key).slice(0,12);
+  input.focus({preventScroll:true});
+ });
+}
 function openAdminPin(){
  if(settings.adminPinEnabled!==true && !(settings.adminPinEnabled===undefined && /^\d{4,8}$/.test(String(settings.adminPin||'')))){void go('appearance');return;}
  document.querySelectorAll('.admin-pin-overlay').forEach(node=>node.remove());
@@ -817,7 +836,7 @@ async function renderSessionSettings(){
  $('#saveSessionSettings').insertAdjacentHTML('beforebegin',`<div class="panel kaca-session-print-options"><h3>Opsi Tambah Cetak & Cetak Otomatis</h3><p class="muted">Tentukan apakah pelanggan boleh memilih tambahan salinan pada slide Hasil. Cetak otomatis mengunci tombol cetak untuk menghindari pengulangan tanpa sengaja.</p><label class="frame-enable-check"><input id="additionalPrintEnabled" type="checkbox" ${settings.additionalPrintEnabled?'checked':''}><span>Aktifkan tombol Tambah Cetak di hasil akhir</span></label><div class="field"><label>Maksimum jumlah salinan yang dapat dipilih pelanggan</label><select id="additionalPrintMaxCopies">${[1,2,3,4,5,6,7,8,9,10,15,20].map(n=>`<option value="${n}" ${Number(settings.additionalPrintMaxCopies||5)===n?'selected':''}>${n} lembar</option>`).join('')}</select></div><label class="frame-enable-check"><input id="autoPrintEnabled" type="checkbox" ${settings.autoPrintEnabled?'checked':''}><span>Cetak otomatis saat slide Hasil Akhir tampil</span></label><p class="muted">Pada cetak otomatis, file dengan QR (jika diaktifkan) akan disiapkan dahulu. Tombol Cetak Hasil akan terkunci. Pastikan printer dipilih pada menu Printer & Kertas.</p></div>`);
  $('#autoPrintEnabled').onchange=()=>{if($('#autoPrintEnabled').checked){$('#additionalPrintEnabled').checked=false;$('#additionalPrintEnabled').disabled=true;}else $('#additionalPrintEnabled').disabled=false;};
  $('#autoPrintEnabled').onchange();
- $('#saveSessionSettings').onclick=async()=>{settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));settings.exitSessionPin=$('#exitSessionPin').value.trim();settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
+ $('#saveSessionSettings').onclick=async()=>{settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));const exitPin=$('#exitSessionPin').value.trim();if(exitPin&&!/^\\d{4,12}$/.test(exitPin)){$('#sessionSettingsNotice').textContent='PIN kembali ke Dasbor wajib 4–12 angka.';return;}settings.exitSessionPin=exitPin;settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
 }
 
 async function renderVideoCapture(){
@@ -947,6 +966,7 @@ async function renderVideoCapture(){
   const gate=document.createElement('div');gate.className='session-pin-overlay';
   gate.innerHTML=`<form class="session-pin-card"><h3>Kembali ke Dasbor Video</h3><p>Masukkan PIN operator.</p><input type="password" inputmode="numeric" required maxlength="12"><div class="actions"><button class="btn secondary" type="button" data-cancel>Batal</button><button class="btn" type="submit">Kembali</button></div><small class="pin-error"></small></form>`;
   document.body.appendChild(gate);
+  mountSessionExitPinKeypad(gate);
   gate.querySelector('[data-cancel]').onclick=()=>gate.remove();
   gate.querySelector('form').onsubmit=async e=>{
     e.preventDefault();
@@ -1235,6 +1255,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    gate.className='session-pin-overlay';
    gate.innerHTML=`<form class="session-pin-card"><h3>Kembali ke Dasbor</h3><p>Masukkan PIN operator. Sesi aktif dapat dibatalkan setelah konfirmasi; foto yang sudah diambil tidak dihapus.</p><input type="password" inputmode="numeric" maxlength="12" autocomplete="off" required><div class="actions"><button type="button" class="btn secondary" data-pin-cancel>Batal</button><button type="submit" class="btn">Buka Kunci</button></div><small class="pin-error" aria-live="polite"></small></form>`;
    document.body.appendChild(gate);
+   mountSessionExitPinKeypad(gate);
    const form=gate.querySelector('form'),input=form.querySelector('input'),error=form.querySelector('.pin-error');
    input.focus();
    gate.querySelector('[data-pin-cancel]').onclick=()=>gate.remove();
