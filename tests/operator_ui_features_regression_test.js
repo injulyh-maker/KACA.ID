@@ -11,6 +11,11 @@ assert(app.includes("photoExitButton.classList.add('kaca-operator-session-exit')
 assert(app.includes("videoExitButton.classList.add('kaca-operator-session-exit')"));
 assert(app.includes("await api('/api/session/cancel',{method:'POST',body:'{}'})"));
 assert(app.includes("settings.exitSessionPin"));
+assert(app.includes('function mountSessionExitPinKeypad(gate)'));
+assert(app.includes("pad.className='kaca-pin-keypad'"));
+assert(app.includes("mountSessionExitPinKeypad(gate);"));
+assert(app.includes("PIN kembali ke Dasbor wajib 4–12 angka."));
+
 assert(backend.includes("if path == '/api/session/cancel':"));
 assert(backend.includes("active_session['status']='cancelled'"));
 assert(app.includes("id=\"duplicateSlotSource\""));
