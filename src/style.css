@@ -2062,7 +2062,7 @@ body.photo-session-mode #kacaTextSaveStatus{margin:9px 0;font-weight:600}
 /* Operator return button stays visible through every capture/video flow step. */
 .photo-session-content > .kaca-operator-session-exit,
 .video-session-content > .kaca-operator-session-exit{
- position:fixed!important;top:20px;right:24px;z-index:99000!important;
+ position:fixed!important;top:18px;right:170px;z-index:99000!important;
  display:inline-flex!important;align-items:center;justify-content:center;
  padding:11px 19px;border-radius:12px;
  color:#fff;background:#543121;border:1px solid #d6ad75;
