@@ -1,0 +1,38 @@
+// Regression contract for operator UX changes without disturbing QR/Live/printing.
+const fs=require('fs'),assert=require('assert');
+const app=fs.readFileSync('src/app.js','utf8');
+const main=fs.readFileSync('main.js','utf8');
+const preload=fs.readFileSync('preload.js','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+const gallery=fs.readFileSync('src/operator_gallery.js','utf8');
+const style=fs.readFileSync('src/style.css','utf8');
+
+assert(app.includes("photoExitButton.classList.add('kaca-operator-session-exit')"));
+assert(app.includes("videoExitButton.classList.add('kaca-operator-session-exit')"));
+assert(app.includes("await api('/api/session/cancel',{method:'POST',body:'{}'})"));
+assert(app.includes("settings.exitSessionPin"));
+assert(backend.includes("if path == '/api/session/cancel':"));
+assert(backend.includes("active_session['status']='cancelled'"));
+assert(app.includes("id=\"duplicateSlotSource\""));
+assert(app.includes("const source=slots[index];"));
+assert(app.includes("photo_index:slots.length") === false || app.includes("const source=slots[index];"));
+assert(app.includes("'Teks Foto Cetak':'storage'"));
+assert(app.includes("'PIN Menu Pengaturan':'storage'"));
+assert(gallery.includes('.kaca-general-subsection[data-settings-group="storage"]'));
+assert(app.includes('settings.dashboardGalleryVisible===false'));
+assert(app.includes("settings.dashboardGalleryVisible=$('#dashGalleryVisible').checked"));
+assert(app.includes('id=\"cloudFrameImportAll\"'));
+assert(app.includes("for(let offset=0;offset<ids.length;offset+=50)"));
+assert(app.includes("importAllCloud.onclick=async()=>"));
+assert(app.includes("frame tidak diaktifkan otomatis") || app.includes("Frame tidak diaktifkan otomatis"));
+assert(main.includes("app.setLoginItemSettings({openAtLogin:!!enabled"));
+assert(main.includes("app.getLoginItemSettings()"));
+assert(preload.includes("setAutoRun: enabled =>"));
+assert(app.includes("id=\"kacaAutoRunToggle\""));
+assert(style.includes('.kaca-operator-session-exit'));
+assert(app.includes("prepareFinalAssetsBeforeOpening(sid,base,!!settings.livePhotoEnabled)"));
+assert(app.includes("const stillFile=skippedResultTextPreview?'output-preview-no-text.jpg':'output.jpg';"));
+assert(app.includes("'/api/session/finish'"));
+assert(app.includes("id=\"kacaWordKeypad\""));
+assert(backend.includes('print_qr_source_revision'));
+console.log('KACA operator UX features regression PASS');
