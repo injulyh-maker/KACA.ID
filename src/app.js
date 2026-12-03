@@ -1,5 +1,5 @@
 const fullscreenButton=document.getElementById('fullscreenToggle');
-function updateFullscreenButton(active){if(!fullscreenButton)return;fullscreenButton.classList.toggle('active',Boolean(active));fullscreenButton.setAttribute('aria-label',active?'Keluar dari layar penuh':'Masuk mode layar penuh');fullscreenButton.title=active?'Keluar dari layar penuh (Esc)':'Layar penuh (F11)';const label=fullscreenButton.querySelector('.fullscreen-label');if(label)label.textContent=active?'Keluar layar penuh':'Layar penuh';}
+function updateFullscreenButton(active){if(!fullscreenButton)return;fullscreenButton.classList.toggle('active',Boolean(active));fullscreenButton.hidden=Boolean(active);fullscreenButton.setAttribute('aria-label',active?'Keluar dari layar penuh':'Masuk mode layar penuh');fullscreenButton.title=active?'Keluar dari layar penuh (Esc)':'Layar penuh (F11)';const label=fullscreenButton.querySelector('.fullscreen-label');if(label)label.textContent=active?'Keluar layar penuh':'Layar penuh';}
 if(fullscreenButton){fullscreenButton.addEventListener('click',async()=>{try{const active=await window.kaca.toggleFullscreen();updateFullscreenButton(active);}catch(e){console.error('Gagal mengubah mode layar penuh:',e);}});window.kaca.isFullscreen().then(updateFullscreenButton).catch(()=>{});window.kaca.onFullscreenChange(updateFullscreenButton);}
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let settings={};
 
@@ -836,7 +836,7 @@ async function renderSessionSettings(){
  $('#saveSessionSettings').insertAdjacentHTML('beforebegin',`<div class="panel kaca-session-print-options"><h3>Opsi Tambah Cetak & Cetak Otomatis</h3><p class="muted">Tentukan apakah pelanggan boleh memilih tambahan salinan pada slide Hasil. Cetak otomatis mengunci tombol cetak untuk menghindari pengulangan tanpa sengaja.</p><label class="frame-enable-check"><input id="additionalPrintEnabled" type="checkbox" ${settings.additionalPrintEnabled?'checked':''}><span>Aktifkan tombol Tambah Cetak di hasil akhir</span></label><div class="field"><label>Maksimum jumlah salinan yang dapat dipilih pelanggan</label><select id="additionalPrintMaxCopies">${[1,2,3,4,5,6,7,8,9,10,15,20].map(n=>`<option value="${n}" ${Number(settings.additionalPrintMaxCopies||5)===n?'selected':''}>${n} lembar</option>`).join('')}</select></div><label class="frame-enable-check"><input id="autoPrintEnabled" type="checkbox" ${settings.autoPrintEnabled?'checked':''}><span>Cetak otomatis saat slide Hasil Akhir tampil</span></label><p class="muted">Pada cetak otomatis, file dengan QR (jika diaktifkan) akan disiapkan dahulu. Tombol Cetak Hasil akan terkunci. Pastikan printer dipilih pada menu Printer & Kertas.</p></div>`);
  $('#autoPrintEnabled').onchange=()=>{if($('#autoPrintEnabled').checked){$('#additionalPrintEnabled').checked=false;$('#additionalPrintEnabled').disabled=true;}else $('#additionalPrintEnabled').disabled=false;};
  $('#autoPrintEnabled').onchange();
- $('#saveSessionSettings').onclick=async()=>{settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));const exitPin=$('#exitSessionPin').value.trim();if(exitPin&&!/^\\d{4,12}$/.test(exitPin)){$('#sessionSettingsNotice').textContent='PIN kembali ke Dasbor wajib 4–12 angka.';return;}settings.exitSessionPin=exitPin;settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
+ $('#saveSessionSettings').onclick=async()=>{settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));const exitPin=$('#exitSessionPin').value.trim();if(exitPin&&!/^\d{4,12}$/.test(exitPin)){$('#sessionSettingsNotice').textContent='PIN kembali ke Dasbor wajib 4–12 angka.';return;}settings.exitSessionPin=exitPin;settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
 }
 
 async function renderVideoCapture(){
@@ -962,7 +962,7 @@ async function renderVideoCapture(){
  const leave=()=>{stopTicker();stopPolling();try{$v('#videoReviewPlayer')?.pause();$v('#videoResultPlayer')?.pause();}catch{}return go('dashboard');};
  const exit=()=>{
   const pin=String(settings.exitSessionPin||'').trim();
-  if(!/^\\d{4,12}$/.test(pin)){status.textContent='Atur PIN kembali ke Dasbor di Pengaturan Sesi.';return;}
+  if(!/^\d{4,12}$/.test(pin)){status.textContent='Atur PIN kembali ke Dasbor di Pengaturan Sesi.';return;}
   const gate=document.createElement('div');gate.className='session-pin-overlay';
   gate.innerHTML=`<form class="session-pin-card"><h3>Kembali ke Dasbor Video</h3><p>Masukkan PIN operator.</p><input type="password" inputmode="numeric" required maxlength="12"><div class="actions"><button class="btn secondary" type="button" data-cancel>Batal</button><button class="btn" type="submit">Kembali</button></div><small class="pin-error"></small></form>`;
   document.body.appendChild(gate);
@@ -987,7 +987,7 @@ async function renderVideoCapture(){
  };
  $v('#flowExit').onclick=exit;$v('#videoExit').onclick=exit;
  const videoExitButton=$v('#flowExit');
- if(videoExitButton){videoExitButton.textContent='↩ Dasbor';videoExitButton.classList.add('kaca-operator-session-exit');root.appendChild(videoExitButton);}
+ if(videoExitButton){videoExitButton.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14 3v4H8a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h6v-4H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h6v4l8-6-8-6Z"/></svg>';videoExitButton.setAttribute('aria-label','Kembali ke Dasbor');videoExitButton.title='Kembali ke Dasbor';videoExitButton.classList.add('kaca-operator-session-exit');root.appendChild(videoExitButton);}
 
  const openVideoResult=()=>{
    const destination=$v('#videoFinishedResult');const url=videoUrl,videoKey=videoId;
@@ -1242,12 +1242,12 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    finally{cameraRecovery.disabled=false;cameraRecovery.textContent='Pulihkan Layanan Kamera (Tanpa Menutup Aplikasi)';}
  };
  hideFlowSlideLoading();}finally{btn.textContent='LANJUT';btn.disabled=!activeFrameList.length||!!session;}};$('#flowFrameNext').onclick=beginConfiguredPhotoSession;const photoExitButton=$('#flowExit');
- photoExitButton.textContent='↩ Dasbor';
+ photoExitButton.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14 3v4H8a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h6v-4H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h6v4l8-6-8-6Z"/></svg>';photoExitButton.setAttribute('aria-label','Kembali ke Dasbor');photoExitButton.title='Kembali ke Dasbor';
  photoExitButton.classList.add('kaca-operator-session-exit');
  root.appendChild(photoExitButton); // Keep button visible even when flow headers are hidden.
  photoExitButton.onclick=()=>{
    const configured=String(settings.exitSessionPin||'').trim();
-   if(!/^\\d{4,12}$/.test(configured)){
+   if(!/^\d{4,12}$/.test(configured)){
      alert('Atur PIN kembali ke Dasbor terlebih dahulu di Pengaturan Sesi.');
      return;
    }
