@@ -75,7 +75,7 @@ function dashboard(){
  <div class="dash-content"><div class="dash-brand" data-ui-part="brand"><h1>${esc(title)}</h1></div>${logo?`<img class="dash-logo dash-corner-logo" src="${logo}" alt="Logo dasbor">`:''}
  ${activeEvent()?`<div class="active-event-banner">EVENT AKTIF · ${esc(activeEvent().name)} · ${esc(activeEvent().date||'Tanpa tanggal')}</div>`:''}<section class="dash-camera-card" data-ui-part="preview"><div class="dash-camera-window"><img id="dashLivePreview" alt="Preview kamera live" style="display:none"><div class="dash-camera-placeholder" id="dashCameraPlaceholder"><span>◉</span><b>Menunggu kamera</b><small>Preview akan tampil saat kamera terdeteksi</small></div><span class="dash-camera-state" id="dashCameraState">MEMERIKSA KAMERA</span></div>
  <div class="dash-mode-actions" data-ui-part="actions">${settings.enablePhotoMode!==false?`<button class="dash-start" id="startPhotoSession"><span class="dash-mode-icon">📷</span><span>PHOTO</span></button>`:''}${settings.enableVideoMode!==false?`<button class="dash-start dash-video-start" id="startVideoSession"><span class="dash-mode-icon">🎥</span><span>VIDEO</span></button>`:''}</div></section></div>
- <section class="dash-gallery-section" data-ui-part="gallery"><div class="dash-gallery-track ${photos.length?'is-rolling':''}">${rolling}</div></section>
+ ${settings.dashboardGalleryVisible===false?'':`<section class="dash-gallery-section" data-ui-part="gallery"><div class="dash-gallery-track ${photos.length?'is-rolling':''}">${rolling}</div></section>`}
  </div>`;
 }
 async function renderAppearance(){
@@ -89,6 +89,7 @@ async function renderAppearance(){
  <div class="field"><label>Warna teks judul</label><input id="dashInkInput" type="color" value="${settings.dashboardInk||'#171717'}"></div>
  <div class="field"><label>Tema area pengaturan</label><select id="dashThemeInput"><option value="dark">Gelap</option><option value="light">Terang</option></select></div></div>
  <div class="dash-settings-actions"><button class="btn secondary" id="chooseDashLogo">Pilih Logo Dasbor</button><span id="dashLogoName" class="muted">${esc(settings.dashboardLogoName||'Logo belum dipilih')}</span><button class="btn secondary" id="chooseDashVideo">Pilih Video Latar</button><span id="dashVideoName" class="muted">${esc(settings.dashboardVideoName||'Belum ada video latar, upload sendiri')}</span><button class="btn secondary" id="chooseDashImage">Pilih Foto Latar</button><span id="dashImageName" class="muted">${esc(settings.dashboardImageName||'Foto latar belum dipilih')}</span><button class="btn secondary" id="removeDashBackground">Hapus Latar Foto/Video</button><button class="btn secondary" id="restoreDashBackground">Gunakan Latar Bawaan</button></div>
+ <label class="frame-enable-check"><input id="dashGalleryVisible" type="checkbox" ${settings.dashboardGalleryVisible!==false?'checked':''}> Tampilkan galeri thumbnail di dasbor awal</label>
  <div class="section-head"><h3>Galeri Thumbnail Dasbor</h3><span>${photos.length} foto dipilih · disarankan 5–15 foto</span></div>
  <div class="dash-gallery-manager">${photos.map((p,i)=>`<div class="dash-gallery-item"><img src="${p.url}" alt=""><span>${esc(p.name||'Foto '+(i+1))}</span><div><button data-photo-up="${i}" ${i===0?'disabled':''}>←</button><button data-photo-down="${i}" ${i===photos.length-1?'disabled':''}>→</button><button data-photo-remove="${i}" class="remove">Hapus</button></div></div>`).join('')||'<div class="empty">Belum ada foto galeri. Tambahkan foto yang ingin ditampilkan pada dasbor.</div>'}</div>
  <div class="actions"><button class="btn" id="addDashPhotos">＋ Tambahkan Foto</button><button class="btn" id="saveDashAppearance">Simpan Tampilan</button><button class="btn secondary" id="backDashboard">Kembali ke Dasbor</button></div><div class="notice" id="dashSettingsStatus">Foto akan ditampilkan dalam strip thumbnail bergerak di bagian bawah dasbor.</div></div>
@@ -117,7 +118,7 @@ async function renderAppearance(){
  $('#addDashPhotos').onclick=async()=>{const a=await window.kaca.chooseDashboardAssets('photos');if(a?.length){settings.dashboardPhotos=[...(settings.dashboardPhotos||[]),...a].slice(0,30);await renderAppearance();$('#dashSettingsStatus').textContent='Foto ditambahkan. Simpan Tampilan untuk menerapkan perubahan.';}};
  document.querySelectorAll('[data-photo-remove]').forEach(b=>b.onclick=async()=>{settings.dashboardPhotos.splice(Number(b.dataset.photoRemove),1);await renderAppearance();});
  document.querySelectorAll('[data-photo-up],[data-photo-down]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.photoUp??b.dataset.photoDown),j=b.hasAttribute('data-photo-up')?i-1:i+1;const a=settings.dashboardPhotos;[a[i],a[j]]=[a[j],a[i]];await renderAppearance();});
- $('#saveDashAppearance').onclick=async()=>{const pin=$('#dashPinInput').value.trim();if(settings.adminPinEnabled===true&&!/^\d{4,8}$/.test(pin)){alert('PIN aktif harus berisi 4–8 angka.');return;}settings.dashboardTitle=$('#dashTitleInput').value.trim()||'KACA Studio';settings.adminPin=pin;settings.dashboardAccent=$('#dashAccentInput').value;settings.dashboardSurface=$('#dashSurfaceInput').value;settings.dashboardInk=$('#dashInkInput').value;settings.dashboardTheme=$('#dashThemeInput').value;applyAppTheme();await saveScopedSettings();$('#dashSettingsStatus').textContent='Pengaturan tampilan berhasil disimpan.';};
+ $('#saveDashAppearance').onclick=async()=>{const pin=$('#dashPinInput').value.trim();if(settings.adminPinEnabled===true&&!/^\d{4,8}$/.test(pin)){alert('PIN aktif harus berisi 4–8 angka.');return;}settings.dashboardTitle=$('#dashTitleInput').value.trim()||'KACA Studio';settings.adminPin=pin;settings.dashboardAccent=$('#dashAccentInput').value;settings.dashboardSurface=$('#dashSurfaceInput').value;settings.dashboardInk=$('#dashInkInput').value;settings.dashboardTheme=$('#dashThemeInput').value;settings.dashboardGalleryVisible=$('#dashGalleryVisible').checked;applyAppTheme();await saveScopedSettings();$('#dashSettingsStatus').textContent='Pengaturan tampilan berhasil disimpan.';};
  const uiDefs={dashboard:[['brand','Logo & judul'],['preview','Layar preview'],['actions','Tombol Photo / Video'],['gallery','Galeri foto']],preview:[['header','Judul sesi'],['camera','Preview kamera'],['controls','Tombol pemotretan'],['gallery','Galeri foto sesi']],frame:[['header','Judul pemilihan frame'],['cards','Kartu frame'],['actions','Tombol lanjut']],filter:[['header','Judul filter'],['preview','Preview foto'],['cards','Kartu filter'],['actions','Tombol lanjut']],result:[['header','Judul hasil'],['photo','Foto hasil'],['actions','Tombol simpan / cetak']]};
  const uiDefault={dashboard:{brand:[12,8,76,8,'#d8b56a'],preview:[10,32,80,42,'#202024'],actions:[18,72,64,8,'#d23a2b'],gallery:[8,92,84,22,'#202024']},preview:{header:[8,5,84,12,'#d8b56a'],camera:[10,22,80,48,'#080809'],controls:[18,74,64,13,'#d23a2b'],gallery:[8,89,84,8,'#202024']},frame:{header:[8,5,84,12,'#d8b56a'],cards:[8,24,84,55,'#202024'],actions:[22,84,56,12,'#d23a2b']},filter:{header:[8,5,84,12,'#d8b56a'],preview:[8,22,100,60,'#080809'],cards:[60,24,100,55,'#202024'],actions:[22,84,56,12,'#d23a2b']},result:{header:[8,5,84,12,'#d8b56a'],photo:[20,20,100,58,'#080809'],actions:[8,82,84,13,'#d23a2b']}};
  let uiScreen='dashboard',uiSelected='preview';settings.uiDesigner=settings.uiDesigner||{};let uiDesignerDraft=JSON.parse(JSON.stringify(settings.uiDesignerApplied||{}));
@@ -329,6 +330,10 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
   'Gateway Fonnte — Tanpa WhatsApp Cloud API langsung':'sharing',
   'Diagnostik Koneksi Fonnte':'sharing',
   'Pengaturan Kamera':'camera',
+  'Teks Foto Cetak':'storage',
+  'PIN Menu Pengaturan':'storage',
+  'PIN Galeri Operator':'storage',
+  'Auto Run Windows':'storage',
   'Kualitas Foto, Video & Cetakan':'camera',
   'Orientasi & Flip Kamera':'camera',
   'Pengaturan Kualitas Live Preview':'camera',
@@ -773,6 +778,14 @@ async function renderGeneralSettings(){
   };
   void refreshCloudMedia();
   mountKacaSoundSettings();
+  const autoRunPanel=document.createElement('section');
+  autoRunPanel.className='panel';
+  autoRunPanel.dataset.settingsGroup='storage';
+  autoRunPanel.innerHTML=`<h3>Auto Run Windows</h3><p class="muted">Jalankan KACA.ID otomatis ketika pengguna masuk Windows setelah laptop dinyalakan. Pengaturan hanya berlaku untuk pengguna Windows ini.</p><label class="frame-enable-check"><input id="kacaAutoRunToggle" type="checkbox"> Aktifkan KACA.ID otomatis saat login Windows</label><button type="button" class="btn" id="kacaSaveAutoRun">Simpan Auto Run</button><div class="notice" id="kacaAutoRunStatus">Memeriksa pengaturan startup Windows…</div>`;
+  $('#content').prepend(autoRunPanel);
+  const autoInput=autoRunPanel.querySelector('#kacaAutoRunToggle'),autoStatus=autoRunPanel.querySelector('#kacaAutoRunStatus');
+  void window.kaca.readAutoRun().then(state=>{if(!autoInput.isConnected)return;autoInput.disabled=!state.supported;autoInput.checked=!!state.enabled;autoStatus.textContent=state.supported?'Auto Run '+(state.enabled?'aktif':'nonaktif')+' untuk pengguna Windows ini.':'Auto Run hanya dapat diatur di installer Windows.';}).catch(e=>{autoStatus.textContent='Gagal membaca Auto Run: '+e.message;});
+  autoRunPanel.querySelector('#kacaSaveAutoRun').onclick=async()=>{const btn=autoRunPanel.querySelector('#kacaSaveAutoRun');btn.disabled=true;try{const state=await window.kaca.setAutoRun(autoInput.checked);autoInput.checked=!!state.enabled;autoStatus.textContent='Berhasil: Auto Run '+(state.enabled?'aktif':'nonaktif')+'.';}catch(e){autoStatus.textContent='Auto Run gagal disimpan: '+e.message;}finally{btn.disabled=false;}};
   mountGeneralSettingsSubmenus(autoOpenCameraSettings);
 
 }
