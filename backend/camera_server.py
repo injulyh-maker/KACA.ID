@@ -1605,6 +1605,11 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
             if candidate is not None:
                 image=candidate
                 if name!=edited_name:
+                    # Reapply the chosen filter when recovering from a missing
+                    # edited JPEG; never silently print an unfiltered original.
+                    chosen_filter=session.get('filter')
+                    if chosen_filter:
+                        image=apply_filter(image,chosen_filter)
                     print('[SESSION_RENDER_SOURCE_FALLBACK]',session['id'],original_name,flush=True)
                 break
         if image is None:
