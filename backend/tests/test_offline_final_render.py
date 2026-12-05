@@ -66,5 +66,28 @@ class OfflineFinalRenderTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(server.compose_output(self.session,[1],mark_finished=False)))
 
 
+    def test_png_cache_is_reused_and_invalidated(self):
+        fid='abcdef123456'
+        path=self.frame_dir/(fid+'.png')
+        cv2.imwrite(str(path),np.full((40,60,4),120,dtype=np.uint8))
+        first=server._cached_frame_png(fid)
+        second=server._cached_frame_png(fid)
+        self.assertIs(first,second)
+        self.assertFalse(first.flags.writeable)
+        cv2.imwrite(str(path),np.full((45,65,4),180,dtype=np.uint8))
+        changed=server._cached_frame_png(fid)
+        self.assertIsNot(first,changed)
+        self.assertEqual(changed.shape[:2],(45,65))
+
+    def test_filter_is_not_recomputed_for_identical_source(self):
+        cv2.imwrite(str(self.folder/'original_1.jpg'),np.full((50,70,3),125,dtype=np.uint8))
+        self.session['filter']='sepia'
+        with patch.object(server,'apply_filter',wraps=server.apply_filter) as filtered:
+            server._apply_session_filter_cached(self.session,self.sid,'sepia')
+            server._apply_session_filter_cached(self.session,self.sid,'sepia')
+            self.assertEqual(filtered.call_count,1)
+        self.assertTrue((self.folder/'edited_1.jpg').is_file())
+
+
 if __name__=='__main__':
     unittest.main()
