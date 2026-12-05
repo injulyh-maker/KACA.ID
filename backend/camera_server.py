@@ -1479,7 +1479,8 @@ def _blend_frame_png(canvas, session):
     if not re.match(r'^[a-f0-9]{12,32}$', str(frame_id)): return canvas
     overlay = cv2.imread(os.path.join(FRAMES_DIR, frame_id + '.png'), cv2.IMREAD_UNCHANGED)
     if overlay is None: return canvas
-    if overlay.shape[2] == 3: overlay = cv2.cvtColor(overlay, cv2.COLOR_BGR2BGRA)
+    if overlay.ndim == 2: overlay = cv2.cvtColor(overlay, cv2.COLOR_GRAY2BGRA)
+    elif overlay.shape[2] == 3: overlay = cv2.cvtColor(overlay, cv2.COLOR_BGR2BGRA)
     # Never stretch a frame PNG: fit it inside the print canvas and retain its native ratio.
     ch, cw = canvas.shape[:2]
     fh, fw = overlay.shape[:2]
@@ -1592,14 +1593,30 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
     for nx,ny,nw,nh,source_index in slots:
         if not photos: continue
         photo = photos[min(max(0,source_index),len(photos)-1)]
-        image=cv2.imread(os.path.join(SESSIONS_DIR,session['id'],photo['edited']))
-        if image is None: continue
-        x,y,cw,ch=int(nx*W),int(ny*H),max(1,int(nw*W)),max(1,int(nh*H))
-        # Fill each manually positioned slot; crop excess to preserve its exact shape.
-        scale=max(cw/image.shape[1],ch/image.shape[0]); rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
+        # The original is always retained locally; never depend on an upload or
+        # a missing intermediate edited JPEG when composing an offline print.
+        folder=os.path.join(SESSIONS_DIR,session['id'])
+        edited_name=photo.get('edited') or ''
+        original_name=photo.get('original') or ''
+        image=None
+        for name in (edited_name, original_name):
+            if not name or os.path.basename(name)!=name: continue
+            candidate=cv2.imread(os.path.join(folder,name))
+            if candidate is not None:
+                image=candidate
+                if name!=edited_name:
+                    print('[SESSION_RENDER_SOURCE_FALLBACK]',session['id'],original_name,flush=True)
+                break
+        if image is None:
+            raise FileNotFoundError('Foto sumber untuk slot '+str(source_index+1)+' tidak dapat dibaca (edited/original).')
+        # Clip user-defined slots to the canvas before allocating a resize.
+        x=max(0,min(W-1,int(nx*W))); y=max(0,min(H-1,int(ny*H)))
+        cw=max(1,min(W-x,int(nw*W))); ch=max(1,min(H-y,int(nh*H)))
+        scale=max(cw/image.shape[1],ch/image.shape[0])
+        rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
         resized=cv2.resize(image,(rw,rh),interpolation=cv2.INTER_AREA)
         ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
-        canvas[y:min(H,y+ch),x:min(W,x+cw)] = resized[oy:oy+min(ch,H-y),ox:ox+min(cw,W-x)]
+        canvas[y:y+ch,x:x+cw] = resized[oy:oy+ch,ox:ox+cw]
     _blend_frame_png(canvas,session)
     # Customer-facing fallback only: store the photo+frame WITHOUT any text.
     # Never give this image to the print queue or upload it as the final JPG.
@@ -1618,11 +1635,24 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         raise RuntimeError('Teks foto belum tergambar; hasil tidak boleh ditandai siap cetak.')
     # Session QR is rendered only in the result UI; never burn it into customer photo files.
     out=os.path.join(SESSIONS_DIR,session['id'],'output.jpg')
-    if not cv2.imwrite(out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),int((session.get('settings',{}) or {}).get('jpegQuality',100))]): raise RuntimeError('Gagal menyimpan hasil komposisi.')
+    # Only publish a completely written final JPG. Windows spooler must never
+    # race with a half-written file; this is strictly local/offline processing.
+    temp_out=out+'.rendering.jpg'
+    quality=max(60,min(100,int((session.get('settings',{}) or {}).get('jpegQuality',100))))
     try:
-        from PIL import Image
-        im=Image.open(out); im.save(out,format='JPEG',quality=int((session.get('settings',{}) or {}).get('jpegQuality',100)),dpi=(int((session.get('settings',{}) or {}).get('print_dpi',300)),int((session.get('settings',{}) or {}).get('print_dpi',300))))
-    except Exception as dpi_exc: print('[JPEG_DPI_METADATA]',repr(dpi_exc),flush=True)
+        if not cv2.imwrite(temp_out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),quality]):
+            raise RuntimeError('Gagal menyimpan hasil komposisi JPG final.')
+        try:
+            from PIL import Image
+            with Image.open(temp_out) as im:
+                im.save(temp_out,format='JPEG',quality=quality,dpi=(int((session.get('settings',{}) or {}).get('print_dpi',300)),)*2)
+        except Exception as dpi_exc:
+            print('[JPEG_DPI_METADATA]',repr(dpi_exc),flush=True)
+        if os.path.getsize(temp_out)<=0:
+            raise RuntimeError('File JPG final kosong.')
+        os.replace(temp_out,out)
+    finally:
+        if os.path.isfile(temp_out): os.unlink(temp_out)
     session['output']='output.jpg'
     if mark_finished:
         session['status']='finished'; session['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
@@ -4943,6 +4973,8 @@ class Handler(BaseHTTPRequestHandler):
                 manifest.get('print_still_ready') or
                 (manifest.get('status')=='finished' and manifest.get('render_status')=='ready')
             ))
+            if manifest and manifest.get('render_status')=='error' and not manifest.get('print_still_ready'):
+                return self.send_json({'ok':False,'error':'Render JPG final gagal: '+str(manifest.get('render_error') or 'periksa log sesi'), 'retryable':False},400)
             if not final_jpg_ready or not os.path.isfile(image_path):
                 return self.send_json({'ok':False,'error':'JPG final belum siap; antrean cetak menunggu render hasil akhir.','retryable':True},409)
             if manifest.get('print_text') and not manifest.get('print_text_rendered'):
