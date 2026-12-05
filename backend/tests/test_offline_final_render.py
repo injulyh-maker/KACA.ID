@@ -91,7 +91,7 @@ class OfflineFinalRenderTests(unittest.TestCase):
     def test_twenty_offline_sessions_without_network(self):
         """Synthetic lifecycle smoke test; does not replace Windows hardware QA."""
         image=np.full((70,100,3),(55,110,185),dtype=np.uint8)
-        with patch.object(server,'_output_dimensions',return_value=(300,200)), \\
+        with patch.object(server,'_output_dimensions',return_value=(300,200)), \
              patch.object(server,'_preferred_share_url',side_effect=AssertionError('network dependency')):
             for number in range(20):
                 sid='offline-batch-%04d'%number
