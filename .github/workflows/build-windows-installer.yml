@@ -88,6 +88,7 @@ jobs:
           ./runtime/python/python.exe -I -m py_compile backend/camera_server.py
           ./runtime/python/python.exe -I backend/tests/test_print_queue.py
           ./runtime/python/python.exe -I backend/tests/test_print_queue_http.py
+          ./runtime/python/python.exe -I backend/tests/test_offline_final_render.py
           ./runtime/python/python.exe -I backend/tests/test_camera_lifecycle_http.py
           ./runtime/python/python.exe -I backend/tests/test_operator_session_cancel_http.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py

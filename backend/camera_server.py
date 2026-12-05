@@ -110,6 +110,71 @@ video_test_height = 0
 video_test_passed = False
 render_jobs = {}
 render_jobs_lock = threading.RLock()
+# Bound CPU-heavy rendering and cache immutable PNG decodes within 48 MiB.
+render_heavy_limit = threading.BoundedSemaphore(2)
+frame_decode_lock = threading.RLock()
+frame_decode_cache = {}
+frame_decode_cache_bytes = 0
+FRAME_DECODE_CACHE_LIMIT = 48 * 1024 * 1024
+filter_render_cache = {}
+filter_render_lock = threading.RLock()
+
+def _cached_frame_png(frame_id):
+    """Invalidate on file changes; return read-only decoded PNG for local operations."""
+    global frame_decode_cache_bytes
+    if not frame_id or not re.fullmatch(r'[a-f0-9]{12,32}', str(frame_id)):
+        return None
+    path=os.path.join(FRAMES_DIR,str(frame_id)+'.png')
+    try: info=os.stat(path)
+    except OSError: return None
+    key=(path,info.st_mtime_ns,info.st_size)
+    with frame_decode_lock:
+        entry=frame_decode_cache.get(key)
+        if entry is not None:return entry
+    decoded=cv2.imread(path,cv2.IMREAD_UNCHANGED)
+    if decoded is None:return None
+    decoded.setflags(write=False)
+    amount=int(decoded.nbytes)
+    if amount>FRAME_DECODE_CACHE_LIMIT:return decoded
+    with frame_decode_lock:
+        for old in list(frame_decode_cache):
+            if old[0]==path and old!=key:
+                frame_decode_cache_bytes-=frame_decode_cache.pop(old).nbytes
+        while frame_decode_cache and frame_decode_cache_bytes+amount>FRAME_DECODE_CACHE_LIMIT:
+            oldest=next(iter(frame_decode_cache))
+            frame_decode_cache_bytes-=frame_decode_cache.pop(oldest).nbytes
+        if key not in frame_decode_cache:
+            frame_decode_cache[key]=decoded
+            frame_decode_cache_bytes+=amount
+        return frame_decode_cache[key]
+
+def _apply_session_filter_cached(snapshot, session_id, filter_name):
+    """Reapply filter only when original, choice, or edited result has changed."""
+    if not filter_name:return
+    for photo in snapshot.get('photos',[]):
+        original_path=os.path.join(SESSIONS_DIR,session_id,photo.get('original',''))
+        edited_path=os.path.join(SESSIONS_DIR,session_id,photo.get('edited',''))
+        stat=os.stat(original_path)
+        signature=(original_path,stat.st_mtime_ns,stat.st_size,str(filter_name))
+        with filter_render_lock:
+            valid=(filter_render_cache.get(edited_path)==signature and os.path.isfile(edited_path))
+        if valid:continue
+        original=cv2.imread(original_path)
+        if original is None:
+            raise FileNotFoundError('Foto asli tidak terbaca: '+os.path.basename(original_path))
+        rendered=apply_filter(original,filter_name)
+        tmp=edited_path+'.filter.jpg'
+        try:
+            quality=max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))
+            if not cv2.imwrite(tmp,rendered,[int(cv2.IMWRITE_JPEG_QUALITY),quality]):
+                raise OSError('Tidak dapat menyimpan hasil filter')
+            os.replace(tmp,edited_path)
+        finally:
+            if os.path.isfile(tmp):os.unlink(tmp)
+        with filter_render_lock:
+            if len(filter_render_cache)>=256:filter_render_cache.clear()
+            filter_render_cache[edited_path]=signature
+
 # Serialize primary USB/DirectShow camera lifecycle. Do not block HTTP worker
 # threads on a second open while a camera driver may already be stalled.
 primary_camera_operation_lock = threading.Lock()
@@ -1345,7 +1410,7 @@ def _layout_slots(session, count, W, H):
     # from the paper canvas, map slot coordinates into the exact same centered fit box.
     frame_id = session.get('frame_id') or session.get('settings', {}).get('frame_id')
     if frame_id and re.match(r'^[a-f0-9]{12,32}$', str(frame_id)):
-        overlay = cv2.imread(os.path.join(FRAMES_DIR, str(frame_id) + '.png'), cv2.IMREAD_UNCHANGED)
+        overlay = _cached_frame_png(frame_id)
         if overlay is not None and overlay.shape[1] > 0 and overlay.shape[0] > 0:
             fh, fw = overlay.shape[:2]
             scale = min(W / float(fw), H / float(fh))
@@ -1477,9 +1542,10 @@ def _blend_frame_png(canvas, session):
     frame_id = session.get('frame_id') or session.get('settings', {}).get('frame_id')
     if not frame_id: return canvas
     if not re.match(r'^[a-f0-9]{12,32}$', str(frame_id)): return canvas
-    overlay = cv2.imread(os.path.join(FRAMES_DIR, frame_id + '.png'), cv2.IMREAD_UNCHANGED)
+    overlay = _cached_frame_png(frame_id)
     if overlay is None: return canvas
-    if overlay.shape[2] == 3: overlay = cv2.cvtColor(overlay, cv2.COLOR_BGR2BGRA)
+    if overlay.ndim == 2: overlay = cv2.cvtColor(overlay, cv2.COLOR_GRAY2BGRA)
+    elif overlay.shape[2] == 3: overlay = cv2.cvtColor(overlay, cv2.COLOR_BGR2BGRA)
     # Never stretch a frame PNG: fit it inside the print canvas and retain its native ratio.
     ch, cw = canvas.shape[:2]
     fh, fw = overlay.shape[:2]
@@ -1509,7 +1575,7 @@ def _output_dimensions(session, default_width, default_height, dpi_override=None
             pass
     frame_id = session.get('frame_id') or settings.get('frame_id')
     if frame_id and re.match(r'^[a-f0-9]{12,32}$', str(frame_id)):
-        overlay = cv2.imread(os.path.join(FRAMES_DIR, str(frame_id) + '.png'), cv2.IMREAD_UNCHANGED)
+        overlay = _cached_frame_png(frame_id)
         if overlay is not None and overlay.shape[1] > 0 and overlay.shape[0] > 0:
             # A frame PNG may choose 4R orientation, but the physical size stays 4 x 6 in.
             return (4*dpi, 6*dpi) if overlay.shape[0] > overlay.shape[1] else (6*dpi, 4*dpi)
@@ -1592,14 +1658,35 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
     for nx,ny,nw,nh,source_index in slots:
         if not photos: continue
         photo = photos[min(max(0,source_index),len(photos)-1)]
-        image=cv2.imread(os.path.join(SESSIONS_DIR,session['id'],photo['edited']))
-        if image is None: continue
-        x,y,cw,ch=int(nx*W),int(ny*H),max(1,int(nw*W)),max(1,int(nh*H))
-        # Fill each manually positioned slot; crop excess to preserve its exact shape.
-        scale=max(cw/image.shape[1],ch/image.shape[0]); rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
+        # The original is always retained locally; never depend on an upload or
+        # a missing intermediate edited JPEG when composing an offline print.
+        folder=os.path.join(SESSIONS_DIR,session['id'])
+        edited_name=photo.get('edited') or ''
+        original_name=photo.get('original') or ''
+        image=None
+        for name in (edited_name, original_name):
+            if not name or os.path.basename(name)!=name: continue
+            candidate=cv2.imread(os.path.join(folder,name))
+            if candidate is not None:
+                image=candidate
+                if name!=edited_name:
+                    # Reapply the chosen filter when recovering from a missing
+                    # edited JPEG; never silently print an unfiltered original.
+                    chosen_filter=session.get('filter')
+                    if chosen_filter:
+                        image=apply_filter(image,chosen_filter)
+                    print('[SESSION_RENDER_SOURCE_FALLBACK]',session['id'],original_name,flush=True)
+                break
+        if image is None:
+            raise FileNotFoundError('Foto sumber untuk slot '+str(source_index+1)+' tidak dapat dibaca (edited/original).')
+        # Clip user-defined slots to the canvas before allocating a resize.
+        x=max(0,min(W-1,int(nx*W))); y=max(0,min(H-1,int(ny*H)))
+        cw=max(1,min(W-x,int(nw*W))); ch=max(1,min(H-y,int(nh*H)))
+        scale=max(cw/image.shape[1],ch/image.shape[0])
+        rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
         resized=cv2.resize(image,(rw,rh),interpolation=cv2.INTER_AREA)
         ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
-        canvas[y:min(H,y+ch),x:min(W,x+cw)] = resized[oy:oy+min(ch,H-y),ox:ox+min(cw,W-x)]
+        canvas[y:y+ch,x:x+cw] = resized[oy:oy+ch,ox:ox+cw]
     _blend_frame_png(canvas,session)
     # Customer-facing fallback only: store the photo+frame WITHOUT any text.
     # Never give this image to the print queue or upload it as the final JPG.
@@ -1618,11 +1705,24 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         raise RuntimeError('Teks foto belum tergambar; hasil tidak boleh ditandai siap cetak.')
     # Session QR is rendered only in the result UI; never burn it into customer photo files.
     out=os.path.join(SESSIONS_DIR,session['id'],'output.jpg')
-    if not cv2.imwrite(out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),int((session.get('settings',{}) or {}).get('jpegQuality',100))]): raise RuntimeError('Gagal menyimpan hasil komposisi.')
+    # Only publish a completely written final JPG. Windows spooler must never
+    # race with a half-written file; this is strictly local/offline processing.
+    temp_out=out+'.rendering.jpg'
+    quality=max(60,min(100,int((session.get('settings',{}) or {}).get('jpegQuality',100))))
     try:
-        from PIL import Image
-        im=Image.open(out); im.save(out,format='JPEG',quality=int((session.get('settings',{}) or {}).get('jpegQuality',100)),dpi=(int((session.get('settings',{}) or {}).get('print_dpi',300)),int((session.get('settings',{}) or {}).get('print_dpi',300))))
-    except Exception as dpi_exc: print('[JPEG_DPI_METADATA]',repr(dpi_exc),flush=True)
+        if not cv2.imwrite(temp_out,canvas,[int(cv2.IMWRITE_JPEG_QUALITY),quality]):
+            raise RuntimeError('Gagal menyimpan hasil komposisi JPG final.')
+        try:
+            from PIL import Image
+            with Image.open(temp_out) as im:
+                im.save(temp_out,format='JPEG',quality=quality,dpi=(int((session.get('settings',{}) or {}).get('print_dpi',300)),)*2)
+        except Exception as dpi_exc:
+            print('[JPEG_DPI_METADATA]',repr(dpi_exc),flush=True)
+        if os.path.getsize(temp_out)<=0:
+            raise RuntimeError('File JPG final kosong.')
+        os.replace(temp_out,out)
+    finally:
+        if os.path.isfile(temp_out): os.unlink(temp_out)
     session['output']='output.jpg'
     if mark_finished:
         session['status']='finished'; session['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
@@ -2434,15 +2534,17 @@ def _render_session_worker(session_id):
             version=job['version']
             finish_requested=bool(job.get('finish_requested'))
         try:
-            filter_name=snapshot.get('filter')
-            if filter_name:
-                for photo in snapshot.get('photos',[]):
-                    original_path=os.path.join(SESSIONS_DIR,session_id,photo.get('original',''))
-                    edited_path=os.path.join(SESSIONS_DIR,session_id,photo.get('edited',''))
-                    original_image=cv2.imread(original_path)
-                    if original_image is not None:
-                        cv2.imwrite(edited_path,apply_filter(original_image,filter_name),[int(cv2.IMWRITE_JPEG_QUALITY),max(60,min(100,int((snapshot.get('settings',{}) or {}).get('jpeg_quality',100) or 100)))])
-            compose_output(snapshot,selected or None,mark_finished=False)
+            # Local JPG is top priority: neither network nor Live/GIF gates it.
+            for attempt in range(2):
+                try:
+                    with render_heavy_limit:
+                        _apply_session_filter_cached(snapshot,session_id,snapshot.get('filter'))
+                        compose_output(snapshot,selected or None,mark_finished=False)
+                    break
+                except (OSError, cv2.error) as transient:
+                    if attempt:raise
+                    print('[SESSION_RENDER_LOCAL_RETRY]',session_id,repr(transient),flush=True)
+                    time.sleep(0.25)
             snapshot['render_revision']=str(time.time_ns())
             # Commit the FINAL still separately from slower Live Photo/GIF work.
             # The print worker may start as soon as the exact text/frame revision
@@ -2469,9 +2571,11 @@ def _render_session_worker(session_id):
                 continue
             by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
             selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
-            live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
-            live_preview=snapshot.get('live_output_preview') if live_output else None
-            gif_file=create_session_gif(snapshot)
+            # Expensive media work comes only after final JPG has been committed.
+            with render_heavy_limit:
+                live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
+                live_preview=snapshot.get('live_output_preview') if live_output else None
+                gif_file=create_session_gif(snapshot)
             # Keep per-shot source clips while the customer is still on the filter
             # slide: changing the filter or selected photos must be renderable again.
             snapshot['live_output']=live_output
@@ -4943,6 +5047,8 @@ class Handler(BaseHTTPRequestHandler):
                 manifest.get('print_still_ready') or
                 (manifest.get('status')=='finished' and manifest.get('render_status')=='ready')
             ))
+            if manifest and manifest.get('render_status')=='error' and not manifest.get('print_still_ready'):
+                return self.send_json({'ok':False,'error':'Render JPG final gagal: '+str(manifest.get('render_error') or 'periksa log sesi'), 'retryable':False},400)
             if not final_jpg_ready or not os.path.isfile(image_path):
                 return self.send_json({'ok':False,'error':'JPG final belum siap; antrean cetak menunggu render hasil akhir.','retryable':True},409)
             if manifest.get('print_text') and not manifest.get('print_text_rendered'):
