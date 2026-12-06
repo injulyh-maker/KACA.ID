@@ -68,6 +68,7 @@ jobs:
           node tests/camera_recovery_customer_flow_test.js
           node tests/self_healing_watchdog_contract_test.js
           node tests/dashboard_transition_recovery_contract_test.js
+          node tests/saved_camera_autoreconnect_voucher_contract_test.js
           node tests/customer_frame_slot_retake_regression_test.js
           node tests/filter_text_print_pipeline_test.js
           node tests/stability_self_recovery_contract_test.js
