@@ -2746,6 +2746,24 @@ function kacaDashboardPrepared(){
  return !!($('#content')?.querySelector('.studio-dashboard')&&$('#content')?.querySelector('#adminHome')&&$('#content')?.querySelector('.dash-mode-actions'));
 }
 
+// Last-resort recovery for an admin menu whose async renderer never settles.
+// Equivalent to the operator's successful "Reload Tampilan Penuh", but only
+// when the backend confirms no live customer session. Rate-limited across reloads.
+async function kacaSafelyHealFrozenAdminMenu(page,request,work){
+ if(!work||work.settled||request!==kacaMenuRequest||window.kacaCurrentMenu!==page||
+    kacaMenuUserEdited||document.body.classList.contains('photo-session-mode'))return;
+ let prev=0;try{prev=Number(sessionStorage.getItem('kaca.admin-reload-last')||0);}catch{}
+ if(Date.now()-prev<600000)return;
+ const active=await Promise.race([
+   api('/api/session/active').catch(()=>null),
+   new Promise(resolve=>setTimeout(()=>resolve(null),2500))
+ ]);
+ if(!active||active.ok!==true||active.active)return;
+ if(request!==kacaMenuRequest||work.settled||kacaMenuUserEdited)return;
+ try{sessionStorage.setItem('kaca.admin-reload-last',String(Date.now()));}catch{}
+ console.warn('[KACA_ADMIN_RENDERER_SELF_HEAL]',page,'resetting stuck UI only, print queue remains local');
+ window.location.reload();
+}
 async function go(page,{autoRecovered=false}={}){
  if(page!=='dashboard'&&kacaDashboardTransition)kacaDashboardTransitionFinish();
  const returnToDashboard=page==='dashboard'&&window.kacaCurrentMenu!=='dashboard';
@@ -2790,6 +2808,7 @@ async function go(page,{autoRecovered=false}={}){
         try{window.kaca?.reportRendererError?.({level:'menu-timeout',message:page+' '+lastFailure});}catch{}
         // An old request may recover after the timeout. Observe it and heal
         // the page without a full Electron restart or a concurrent DOM writer.
+        setTimeout(()=>{void kacaSafelyHealFrozenAdminMenu(page,request,work);},9000);
         void renderPromise.then(async settled=>{
           if(request!==kacaMenuRequest||window.kacaCurrentMenu!==page)return;
           if(settled.ok){
