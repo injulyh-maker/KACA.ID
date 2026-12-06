@@ -3,14 +3,26 @@ param()
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$installer = Join-Path $root 'dist\KACA-ID-Setup-0.9.105-x64.exe'
+$version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
+$installerName = "KACA-ID-Setup-$version-x64.exe"
+$installer = Join-Path $root ("dist\" + $installerName)
 $unpacked = Join-Path $root 'dist\win-unpacked'
 $python = Join-Path $unpacked 'resources\python\python.exe'
 $vc = Join-Path $unpacked 'resources\vc_redist.x64.exe'
 $manifest = Join-Path $unpacked 'resources\runtime-build-complete.json'
 $cameraServer = Join-Path $unpacked 'resources\app\backend\camera_server.py'
-foreach ($file in @($installer, $python, $vc, $manifest, $cameraServer)) {
+$buildInfoFile = Join-Path $unpacked 'resources\app\build\build-info.json'
+$installedPackageFile = Join-Path $unpacked 'resources\app\package.json'
+foreach ($file in @($installer, $python, $vc, $manifest, $cameraServer, $buildInfoFile, $installedPackageFile)) {
     if (!(Test-Path $file)) { throw "Windows release tidak lengkap: $file" }
+}
+$installedVersion = (Get-Content $installedPackageFile -Raw | ConvertFrom-Json).version
+$buildInfo = Get-Content $buildInfoFile -Raw | ConvertFrom-Json
+if ($installedVersion -ne $version -or $buildInfo.version -ne $version) {
+    throw "Installed application version does not match build version"
+}
+if ($env:GITHUB_SHA -and $buildInfo.source_sha -ne $env:GITHUB_SHA) {
+    throw "Installed application source SHA differs from build commit"
 }
 $vcSignature=Get-AuthenticodeSignature -FilePath $vc
 if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft') {
@@ -55,7 +67,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Bundled Python gagal menjalankan OpenCV dalam 
 & $python -I -m py_compile $cameraServer
 if ($LASTEXITCODE -ne 0) { throw 'Backend Python gagal preflight syntax.' }
 $hash=(Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
-"$hash  KACA-ID-Setup-0.9.105-x64.exe" | Set-Content -Encoding Ascii "$installer.sha256"
+"$hash  $installerName" | Set-Content -Encoding Ascii "$installer.sha256"
 Write-Host "[OK] Windows installer siap, $([Math]::Round($exeSize/1MB,1)) MB" -ForegroundColor Green
 Write-Host "[OK] Python 3.12, OpenCV, VC++ offline, serta manifest tersedia."
 Write-Host "[OK] SHA256: $hash"
