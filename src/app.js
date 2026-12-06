@@ -2110,13 +2110,14 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
    }finally{frameLoadRunning=false;}
  };
  if(flowFrames.loadError){
+   const recoveryGeneration=navigationGeneration;
    showFlowSlideLoading(0);
    const overlay=$('#flowSlideLoading');
    const spinner=overlay?.querySelector('.flow-slide-loading-spinner');
    if(spinner)spinner.style.display='none'; // An error is not infinite progress.
    if(frameLoadingLabel)frameLoadingLabel.textContent='Daftar frame belum dapat dibaca. Pemulihan koneksi lokal berjalan otomatis. '+flowFrames.loadError;
    const retryNow=async()=>{
-     if(root!==$('#content')||session||retryNow.busy)return;
+     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration||retryNow.busy)return;
      retryNow.busy=true;
      try{
        const probe=await kacaReadSessionFramesOnce(4500);
@@ -2131,7 +2132,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
    };
    // Poll only on the failed entry screen. Never restart backend or an active photo session.
    const recoveryTimer=setInterval(()=>{
-     if(root!==$('#content')||session){clearInterval(recoveryTimer);return;}
+     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration){clearInterval(recoveryTimer);return;}
      void retryNow();
    },5000);
    if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Periksa Lagi Sekarang';frameRetry.onclick=()=>void retryNow();}
