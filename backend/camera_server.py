@@ -2722,7 +2722,7 @@ def recover_failed_local_renders_once(limit=10):
             attempts=int(manifest.get('render_recovery_attempts') or 0)
             if attempts>=2:continue
             with session_lock:
-                if active_session and active_session.get('id')==sid:continue
+                if active_session and active_session.get('status')=='active':continue
             with render_jobs_lock:
                 if sid in render_jobs:continue
             selected=manifest.get('selected_photo_numbers') or [p.get('number') for p in manifest.get('photos',[])]
