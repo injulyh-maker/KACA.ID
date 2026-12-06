@@ -1004,6 +1004,32 @@ async function renderVideoCapture(){
  try{const hasTransactions=settings.enableVoucherPayment!==false||settings.enableQrisPayment!==false;root.classList.toggle('skip-transaction',!hasTransactions);if(hasTransactions){setStage(1);hideLoading();}else await showVideoFrameStep();}catch(e){showLoading('Gagal memuat frame: '+e.message);$v('#videoRetryFrames').hidden=false;}
 }
 
+// Recover transient local backend stalls without restarting Electron or touching an active session.
+async function kacaReadSessionFramesOnce(timeoutMs=6500){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const r=await fetch('http://127.0.0.1:8765/api/frames',{signal:controller.signal,cache:'no-store',headers:{Accept:'application/json'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const data=await r.json();
+  if(!data?.ok||!Array.isArray(data.frames))throw new Error('Daftar frame backend tidak valid.');
+  return data;
+ }finally{clearTimeout(timer);}
+}
+async function kacaReadSessionFramesWithRetry(attempts=3){
+ let error=null;
+ for(let i=0;i<attempts;i++){
+  try{return await kacaReadSessionFramesOnce();}
+  catch(err){
+   error=err;
+   console.warn('[KACA_FRAME_CATALOG_RETRY]',i+1,err.message);
+   try{window.kaca?.reportRendererError?.({level:'frame-list-retry',message:'attempt='+(i+1)+' error='+err.message});}catch{}
+   if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,750*(i+1)));
+  }
+ }
+ throw new Error('Layanan frame lokal belum merespons: '+String(error?.message||error));
+}
+
 async function renderCapture(){
  const mode=settings.sessionMode||'fixed_count';const frameSlots=Number(settings.frameSlots||4);const durationMinutes=Number(settings.sessionDurationMinutes||5);
  $('#content').innerHTML=`<div class="capture-grid"><div class="panel"><div class="eyebrow2">KACA.ID / CAPTURE STUDIO</div><h3>Sesi Pemotretan</h3><div class="capture-preview" id="capturePreview" style="--preview-button-color:${settings.boothButtonColor||settings.accentColor||'#d8b56a'};--preview-button-opacity:${Math.max(10,Math.min(100,Number(settings.boothButtonOpacity??88)))/100};--preview-button-scale:${Math.max(70,Math.min(140,Number(settings.boothButtonScale??100)))/100}"><img id="captureLive" alt="Live webcam"><div id="captureNoVideo">Live preview belum tersedia. Aktifkan kamera di menu Perangkat.</div><div id="countOverlay" class="count-overlay" hidden></div><div class="preview-timer" id="previewTimer" hidden>05:00</div><button class="preview-start-button" id="flowStart">MULAI SESI</button><button class="preview-capture-start" id="flowCaptureStart" hidden>MULAI PEMOTRETAN</button><div class="preview-tools"><input type="checkbox" id="mirrorToggle" ${settings.mirrorPreview?'checked':''} hidden></div><button type="button" class="preview-icon-button preview-mirror-button" id="mirrorButton" title="Mirror kamera" aria-label="Mirror kamera"><img class="preview-icon-asset" src="assets/mirror-camera.svg" alt=""></button><button type="button" class="preview-angle-switch" id="captureAngleSwitch" role="switch" aria-checked="${Number(settings.activeCameraAngle||0)===1?'true':'false'}" aria-label="Ganti kamera" ${settings.multicamEnabled?'':'hidden'}><span class="angle-switch-label angle-label-one">KAMERA 1</span><span class="angle-switch-label angle-label-two">KAMERA 2</span><span class="angle-switch-knob"></span></button><div class="preview-bottom-controls"><button type="button" class="preview-tool-button" id="takePhoto" disabled>AMBIL FOTO</button></div></div><div class="capture-settings"><div class="field"><label>Countdown Capture</label><select id="shotCountdown" ${settings.livePhotoEnabled?'disabled':''}>${(settings.livePhotoEnabled?[5,10,15,20,25,30]:[0,3,5,10]).map(n=>`<option value="${n}" ${Number(settings.livePhotoEnabled?(settings.livePhotoDuration||5):(settings.countdown??3))===n?'selected':''}>${n===0?'Tanpa countdown':n+' detik'}</option>`).join('')}</select><small class="field-help">${settings.livePhotoEnabled?'Mengikuti durasi Live Photo pada Pengaturan Sesi.':'Countdown foto biasa.'}</small></div></div><div class="timer-display" id="sessionTimer" hidden>05:00</div><div class="actions wrap"><button class="btn secondary" id="startSession" hidden>Mulai Sesi</button><button class="btn secondary" id="endCapture" disabled>Akhiri & Pilih Foto</button><button class="btn secondary" id="finishSession" disabled hidden></button></div><div id="captureStatus" class="notice">Memeriksa kamera aktif…</div><div id="livePhotoStatus" class="notice">Live Photo: belum ada sesi aktif.</div></div><div class="panel"><div class="session-photos-heading"><div><div class="eyebrow2">SESSION PHOTOS</div><h3>Foto dalam Sesi</h3></div><button type="button" class="btn secondary session-retake-button" id="retakePhoto" title="Ulangi foto terakhir" aria-label="Ulangi foto terakhir" disabled>↶ RETAKE</button></div><div class="progress-track"><div id="shotProgress"></div></div><div id="shotCounter" class="shot-counter">0 foto</div><div id="selectionControls" class="selection-controls" hidden><small class="field-help">Pilih foto untuk mengisi slot frame. Foto yang sama dapat dipilih lebih dari sekali.</small></div><div id="shotGallery" class="shot-gallery"><div class="empty">Belum ada foto. Mulai sesi untuk mengambil gambar.</div></div><div id="finishedResult"></div></div></div>`;
@@ -1094,7 +1120,7 @@ let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captu
  }
  const gate=document.createElement('div');gate.className='session-pin-overlay';gate.innerHTML=`<div class="session-pin-card qris-customer-card"><div class="eyebrow2">PEMBAYARAN QRIS</div><h3>${esc(q.merchant_name||'KACA.ID')}</h3><img src="http://127.0.0.1:8765/api/qris/image?v=${Date.now()}" alt="QRIS" style="display:block;max-width:260px;max-height:260px;object-fit:contain;background:white;padding:12px;margin:16px auto;border-radius:12px"><b>Rp ${Number(q.amount||settings.sessionPrice||0).toLocaleString('id-ID')}</b><p>${esc(q.instructions||'Scan QRIS dan tunjukkan bukti pembayaran kepada operator.')}</p><p class="field-help">Sesi hanya dapat dilanjutkan setelah operator memeriksa pembayaran.</p><input type="password" id="qrisOperatorPin" placeholder="PIN operator" inputmode="numeric"><div class="actions"><button type="button" class="btn secondary" data-qris-cancel>Batal</button><button type="button" class="btn" data-qris-approve>Operator: verifikasi & lanjut</button></div><small class="pin-error" id="qrisPinError"></small></div>`;document.body.appendChild(gate);gate.querySelector('[data-qris-cancel]').onclick=()=>gate.remove();gate.querySelector('[data-qris-approve]').onclick=()=>{if(gate.querySelector('#qrisOperatorPin').value!==String(settings.adminPin||'1234')){gate.querySelector('#qrisPinError').textContent='PIN operator salah.';return;}gate.remove();selectedTransactionMethod='qris_manual';redeemedVoucherCode='';transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));void showPreparedFrameStep();};return;}transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));void showPreparedFrameStep();}catch(e){alert(e.message);}});
  const getFrameLayout=(frameId)=>{const saved=frameId&&(settings.frameLayouts&&settings.frameLayouts[frameId]);if(Array.isArray(saved)&&saved.length)return saved.map(v=>({...v}));if(String(frameId||'')===String(settings.frameId||'')&&Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length)return settings.layoutSlots.map(v=>({...v}));return [];};
- const flowFrames=await api('/api/frames').catch(err=>({frames:[],loadError:err.message||String(err)}));const availableFrames=(flowFrames.frames||[]).filter(f=>f.enabled!==false && f.active!==false && f.media_mode!=='video' && frameBelongsToCurrentEvent(f));const configuredPhotoFrame=availableFrames.find(f=>f.id===settings.frameId)||availableFrames[0];const activeFrameList=availableFrames;let chosenFrameId=configuredPhotoFrame?.id||'';const frameGrid=$('#flowFrameGrid');const refreshChosenFrameInfo=()=>{const preview=$('#flowFramePreviewImage');if(preview&&chosenFrameId){preview.onload=()=>{};preview.onerror=()=>{$('#flowFrameStatus').textContent='Preview frame gagal dimuat; coba pilih ulang.';};preview.src=`http://127.0.0.1:8765/api/frames/${chosenFrameId}.png`;preview.hidden=false;}else if(preview){preview.removeAttribute('src');preview.hidden=true;}};frameGrid.innerHTML=activeFrameList.map(f=>`<button class="flow-frame-choice ${chosenFrameId===f.id?'chosen':''}" data-frame-id="${f.id}" aria-label="Pilih frame"><img loading="lazy" decoding="async" data-src="http://127.0.0.1:8765/api/frames/${f.id}/thumbnail.jpg" alt="Frame ${esc(f.name||f.id)}"></button>`).join('')||( '<div class="empty">Belum ada frame PNG aktif. Tambahkan frame melalui menu Frame & Layout.</div>');const frameNextButton=$('#flowFrameNext');frameNextButton.disabled=!chosenFrameId||!activeFrameList.length;// Photo mode intentionally retains customer Frame Selection; video mode skips it.
+ const flowFrames=await kacaReadSessionFramesWithRetry().catch(err=>({frames:[],loadError:err.message||String(err)}));const availableFrames=(flowFrames.frames||[]).filter(f=>f.enabled!==false && f.active!==false && f.media_mode!=='video' && frameBelongsToCurrentEvent(f));const configuredPhotoFrame=availableFrames.find(f=>f.id===settings.frameId)||availableFrames[0];const activeFrameList=availableFrames;let chosenFrameId=configuredPhotoFrame?.id||'';const frameGrid=$('#flowFrameGrid');const refreshChosenFrameInfo=()=>{const preview=$('#flowFramePreviewImage');if(preview&&chosenFrameId){preview.onload=()=>{};preview.onerror=()=>{$('#flowFrameStatus').textContent='Preview frame gagal dimuat; coba pilih ulang.';};preview.src=`http://127.0.0.1:8765/api/frames/${chosenFrameId}.png`;preview.hidden=false;}else if(preview){preview.removeAttribute('src');preview.hidden=true;}};frameGrid.innerHTML=activeFrameList.map(f=>`<button class="flow-frame-choice ${chosenFrameId===f.id?'chosen':''}" data-frame-id="${f.id}" aria-label="Pilih frame"><img loading="lazy" decoding="async" data-src="http://127.0.0.1:8765/api/frames/${f.id}/thumbnail.jpg" alt="Frame ${esc(f.name||f.id)}"></button>`).join('')||( '<div class="empty">Belum ada frame PNG aktif. Tambahkan frame melalui menu Frame & Layout.</div>');const frameNextButton=$('#flowFrameNext');frameNextButton.disabled=!chosenFrameId||!activeFrameList.length;// Photo mode intentionally retains customer Frame Selection; video mode skips it.
 frameGrid.querySelectorAll('[data-frame-id]').forEach(card=>card.onclick=()=>{
  chosenFrameId=card.dataset.frameId;
  frameGrid.querySelectorAll('.flow-frame-choice').forEach(el=>el.classList.toggle('chosen',el===card));
@@ -2084,9 +2110,37 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
    }finally{frameLoadRunning=false;}
  };
  if(flowFrames.loadError){
+   const recoveryGeneration=navigationGeneration;
    showFlowSlideLoading(0);
-   if(frameLoadingLabel)frameLoadingLabel.textContent='Gagal membaca daftar frame dari backend: '+flowFrames.loadError;
-   if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Coba Hubungkan & Muat Ulang';frameRetry.onclick=()=>{frameRetry.hidden=true;void renderCapture();};}
+   const overlay=$('#flowSlideLoading');
+   const spinner=overlay?.querySelector('.flow-slide-loading-spinner');
+   if(spinner)spinner.style.display='none'; // An error is not infinite progress.
+   if(frameLoadingLabel)frameLoadingLabel.textContent='Daftar frame belum dapat dibaca. Pemulihan koneksi lokal berjalan otomatis. '+flowFrames.loadError;
+   const retryNow=async()=>{
+     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration||retryNow.busy)return;
+     retryNow.busy=true;
+     try{
+       const probe=await kacaReadSessionFramesOnce(4500);
+       if(!probe?.ok||root!==$('#content')||session)return;
+       clearInterval(recoveryTimer);
+       if(frameRetry)frameRetry.hidden=true;
+       if(frameLoadingLabel)frameLoadingLabel.textContent='Backend pulih. Memuat frame…';
+       void renderCapture();
+     }catch(err){
+       if(frameLoadingLabel&&root===$('#content'))frameLoadingLabel.textContent='Backend belum siap. KACA.ID akan mencoba lagi secara otomatis. '+err.message;
+     }finally{retryNow.busy=false;}
+   };
+   // Poll only on the failed entry screen. Never restart backend or an active photo session.
+   const recoveryTimer=setInterval(()=>{
+     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration){clearInterval(recoveryTimer);return;}
+     void retryNow();
+   },5000);
+   if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Periksa Lagi Sekarang';frameRetry.onclick=()=>void retryNow();}
+   // An explicit escape hatch if the backend remains unhealthy.
+   const back=document.createElement('button');
+   back.type='button';back.className='btn secondary';back.textContent='Kembali ke Dasbor';
+   back.onclick=()=>{clearInterval(recoveryTimer);void go('dashboard');};
+   overlay?.appendChild(back);
  }else{
    if(frameRetry)frameRetry.onclick=enterPreparedStartFlow;
    void enterPreparedStartFlow();
