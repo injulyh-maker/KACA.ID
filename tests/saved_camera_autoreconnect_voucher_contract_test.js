@@ -15,6 +15,7 @@ assert(app.includes("else if(/^\\d+$/.test(savedId))"),'Existing OpenCV camera s
 assert(!app.includes('Camera 0 is the default. Fall back to 1 only on a fresh/unconfigured booth.'),'No silent fallback to another webcam');
 assert(app.includes('kacaPrimaryReconnectLastFailure'),'Camera reconnect attempts need bounded cooldown');
 assert(app.includes('captureWatchStopped'),'Capture watchdog must be cancelable when navigating');
+assert(app.includes("error.textContent='Kamera terputus. Sesi dapat dibatalkan setelah konfirmasi.'"),'Disconnected camera must not trap a PIN-authorized operator in the session');
 assert(app.includes("if(captureWatchStopped||captureWatchBusy||busy||!session||flowStep!==3"),'Must not reopen DSLR during a shutter operation');
 assert(app.includes("window.kacaCameraWatchStop?.();if(window.kacaCurrentMenu==='generalSettings'"),'Camera watchdog must stop when leaving page');
 assert(main.includes('KACA_PREFERRED_CAMERA_INDEX'),'Backend still receives configured camera index at launch');
