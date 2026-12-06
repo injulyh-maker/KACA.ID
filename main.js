@@ -78,6 +78,15 @@ async function selfHealCheck(force=false){
       return {...selfHealState};
     }
     if(active.active){selfHealState.status='session-protected';return {...selfHealState};}
+    // The print queue persists jobs across restart, but a submitting job's
+    // Windows spool outcome is uncertain. Do not interrupt that critical window.
+    const printState=await localJson('/api/print-queue',2000);
+    if(!printState?.ok||!Array.isArray(printState.jobs)){
+      selfHealState.status='waiting-print-safety';return {...selfHealState};
+    }
+    if(printState.jobs.some(job=>job.status==='submitting')){
+      selfHealState.status='print-protected';return {...selfHealState};
+    }
     if(Date.now()-selfHealState.lastRecoveryAt<60000)return {...selfHealState};
     if(!backend?.pid||(health?.pid&&health.pid!==backend.pid)){
       selfHealState.status='manual-investigation';return {...selfHealState};
