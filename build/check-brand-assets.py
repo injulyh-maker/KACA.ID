@@ -3,7 +3,7 @@ from pathlib import Path
 import json,struct
 R=Path(__file__).resolve().parent.parent
 x=json.loads((R/'package.json').read_text('utf8'))
-assert x['version']=='0.9.105'
+assert __import__('re').fullmatch(r'0[.]9[.]106-build[.][0-9]+', x['version']), 'Unexpected build version'
 assert x['build']['win']['icon']=='build/icon.ico'
 assert x['build']['nsis']['installerIcon']=='build/icon.ico'
 assert x['build']['nsis']['uninstallerIcon']=='build/icon.ico'
