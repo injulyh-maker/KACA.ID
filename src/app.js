@@ -1991,7 +1991,10 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const job=(response.jobs||[]).find(item=>item.session_id===sid&&item.kind==='auto');
      if(!job)return;
      if(job.status==='pending'){
-       printButton.textContent=job.error?.includes('JPG final')?'Menunggu JPG Final…':job.error?.includes('QR')?'Menunggu QR Cetak…':'Menunggu Giliran Cetak…';
+       printButton.textContent=job.error?.includes('JPG final')?'Menunggu JPG Final…'
+         :job.error?.includes('Teks')?'Menanamkan Teks ke Frame…'
+         :/QR|tautan Web\/Drive/i.test(job.error||'')?'Menunggu QR Cetak…'
+         :'Menunggu Giliran Cetak…';
      }else if(job.status==='submitting'){
        printButton.textContent='Mengirim ke Printer…';
      }else if(job.status==='submitted'){
