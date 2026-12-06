@@ -2601,7 +2601,7 @@ function kacaDashboardTransitionFinish(){
  if(overlay)overlay.remove();
 }
 function kacaDashboardPrepared(){
- return !!($('#content')?.querySelector('#adminHome')&&$('#content')?.querySelector('#startPhotoSession'));
+ return !!($('#content')?.querySelector('.studio-dashboard')&&$('#content')?.querySelector('#adminHome')&&$('#content')?.querySelector('.dash-mode-actions'));
 }
 
 async function go(page,{autoRecovered=false}={}){
