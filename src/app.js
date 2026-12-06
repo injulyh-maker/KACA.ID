@@ -1924,7 +1924,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const placeholder=$cap('#resultLivePlaceholder');if(placeholder)placeholder.hidden=true;
    }
    hideFlowSlideLoading();
-   let resultTimer=null,renderPoll=null;let resultLeaving=false;let liveLoadWatchdog=null;const returnToDashboard=()=>{if(liveLoadWatchdog){clearTimeout(liveLoadWatchdog);liveLoadWatchdog=null;}const live=$cap("#resultLiveVideo");if(live){try{live.pause();live.removeAttribute("src");live.load();}catch{}}if(resultLeaving)return;resultLeaving=true;if(resultTimer){clearInterval(resultTimer);resultTimer=null;}if(renderPoll){clearInterval(renderPoll);renderPoll=null;}try{stopTimer();}catch(e){console.warn('[KACA_RESULT_STOP_TIMER]',e);}photos=[];selectedNumbers=[];try{const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='';}catch(e){console.warn('[KACA_RESULT_CLEAR]',e);}api(`/api/session/${sid}/cleanup-previews`,{method:'POST',body:'{}'}).catch(e=>console.warn('[KACA_RESULT_PREVIEW_CLEANUP]',e));Promise.resolve(go('dashboard')).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}let resultCountdownSeconds=Math.max(5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
+   let resultTimer=null,renderPoll=null,printStatusTimer=null;let resultLeaving=false;let liveLoadWatchdog=null;const returnToDashboard=()=>{if(liveLoadWatchdog){clearTimeout(liveLoadWatchdog);liveLoadWatchdog=null;}const live=$cap("#resultLiveVideo");if(live){try{live.pause();live.removeAttribute("src");live.load();}catch{}}if(resultLeaving)return;resultLeaving=true;if(resultTimer){clearInterval(resultTimer);resultTimer=null;}if(renderPoll){clearInterval(renderPoll);renderPoll=null;}if(printStatusTimer){clearInterval(printStatusTimer);printStatusTimer=null;}try{stopTimer();}catch(e){console.warn('[KACA_RESULT_STOP_TIMER]',e);}photos=[];selectedNumbers=[];try{const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='';}catch(e){console.warn('[KACA_RESULT_CLEAR]',e);}api(`/api/session/${sid}/cleanup-previews`,{method:'POST',body:'{}'}).catch(e=>console.warn('[KACA_RESULT_PREVIEW_CLEANUP]',e));Promise.resolve(go('dashboard')).catch(e=>{console.error('[KACA_RESULT_DASHBOARD_NAV]',e);const resultNode=$cap('#finishedResult');if(resultNode)resultNode.innerHTML='<div class="notice">Sesi selesai. Silakan kembali ke Dashboard melalui menu navigasi.</div>';resultLeaving=false;});};const finishNowButton=$cap('#resultFinishNow');if(finishNowButton){finishNowButton.disabled=false;finishNowButton.removeAttribute('disabled');finishNowButton.style.pointerEvents='auto';finishNowButton.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();};finishNowButton.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();returnToDashboard();},{once:false});}let resultCountdownSeconds=Math.max(5,Math.min(600,Number(settings.resultReturnSeconds)||30));let resultCountdownStarted=false,resultDeadline=0,resultStatusSnapshot=null;
  // Web upload may require multiple cloud sync cycles. Keep QR scanning available
  // longer while retaining the operator's explicit Selesai button.
  const cloudMediaState=window.kaca.cloudStatus().then(state=>{
@@ -1984,6 +1984,36 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(!/belum|siap|menunggu|render|QR/i.test(e.message))resultAutoPrintAttempts=12;
    }finally{resultAutoPrintBusy=false;}
  };
+ const updateAutoPrintQueueStatus=async()=>{
+   if(!settings.autoPrintEnabled||resultLeaving||!printButton)return;
+   try{
+     const response=await api('/api/print-queue');
+     const job=(response.jobs||[]).find(item=>item.session_id===sid&&item.kind==='auto');
+     if(!job)return;
+     if(job.status==='pending'){
+       printButton.textContent=job.error?.includes('JPG final')?'Menunggu JPG Final…':job.error?.includes('QR')?'Menunggu QR Cetak…':'Menunggu Giliran Cetak…';
+     }else if(job.status==='submitting'){
+       printButton.textContent='Mengirim ke Printer…';
+     }else if(job.status==='submitted'){
+       printButton.textContent='Dikirim ke Windows ✓';
+       clearInterval(printStatusTimer);printStatusTimer=null;
+     }else if(job.status==='failed'){
+       printButton.textContent='Cetak Gagal · Periksa Operator';
+       clearInterval(printStatusTimer);printStatusTimer=null;
+     }else if(job.status==='uncertain'){
+       printButton.textContent='Periksa Antrean Windows';
+       clearInterval(printStatusTimer);printStatusTimer=null;
+     }
+     if(['failed','uncertain'].includes(job.status)){
+       const note=$cap('#resultRenderStatus');
+       if(note)note.textContent='Status cetak: '+String(job.error||job.status);
+     }
+   }catch(err){console.warn('[KACA_PRINT_QUEUE_STATUS]',err.message);}
+ };
+ if(settings.autoPrintEnabled){
+   printStatusTimer=setInterval(()=>{void updateAutoPrintQueueStatus();},1800);
+   void updateAutoPrintQueueStatus();
+ }
  let activeWhatsAppJob=null,whatsappPoll=null;
  $('#shareWhatsApp').textContent=settings.waDeliveryMode==='click_to_chat'?'Buka WhatsApp untuk Mengirim':settings.waDeliveryMode==='gateway_fonnte'?'Kirim Link WhatsApp':'Kirim WhatsApp Otomatis';$('#shareNotice').textContent=settings.waDeliveryMode==='click_to_chat'?'WhatsApp akan terbuka dengan tautan hasil digital yang sudah disiapkan. Operator menekan Kirim di WhatsApp.':'Pesan WhatsApp akan dikirim setelah hasil tersedia pada tujuan berbagi yang dipilih.';$('#shareWhatsApp').onclick=async()=>{const btn=$('#shareWhatsApp'),notice=$('#shareNotice'),phone=$('#customerWhatsApp').value.trim();if(!phone){notice.textContent='Masukkan nomor WhatsApp pelanggan terlebih dahulu.';$('#customerWhatsApp').focus();return;}if(!$('#whatsappConsent').checked){notice.textContent='Minta persetujuan pelanggan sebelum mengirim hasil melalui WhatsApp.';return;}if(settings.waDeliveryMode==='gateway_fonnte'){
  if(!driveShareUrl){notice.textContent='Tautan hasil web/Drive belum siap.';return;}
