@@ -157,23 +157,69 @@ async function renderAppearance(){
  $('#resetAdvancedTheme').onclick=async()=>{uiDesignerDraft={};applyUiDesigner();await saveScopedSettings();renderUiStage();$('#advancedThemeStatus').textContent='Tema aktif dikembalikan ke default.';};
  renderUiStage();
 }
+// Prefer the explicitly saved Camera 1; never select a different webcam as a
+// silent fallback after a DSLR disconnect or application restart.
+let kacaPrimaryReconnectTask=null,kacaPrimaryReconnectLastFailure=0;
+function kacaPreferredPrimaryId(){
+ const explicit=String(settings.cameraDeviceId??'').trim();
+ if(explicit)return explicit;
+ return String(settings.cameraDevice??0);
+}
+function kacaPrimaryStreamIsHealthy(st,savedId){
+ const selected=String(st?.selected??'');
+ const age=Number(st?.last_frame_age_ms);
+ return !!(st?.camera_open&&st?.reader_alive&&selected===savedId&&
+   (st.last_frame_age_ms==null?Number(st.frames_read||0)>0:Number.isFinite(age)&&age<5000));
+}
+async function kacaRestorePreferredPrimary(){
+ if(kacaPrimaryReconnectTask)return kacaPrimaryReconnectTask;
+ const savedId=kacaPreferredPrimaryId();
+ const work=(async()=>{
+   const st=await api('/api/status');
+   if(kacaPrimaryStreamIsHealthy(st,savedId))return st;
+   if(Date.now()-kacaPrimaryReconnectLastFailure<8000)throw new Error('Menghubungkan kamera tersimpan kembali…');
+   // The saved Canon EDSDK ID is authoritative. Do not fall back to webcam.
+   try{
+     let opened;
+     if(/^canon_edsdk_\d+$/.test(savedId)){
+       opened=await api('/api/canon/open',{method:'POST',body:JSON.stringify({id:savedId})});
+     }else if(/^\d+$/.test(savedId)){
+       opened=await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:Number(savedId)})});
+     }else throw new Error('ID Kamera 1 yang tersimpan tidak dikenali: '+savedId);
+     if(!opened?.ok||opened?.camera_open===false)throw new Error(opened?.error||'Kamera tersimpan belum siap');
+     console.info('[KACA_SAVED_CAMERA_RECONNECTED]',savedId);
+     return {...opened,selected:savedId,camera_open:true};
+   }catch(err){kacaPrimaryReconnectLastFailure=Date.now();throw err;}
+ })();
+ kacaPrimaryReconnectTask=work;
+ try{return await work;}finally{if(kacaPrimaryReconnectTask===work)kacaPrimaryReconnectTask=null;}
+}
+
 async function initDashboardPreview(){
+ window.kacaCameraWatchStop?.();
  const img=$('#dashLivePreview'),placeholder=$('#dashCameraPlaceholder'),state=$('#dashCameraState');
- try{
-  let st=await api('/api/status');
-  if(!st.camera_open){
-   const savedId=String(settings.cameraDeviceId||'');
-   if(savedId.startsWith('canon_edsdk_')) st=await api('/api/canon/open',{method:'POST',body:JSON.stringify({id:savedId})});
-   else st=await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:Number(settings.cameraDevice??1)})});
-  }
-  if(st.camera_open||st.ok){
-   img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
-   img.style.display='block';
-   img.onload=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
-   img.onerror=()=>{if(!img.isConnected||!placeholder.isConnected||!state.isConnected)return;placeholder.style.display='grid';state.textContent='PREVIEW TERPUTUS';};
-   state.textContent='KAMERA TERHUBUNG';
-  }else{placeholder.style.display='grid';state.textContent='KAMERA BELUM TERBUKA';}
- }catch(e){placeholder.style.display='grid';state.textContent='KAMERA TIDAK TERSEDIA';}
+ if(!img||!placeholder||!state)return;
+ let restoring=false,lastGood=0,stopped=false;
+ const update=async()=>{
+   if(stopped||restoring||!img.isConnected||window.kacaCurrentMenu!=='dashboard')return;
+   restoring=true;
+   try{
+     const st=await kacaRestorePreferredPrimary();
+     if(stopped||!img.isConnected)return;
+     if(Date.now()-lastGood>4000||img.style.display==='none'){
+       img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
+       img.style.display='block';
+       img.onload=()=>{if(stopped||!img.isConnected)return;placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
+       img.onerror=()=>{if(stopped||!img.isConnected)return;placeholder.style.display='grid';state.textContent='KAMERA TERPUTUS · MENGHUBUNGKAN KEMBALI';};
+     }
+     lastGood=Date.now();
+   }catch(err){
+     if(!stopped&&img.isConnected){placeholder.style.display='grid';state.textContent='MENUNGGU KAMERA 1';console.warn('[KACA_DASH_CAMERA_RECOVERY]',err.message);}
+   }finally{restoring=false;}
+ };
+ const timer=setInterval(()=>{void update();},7000);
+ window.kacaCameraWatchStop=()=>{stopped=true;clearInterval(timer);if(window.kacaCameraWatchStop)window.kacaCameraWatchStop=null;};
+ await update();
 }
 function applyUiDesignerTheme(){
  const defaults={dashboard:{brand:[12,8],preview:[10,32],actions:[18,72],gallery:[8,92]},preview:{header:[8,5],camera:[10,22],controls:[18,74],gallery:[8,89]},frame:{header:[8,5],cards:[8,24],actions:[22,84]},filter:{header:[8,5],preview:[8,22],cards:[60,24],actions:[22,84]},result:{header:[8,5],photo:[20,20],actions:[8,82]}};
@@ -886,7 +932,7 @@ async function renderVideoCapture(){
      setStage(3);hideLoading();status.textContent='Kamera siap. Tekan MULAI REKAM.';
    }catch(e){showLoading('Tidak dapat menyiapkan video: '+e.message);$v('#videoRetryFrames').hidden=false;}
  };
- transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';alert('Voucher valid. Penggunaan akan dikurangi satu kali ketika sesi benar-benar dimulai. Sisa sekarang: '+result.remaining_uses+'.');}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
+ transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';console.info('[KACA_VOUCHER_ACCEPTED]',result.voucher.code);}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
  if(q.mode==='static_manual' && Number(q.amount)===0){
    selectedTransactionMethod='free';paidQrisInvoice='';redeemedVoucherCode='';
    transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));
@@ -1083,7 +1129,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
 const hideFlowSlideLoading=()=>{const loader=$('#flowSlideLoading');if(loader)loader.hidden=true;if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}};
 const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){drawFilterReview();scheduleBackgroundRender();}};
  root.dataset.flowStep='0';showFlowSlideLoading(0);
-let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captureUiReady=false;const transactionPanel=$('#flowTransactionPanel');transactionPanel.hidden=true;transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>{const enabled=btn.dataset.transactionMethod==='voucher'?settings.enableVoucherPayment!==false:settings.enableQrisPayment!==false;btn.hidden=!enabled;btn.disabled=true;btn.setAttribute('aria-disabled','true');});transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';alert('Voucher valid. Penggunaan akan dikurangi satu kali ketika sesi benar-benar dimulai. Sisa sekarang: '+result.remaining_uses+'.');}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
+let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captureUiReady=false;const transactionPanel=$('#flowTransactionPanel');transactionPanel.hidden=true;transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>{const enabled=btn.dataset.transactionMethod==='voucher'?settings.enableVoucherPayment!==false:settings.enableQrisPayment!==false;btn.hidden=!enabled;btn.disabled=true;btn.setAttribute('aria-disabled','true');});transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';console.info('[KACA_VOUCHER_ACCEPTED]',result.voucher.code);}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
  if(q.mode==='static_manual' && Number(q.amount)===0){
    selectedTransactionMethod='free';paidQrisInvoice='';redeemedVoucherCode='';
    transactionPanel.querySelectorAll('.transaction-method-choice').forEach(x=>x.classList.toggle('selected',x===btn));
@@ -1560,15 +1606,30 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  renderFilterChoices();
  const target=()=>{const layout=Array.isArray(settings.layoutSlots)?settings.layoutSlots:[];if(layout.length){const used=layout.map((v,i)=>Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i);return Math.max(1,Math.min(8,Math.max(...used)+1));}return Math.max(1,Math.min(8,Number(settings.frameSlots||4)));};
  const update=()=>{mirrorToggleEl.disabled=busy;angleSwitchEl.disabled=busy||!settings.multicamEnabled||(!settings.multicamCamera2Ready&&Number(settings.activeCameraAngle||0)===0);counter.textContent=mode==='fixed_count'?`${photos.length} / ${target()} kesempatan foto`:`${photos.length} foto terkumpul`;if(mode==='fixed_count')progress.style.width=`${Math.min(100,photos.length/target()*100)}%`;take.disabled=!session||busy||selectionMode||(mode==='fixed_count'&&photos.length>=target());retake.disabled=!session||busy||photos.length===0;endCapture.disabled=!session||busy||selectionMode||mode!=='timed';finish.disabled=!session||busy||!selectionMode&&!(mode==='fixed_count'&&photos.length>=target());};
- const ensureCaptureCamera=async()=>{if(captureCameraReady)return;try{let st=await api('/api/status');if(!st.camera_open){const savedId=String(settings.cameraDeviceId||'');if(savedId.startsWith('canon_edsdk_')){st=await api('/api/canon/open',{method:'POST',body:JSON.stringify({id:savedId})});}else{const configuredIndex=settings.cameraDevice;
- const idx=Number(configuredIndex??0);
- try{st=await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:idx})});}
- catch(primaryError){
-   if(configuredIndex!==null&&configuredIndex!==undefined)throw primaryError;
-   // Camera 0 is the default. Fall back to 1 only on a fresh/unconfigured booth.
-   st=await api('/api/camera/open',{method:'POST',body:JSON.stringify({index:1})});
- }}}if(st.camera_open===true || (st.ok===true && st.camera_open!==false)){if(settings.multicamEnabled&&settings.multicamCamera2!==null&&settings.multicamCamera2!==undefined){try{const secondId=String(settings.multicamCamera2);if(secondId.startsWith('canon_edsdk_'))await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id:secondId})});else await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(secondId)})});settings.multicamCamera2Ready=true;angleSwitchEl.disabled=false;}catch(e){settings.multicamCamera2Ready=false;angleSwitchEl.disabled=true;status.textContent='Kamera utama aktif; kamera kedua gagal dibuka: '+e.message;}}const previewRotation=Number(settings.cameraRotation??0),previewFlipX=!!settings.cameraFlipHorizontal,previewFlipY=!!settings.cameraFlipVertical,previewMirror=mirrorToggleEl.checked;live.style.transform=`scaleX(${(previewFlipX?-1:1)*(previewMirror?-1:1)}) scaleY(${previewFlipY?-1:1}) rotate(${previewRotation}deg)`;live.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;const angle=settings.multicamEnabled&&Number(settings.activeCameraAngle||0)===1&&settings.multicamCamera2Ready?1:0;await api('/api/camera/angle',{method:'POST',body:JSON.stringify({angle})}).catch(()=>{});live.src=`http://127.0.0.1:8765/${angle===1?'api/stream-secondary.mjpg':'api/stream.mjpg'}?capture=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;syncAngleSwitch();live.onload=()=>{noVideo.style.display='none';};live.onerror=()=>{noVideo.textContent='Stream kamera terputus. Periksa koneksi kamera.';};status.textContent=`Kamera aktif: index ${st.selected}, ${st.frame_width}×${st.frame_height}. Siap memulai sesi.`;}else throw new Error('Kamera belum dapat dibuka otomatis. Periksa menu Perangkat.');captureCameraReady=true;}catch(e){status.textContent='Kamera belum siap: '+e.message;throw e;}};let captureCameraReady=false;
-
+ const ensureCaptureCamera=async()=>{try{let st=await kacaRestorePreferredPrimary();if(st.camera_open===true || (st.ok===true && st.camera_open!==false)){if(settings.multicamEnabled&&settings.multicamCamera2!==null&&settings.multicamCamera2!==undefined){try{const secondId=String(settings.multicamCamera2);if(secondId.startsWith('canon_edsdk_'))await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id:secondId})});else await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(secondId)})});settings.multicamCamera2Ready=true;angleSwitchEl.disabled=false;}catch(e){settings.multicamCamera2Ready=false;angleSwitchEl.disabled=true;status.textContent='Kamera utama aktif; kamera kedua gagal dibuka: '+e.message;}}const previewRotation=Number(settings.cameraRotation??0),previewFlipX=!!settings.cameraFlipHorizontal,previewFlipY=!!settings.cameraFlipVertical,previewMirror=mirrorToggleEl.checked;live.style.transform=`scaleX(${(previewFlipX?-1:1)*(previewMirror?-1:1)}) scaleY(${previewFlipY?-1:1}) rotate(${previewRotation}deg)`;live.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;const angle=settings.multicamEnabled&&Number(settings.activeCameraAngle||0)===1&&settings.multicamCamera2Ready?1:0;await api('/api/camera/angle',{method:'POST',body:JSON.stringify({angle})}).catch(()=>{});live.src=`http://127.0.0.1:8765/${angle===1?'api/stream-secondary.mjpg':'api/stream.mjpg'}?capture=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;syncAngleSwitch();live.onload=()=>{noVideo.style.display='none';};live.onerror=()=>{noVideo.textContent='Stream kamera terputus. Periksa koneksi kamera.';};status.textContent=`Kamera aktif: index ${st.selected}, ${st.frame_width}×${st.frame_height}. Siap memulai sesi.`;}else throw new Error('Kamera belum dapat dibuka otomatis. Periksa menu Perangkat.');captureCameraReady=true;}catch(e){status.textContent='Kamera belum siap: '+e.message;throw e;}};let captureCameraReady=false;
+ // Only recover the current session's camera when a shutter/countdown is NOT running.
+ // Recovery leaves the photo session and its photos intact.
+ window.kacaCameraWatchStop?.();
+ let captureWatchBusy=false,captureWatchStopped=false;
+ const cameraWatchTimer=setInterval(async()=>{
+   if(captureWatchStopped||captureWatchBusy||busy||!session||flowStep!==3||root!==$('#content')||window.kacaCurrentMenu!=='capture')return;
+   captureWatchBusy=true;
+   try{
+     const st=await api('/api/status');
+     if(!kacaPrimaryStreamIsHealthy(st,kacaPreferredPrimaryId())){
+       captureCameraReady=false;
+       status.textContent='Kamera 1 terputus. Menghubungkan kembali kamera yang tersimpan…';
+       noVideo.style.display='block';
+       noVideo.textContent='Menunggu kamera tersimpan terhubung kembali. Foto sebelumnya tetap tersimpan.';
+       await ensureCaptureCamera();
+       noVideo.style.display='none';
+       status.textContent='Kamera 1 kembali aktif. Sesi dapat dilanjutkan.';
+     }
+   }catch(err){status.textContent='Kamera 1 belum terhubung: '+err.message+' · tombol Dasbor tetap tersedia.';}
+   finally{captureWatchBusy=false;}
+ },7000);
+ window.kacaCameraWatchStop=()=>{captureWatchStopped=true;clearInterval(cameraWatchTimer);window.kacaCameraWatchStop=null;};
+ 
  $cap('#mirrorButton').onclick=()=>{mirrorToggleEl.checked=!mirrorToggleEl.checked;mirrorToggleEl.dispatchEvent(new Event('change'));$cap('#mirrorButton').classList.toggle('active',mirrorToggleEl.checked);};const applyPhotoAngleOrientation=()=>{
  const secondary=Number(settings.activeCameraAngle||0)===1,suffix=secondary?'2':'';
  const rotation=Number(settings['cameraRotation'+suffix]||0);
@@ -2500,7 +2561,7 @@ let navigationGeneration=0;
 // Prevent repeat navigation while an asynchronous renderer remains unresolved.
 let kacaMenuInFlight=null;
 
-async function renderKacaMenuOnce(page){if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
+async function renderKacaMenuOnce(page){window.kacaCameraWatchStop?.();if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
 // v0.9.84 — bounded structural menu self-healing.
 // A non-empty page is NOT necessarily a complete page. Each admin page has a
 // minimal contract of controls that must exist (hidden submenu controls count).
