@@ -1062,17 +1062,29 @@ async function kacaReadSessionFramesOnce(timeoutMs=6500){
   return data;
  }finally{clearTimeout(timer);}
 }
-async function kacaReadSessionFramesWithRetry(attempts=3){
+async function kacaReadSessionFramesWithRetry(attempts=2){
  let error=null;
  for(let i=0;i<attempts;i++){
-  try{return await kacaReadSessionFramesOnce();}
-  catch(err){
+  try{
+   const result=await kacaReadSessionFramesOnce(4000);
+   try{sessionStorage.setItem('kaca.frame-catalog.v1',JSON.stringify({at:Date.now(),frames:result.frames}));}catch{}
+   return result;
+  }catch(err){
    error=err;
    console.warn('[KACA_FRAME_CATALOG_RETRY]',i+1,err.message);
    try{window.kaca?.reportRendererError?.({level:'frame-list-retry',message:'attempt='+(i+1)+' error='+err.message});}catch{}
-   if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,750*(i+1)));
+   if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,600));
   }
  }
+ // Only frame *metadata* is cached; the actual PNG and camera are still
+ // verified by backend before customer capture. Never start a session offline.
+ try{
+   const cached=JSON.parse(sessionStorage.getItem('kaca.frame-catalog.v1')||'null');
+   if(cached?.at>Date.now()-300000&&Array.isArray(cached.frames)&&cached.frames.length){
+     console.warn('[KACA_SESSION_FRAMES_LAST_KNOWN_GOOD]',cached.frames.length);
+     return {ok:true,frames:cached.frames,cached:true};
+   }
+ }catch{}
  throw new Error('Layanan frame lokal belum merespons: '+String(error?.message||error));
 }
 
