@@ -2272,6 +2272,19 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
  update();
 }
 
+function kacaRefreshRecoveredFrameMenu(pageGeneration){
+ let attempts=0;
+ const ticker=setInterval(()=>{
+   attempts++;
+   if(attempts>12||window.kacaCurrentMenu!=='frames'||navigationGeneration!==pageGeneration||kacaMenuUserEdited){
+     clearInterval(ticker);return;
+   }
+   // Never overwrite controls while a prior menu renderer is still mounting.
+   if(kacaMenuInFlight&&!kacaMenuInFlight.settled)return;
+   clearInterval(ticker);
+   void go('frames',{autoRecovered:true});
+ },500);
+}
 async function renderFrames(){
  const pageGeneration=navigationGeneration;
  const current=settings.paperSize||'4R';let frameList=[],selectedFrame=settings.frameId||'';let frameLayouts=settings.frameLayouts&&typeof settings.frameLayouts==='object'?settings.frameLayouts:{};const initialSlots=Array.isArray(frameLayouts[selectedFrame])&&frameLayouts[selectedFrame].length?frameLayouts[selectedFrame]:settings.layoutSlots;let slots=Array.isArray(initialSlots)?JSON.parse(JSON.stringify(initialSlots)).map((v,i)=>({x:Number(v.x)*100,y:Number(v.y)*100,w:Number(v.w)*100,h:Number(v.h)*100,photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[];let qrEnabled=settings.driveQrEnabled===true;const qrDefaults={x:78,y:78,w:16,h:16};const loadQrLayout=(id)=>{const raw=settings.driveQrLayouts?.[id]||settings.driveQrLayout;if(!raw)return {...qrDefaults};return {x:Number(raw.x)*100,y:Number(raw.y)*100,w:Number(raw.w)*100,h:Number(raw.h)*100};};let qrLayout=loadQrLayout(selectedFrame);
@@ -2298,7 +2311,7 @@ async function renderFrames(){
      if(!Array.isArray(data?.frames))return;
      try{sessionStorage.setItem(frameCacheKey,JSON.stringify({at:Date.now(),frames:data.frames}));}catch{}
      if(window.kacaCurrentMenu==='frames'&&navigationGeneration===pageGeneration&&!kacaMenuUserEdited){
-       void go('frames',{autoRecovered:true});
+       kacaRefreshRecoveredFrameMenu(pageGeneration);
      }
    }).catch(()=>{});
  }else{
@@ -2308,7 +2321,7 @@ async function renderFrames(){
      if(!Array.isArray(data?.frames))return;
      try{sessionStorage.setItem(frameCacheKey,JSON.stringify({at:Date.now(),frames:data.frames}));}catch{}
      if(window.kacaCurrentMenu==='frames'&&navigationGeneration===pageGeneration&&!kacaMenuUserEdited){
-       void go('frames',{autoRecovered:true});
+       kacaRefreshRecoveredFrameMenu(pageGeneration);
      }
    }).catch(()=>{});
  }
