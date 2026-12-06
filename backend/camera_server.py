@@ -2523,20 +2523,106 @@ def _cleanup_session_live_sources(snapshot):
             shot['live_photo_preview_url']=None
 
 
+def _commit_still_for_local_print(session_id, snapshot, version):
+    """Publish only the exact finished still; media/video is not a print gate."""
+    latest=read_manifest(session_id) or {}
+    # Media/cloud writers may already have added fields while the still was
+    # rendering. Preserve their latest values and preserve spool acknowledgements.
+    protected=('auto_print_completed','auto_print_completed_at','drive_folder_id',
+               'drive_url','drive_folder_status','drive_status','web_url',
+               'drive_share_warning','drive_error','drive_uploaded_assets',
+               'drive_upload_manifest_complete')
+    for key in protected:
+        if key in latest:snapshot[key]=latest[key]
+    snapshot['print_still_ready']=True
+    snapshot['prepared_still_ready']=True
+    snapshot['still_render_status']='ready'
+    snapshot['print_still_revision']=version
+    snapshot['media_render_status']='processing' if snapshot.get('live_photo_enabled') else 'pending'
+    snapshot['status']='finished'
+    snapshot['finished_at']=snapshot.get('finished_at') or datetime.datetime.now().isoformat(timespec='seconds')
+    # render_status is retained for older clients: it describes the entire
+    # session, whereas print_still_ready is independently authoritative.
+    snapshot['render_status']='processing'
+    write_manifest(snapshot)
+    _resume_print_waiting_for_render(session_id)
+    print('[LOCAL_PRINT_JPG_READY]',session_id,'revision',version,flush=True)
+
+
+def _render_session_media_worker(session_id, snapshot, selected, version):
+    """Independent media pipeline; its failure MUST NOT revoke JPG print readiness."""
+    try:
+        by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
+        photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
+        with render_heavy_limit:
+            live_output=compose_live_output(snapshot,photos) if snapshot.get('live_photo_enabled') else None
+            live_preview=snapshot.get('live_output_preview') if live_output else None
+            gif_file=create_session_gif(snapshot)
+        snapshot['live_output']=live_output
+        snapshot['live_output_preview']=live_preview
+        snapshot['gif_output']=gif_file
+        snapshot['media_render_status']='ready'
+        snapshot['media_render_error']=None
+        if snapshot.get('status')=='finished':
+            _cleanup_session_live_sources(snapshot)
+        enqueue_local_session_archive(snapshot, final=bool(snapshot.get('status')=='finished'))
+        with render_jobs_lock:
+            job=render_jobs.get(session_id)
+            if not job or job['version']!=version:return
+            latest=read_manifest(session_id) or {}
+            # Update ONLY media properties; never replace the final still,
+            # print state, QR revision, or Windows-spool acknowledgement.
+            latest.update({key:snapshot.get(key) for key in (
+                'live_output','live_output_preview','gif_output','photos',
+                'local_archive_path','local_archive_status') if key in snapshot})
+            latest['media_render_status']='ready'
+            latest['media_render_error']=None
+            latest['render_status']='ready'
+            latest['render_error']=None
+            write_manifest(latest)
+            job['session']=latest
+            job['running']=False;job['ready']=True
+            render_jobs.pop(session_id,None)
+        print('[SESSION_MEDIA_READY]',session_id,flush=True)
+    except Exception as exc:
+        print('[SESSION_MEDIA_ERROR]',session_id,repr(exc),flush=True)
+        with render_jobs_lock:
+            job=render_jobs.get(session_id)
+            if not job or job['version']!=version:return
+            latest=read_manifest(session_id) or {}
+            latest['media_render_status']='error'
+            latest['media_render_error']=str(exc)
+            # With an existing printable still, a Live/GIF failure is not a
+            # print failure and should not trigger JPG recovery/retry.
+            latest['render_status']='ready' if latest.get('print_still_ready') else 'error'
+            if not latest.get('print_still_ready'):latest['render_error']=str(exc)
+            write_manifest(latest)
+            render_jobs.pop(session_id,None)
+
+
+def _launch_media_after_still_locked(session_id, job):
+    """Caller holds render_jobs_lock; launch at most once per final revision."""
+    if job.get('media_started'):return
+    job['media_started']=True
+    media_snapshot=copy.deepcopy(job['session'])
+    selected=list(job.get('selected_numbers') or [])
+    version=job['version']
+    threading.Thread(target=_render_session_media_worker,
+                     args=(session_id,media_snapshot,selected,version),
+                     name='kaca-live-media-'+session_id,daemon=True).start()
+
+
 def _render_session_worker(session_id):
-    """Render still/frame and framed Live Photo; keep source clips during filter review."""
+    """High-priority print-still worker. Never waits for Live Photo/GIF."""
     while True:
         with render_jobs_lock:
             job=render_jobs.get(session_id)
-            if not job: return
+            if not job:return
             snapshot=copy.deepcopy(job['session'])
             selected=list(job.get('selected_numbers') or [])
             version=job['version']
-            finish_requested=bool(job.get('finish_requested'))
-        # Keep the customer's exact photo selection for a bounded recovery after restart.
         snapshot['selected_photo_numbers']=selected or [p.get('number') for p in snapshot.get('photos',[])]
         try:
-            # Local JPG is top priority: neither network nor Live/GIF gates it.
             for attempt in range(2):
                 try:
                     with render_heavy_limit:
@@ -2545,98 +2631,42 @@ def _render_session_worker(session_id):
                     break
                 except (OSError, cv2.error) as transient:
                     if attempt:raise
-                    print('[SESSION_RENDER_LOCAL_RETRY]',session_id,repr(transient),flush=True)
-                    time.sleep(0.25)
+                    print('[SESSION_STILL_LOCAL_RETRY]',session_id,repr(transient),flush=True)
+                    time.sleep(.25)
             snapshot['render_revision']=str(time.time_ns())
-            # Commit the FINAL still separately from slower Live Photo/GIF work.
-            # The print worker may start as soon as the exact text/frame revision
-            # is painted; it must never print a prior preview revision.
-            with render_jobs_lock:
-                current_job=render_jobs.get(session_id)
-                current_revision=bool(current_job and current_job.get('version')==version)
-                final_still=bool(current_revision and current_job.get('finish_requested'))
-                if current_revision:
-                    current_job['prepared_still_ready']=True
-                    snapshot['prepared_still_ready']=True
-                    current_job['session']=snapshot
-                if final_still:
-                    latest=read_manifest(session_id) or {}
-                    for key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
-                                'web_url','drive_share_warning','drive_error'):
-                        if key in latest: snapshot[key]=latest[key]
-                    snapshot['print_still_ready']=True
-                    snapshot['print_still_revision']=version
-                    write_manifest(snapshot)
-                    # A failed pre-spool job is safe to requeue ONLY when its
-                    # recorded error was final-JPG rendering; Windows never saw it.
-                    _resume_print_waiting_for_render(session_id)
-            # If the customer saved newer text while an older filter render
-            # was running, skip expensive Live/GIF work for the obsolete revision.
-            if not current_revision:
-                continue
-            by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
-            selected_photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
-            # Expensive media work comes only after final JPG has been committed.
-            with render_heavy_limit:
-                live_output=compose_live_output(snapshot,selected_photos) if snapshot.get('live_photo_enabled') else None
-                live_preview=snapshot.get('live_output_preview') if live_output else None
-                gif_file=create_session_gif(snapshot)
-            # Keep per-shot source clips while the customer is still on the filter
-            # slide: changing the filter or selected photos must be renderable again.
-            snapshot['live_output']=live_output
-            snapshot['live_output_preview']=live_preview
-            snapshot['gif_output']=gif_file
-            snapshot['render_status']='ready'
-            snapshot['render_error']=None
             with render_jobs_lock:
                 job=render_jobs.get(session_id)
-                if not job: return
-                if job['version'] != version:
-                    continue
-                finish_requested=bool(job.get('finish_requested'))
-                if finish_requested:
-                    _cleanup_session_live_sources(snapshot)
-                    snapshot['print_still_ready']=True
-                snapshot['status']='finished' if finish_requested else 'processing'
-                if finish_requested:
-                    snapshot['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
-                # Render artifacts are copied immediately on result-slide entry;
-                # final=True only packages the archive when the customer exits.
-                enqueue_local_session_archive(snapshot, final=finish_requested)
-                # Folder provisioning runs independently and may finish after this render snapshot
-                # was taken. Never overwrite its Drive URL/ID with stale render state.
-                latest_manifest = read_manifest(session_id) or {}
-                for drive_key in ('drive_folder_id','drive_url','drive_folder_status','drive_status',
-                                  'drive_share_warning','drive_error','drive_uploaded_assets',
-                                  'drive_upload_manifest_complete'):
-                    if drive_key in latest_manifest:
-                        snapshot[drive_key] = latest_manifest[drive_key]
-                if snapshot.get('drive_qr_enabled') and snapshot.get('drive_url'):
-                    _refresh_drive_qr_output(snapshot)
-                write_manifest(snapshot)
-                job['session']=snapshot
-                job['ready']=True
+                if not job:return
+                if job['version']!=version:continue
+                snapshot['prepared_still_ready']=True
+                snapshot['still_render_status']='ready'
+                job['still_ready']=True
+                job['prepared_still_ready']=True
                 job['running']=False
-                if finish_requested:
-                    render_jobs.pop(session_id,None)
-                print(f"[SESSION_RENDER] {session_id} ready finish={finish_requested} live={bool(live_output)}",flush=True)
+                job['session']=snapshot
+                if job.get('finish_requested'):
+                    _commit_still_for_local_print(session_id,snapshot,version)
+                    job['session']=snapshot
+                    _launch_media_after_still_locked(session_id,job)
+                else:
+                    print('[SESSION_STILL_PREPARED]',session_id,flush=True)
                 return
         except Exception as exc:
-            print('[SESSION_RENDER_ERROR]',session_id,repr(exc),flush=True)
-            snapshot['render_status']='error'; snapshot['render_error']=str(exc)
-            snapshot['render_error_kind']='transient' if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError) else 'permanent'
+            print('[SESSION_STILL_ERROR]',session_id,repr(exc),flush=True)
+            snapshot['render_status']='error'
+            snapshot['still_render_status']='error'
+            snapshot['render_error']=str(exc)
+            snapshot['render_error_kind']='transient' if isinstance(exc,OSError) and not isinstance(exc,FileNotFoundError) else 'permanent'
             with render_jobs_lock:
                 job=render_jobs.get(session_id)
-                if not job: return
-                if job['version'] != version:
-                    # A newer filter/photo selection arrived while this render failed.
-                    # Continue the worker loop with the newest request instead of
-                    # leaving its job marked as running with no worker behind it.
-                    continue
-                snapshot['status']='finished' if job.get('finish_requested') else 'processing'
-                if job.get('finish_requested'): snapshot['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
-                write_manifest(snapshot); job['session']=snapshot; job['running']=False; job['ready']=False
-                if job.get('finish_requested'): render_jobs.pop(session_id,None)
+                if not job:return
+                if job['version']!=version:continue
+                if job.get('finish_requested'):
+                    snapshot['status']='finished'
+                    snapshot['finished_at']=datetime.datetime.now().isoformat(timespec='seconds')
+                write_manifest(snapshot)
+                job['session']=snapshot;job['running']=False;job['ready']=False
+                if job.get('finish_requested'):render_jobs.pop(session_id,None)
             return
 
 
@@ -2656,6 +2686,18 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
         if job:
             current=job.get('session',{})
             same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('print_text')==snapshot.get('print_text'))
+            if same_request and job.get('still_ready'):
+                if finish_requested:
+                    job['finish_requested']=True
+                    prepared=copy.deepcopy(job['session'])
+                    # Reuse the exact filtered still, now committing it as the
+                    # customer's final revision without waiting for Live Photo.
+                    if not prepared.get('print_still_ready'):
+                        _commit_still_for_local_print(snapshot['id'],prepared,job['version'])
+                    job['session']=prepared
+                    _launch_media_after_still_locked(snapshot['id'],job)
+                    return prepared
+                return job['session']
             if same_request and job.get('ready'):
                 snapshot=job['session']
                 if finish_requested:
@@ -2675,11 +2717,13 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
             job['finish_requested']=bool(job.get('finish_requested') or finish_requested)
             job['ready']=False
             job['prepared_still_ready']=False
+            job['still_ready']=False
+            job['media_started']=False
             if not job.get('running'):
                 job['running']=True
                 threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
         else:
-            render_jobs[snapshot['id']]={'session':snapshot,'selected_numbers':list(selected_numbers or []),'version':1,'finish_requested':bool(finish_requested),'running':True,'ready':False,'prepared_still_ready':False}
+            render_jobs[snapshot['id']]={'session':snapshot,'selected_numbers':list(selected_numbers or []),'version':1,'finish_requested':bool(finish_requested),'running':True,'ready':False,'prepared_still_ready':False,'still_ready':False,'media_started':False}
             threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
     return snapshot
 
@@ -4322,7 +4366,7 @@ class Handler(BaseHTTPRequestHandler):
                 still_ready=False
             with render_jobs_lock:
                 prepared_job=render_jobs.get(sid)
-                prepared_still_ready=bool(prepared_job.get('prepared_still_ready')) if prepared_job else bool(manifest.get('prepared_still_ready') or manifest.get('print_still_ready'))
+                prepared_still_ready=bool(prepared_job.get('still_ready') or prepared_job.get('prepared_still_ready')) if prepared_job else bool(manifest.get('prepared_still_ready') or manifest.get('print_still_ready'))
                 prepared_text_rendered=bool((prepared_job.get('session') or {}).get('print_text_rendered')) if prepared_job and prepared_still_ready else bool(manifest.get('print_text_rendered'))
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
