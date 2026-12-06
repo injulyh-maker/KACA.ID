@@ -18,5 +18,9 @@ assert(app.includes('captureWatchStopped'),'Capture watchdog must be cancelable 
 assert(app.includes("error.textContent='Kamera terputus. Sesi dapat dibatalkan setelah konfirmasi.'"),'Disconnected camera must not trap a PIN-authorized operator in the session');
 assert(app.includes("if(captureWatchStopped||captureWatchBusy||busy||!session||flowStep!==3"),'Must not reopen DSLR during a shutter operation');
 assert(app.includes("window.kacaCameraWatchStop?.();if(window.kacaCurrentMenu==='generalSettings'"),'Camera watchdog must stop when leaving page');
+assert(app.includes("job.status==='pending'"),'Queued print should display waiting state');
+assert(app.includes("job.status==='submitting'"),'Spool submission should display progress');
+assert(app.includes("job.status==='submitted'"),'Windows submission should be distinct from queuing');
+assert(app.includes("if(printStatusTimer){clearInterval(printStatusTimer)"),'Print polling must stop when leaving the result screen');
 assert(main.includes('KACA_PREFERRED_CAMERA_INDEX'),'Backend still receives configured camera index at launch');
 console.log('PASS: voucher proceeds without modal and persisted Camera 1 reconnect guards');
