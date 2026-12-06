@@ -2605,6 +2605,7 @@ function kacaDashboardPrepared(){
 }
 
 async function go(page,{autoRecovered=false}={}){
+ if(page!=='dashboard'&&kacaDashboardTransition)kacaDashboardTransitionFinish();
  const returnToDashboard=page==='dashboard'&&window.kacaCurrentMenu!=='dashboard';
  if(returnToDashboard)kacaDashboardTransitionStart();
  const request=++kacaMenuRequest;
