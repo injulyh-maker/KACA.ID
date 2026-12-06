@@ -1497,7 +1497,15 @@ def _print_asset_requirements(session, session_dir):
     return {'ready':True,'stage':'ready','path':photo,'reason':''}
 
 
+print_qr_render_lock = threading.RLock()
+
 def _refresh_drive_qr_output(session):
+    """Serialize concurrent QR writes from print queue, share callback and UI."""
+    with print_qr_render_lock:
+        return _refresh_drive_qr_output_locked(session)
+
+
+def _refresh_drive_qr_output_locked(session):
     """Prepare a separate printable JPG with QR, never overwrite digital output.jpg.
 
     Called both when Drive folder/QR becomes available and after photo rendering,
