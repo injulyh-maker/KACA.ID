@@ -1334,7 +1334,21 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    form.onsubmit=async e=>{
      e.preventDefault();
      if(input.value!==configured){error.textContent='PIN salah.';input.value='';input.focus();return;}
-     if(busy){error.textContent='Kamera masih mengambil foto. Ulangi setelah proses foto selesai.';return;}
+     if(busy){
+       // During a genuine shutter operation, protect the shot. If the USB
+       // camera has actually stopped sending frames, let the PIN holder cancel
+       // the stuck session explicitly without restarting Electron.
+       let cameraDisconnected=false;
+       try{
+         const st=await api('/api/status');
+         cameraDisconnected=!kacaPrimaryStreamIsHealthy(st,kacaPreferredPrimaryId());
+       }catch{}
+       if(!cameraDisconnected){
+         error.textContent='Proses foto masih berjalan. Tunggu hingga selesai sebelum keluar.';
+         return;
+       }
+       error.textContent='Kamera terputus. Sesi dapat dibatalkan setelah konfirmasi.';
+     }
      const submit=form.querySelector('[type="submit"]');submit.disabled=true;
      try{
        if(session){
