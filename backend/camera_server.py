@@ -1463,6 +1463,40 @@ def _blend_drive_qr(canvas, session):
     return canvas
 
 
+def _print_asset_requirements(session, session_dir):
+    """Authoritative readiness for A/B/C/D/E; Live Photo never gates printing.
+
+    QR and text are determined from *actual session content*, not whether a
+    customer-facing input control happened to be enabled.
+    """
+    photo=os.path.join(session_dir,'output.jpg')
+    text_spec=_safe_print_text(session.get('print_text'))
+    requires_text=bool(text_spec)
+    requires_qr=bool(session.get('drive_qr_enabled'))
+    if not session.get('print_still_ready') or not os.path.isfile(photo):
+        return {'ready':False,'stage':'still','path':photo,
+                'reason':'JPG final belum siap.'}
+    if requires_text and not session.get('print_text_rendered'):
+        return {'ready':False,'stage':'text','path':photo,
+                'reason':'Teks yang diisi belum tertanam pada JPG final.'}
+    if requires_qr:
+        if not _preferred_share_url(session).startswith('https://'):
+            return {'ready':False,'stage':'share','path':photo,
+                    'reason':'Menunggu tautan Web/Drive untuk QR dalam frame.'}
+        # The QR converter validates the source revision and link fingerprint.
+        if not _refresh_drive_qr_output(session):
+            return {'ready':False,'stage':'qr','path':photo,
+                    'reason':'QR belum tertanam pada file cetak final.'}
+        if session.get('print_qr_source_revision')!=session.get('render_revision'):
+            return {'ready':False,'stage':'qr','path':photo,
+                    'reason':'QR belum sesuai revisi JPG final.'}
+        photo=os.path.join(session_dir,'output_print_qr.jpg')
+        if not os.path.isfile(photo):
+            return {'ready':False,'stage':'qr','path':photo,
+                    'reason':'File JPG cetak dengan QR belum tersedia.'}
+    return {'ready':True,'stage':'ready','path':photo,'reason':''}
+
+
 def _refresh_drive_qr_output(session):
     """Prepare a separate printable JPG with QR, never overwrite digital output.jpg.
 
@@ -2544,6 +2578,10 @@ def _commit_still_for_local_print(session_id, snapshot, version):
     # render_status is retained for older clients: it describes the entire
     # session, whereas print_still_ready is independently authoritative.
     snapshot['render_status']='processing'
+    # The share URL may have arrived while JPEG rendered. Prepare QR
+    # synchronously on the still-priority path, independent of Live/GIF.
+    if snapshot.get('drive_qr_enabled') and _preferred_share_url(snapshot).startswith('https://'):
+        _refresh_drive_qr_output(snapshot)
     write_manifest(snapshot)
     _resume_print_waiting_for_render(session_id)
     print('[LOCAL_PRINT_JPG_READY]',session_id,'revision',version,flush=True)
@@ -5155,22 +5193,15 @@ class Handler(BaseHTTPRequestHandler):
             # The file may exist while the final composition (including text) is
             # still being rendered; presence alone is NOT print readiness.
             manifest=read_manifest(sid)
-            final_jpg_ready=bool(manifest and (
-                manifest.get('print_still_ready') or
-                (manifest.get('status')=='finished' and manifest.get('render_status')=='ready')
-            ))
             if manifest and manifest.get('render_status')=='error' and not manifest.get('print_still_ready'):
                 return self.send_json({'ok':False,'error':'Render JPG final gagal: '+str(manifest.get('render_error') or 'periksa log sesi'), 'retryable':False},400)
-            if not final_jpg_ready or not os.path.isfile(image_path):
-                return self.send_json({'ok':False,'error':'JPG final belum siap; antrean cetak menunggu render hasil akhir.','retryable':True},409)
-            if manifest.get('print_text') and not manifest.get('print_text_rendered'):
-                return self.send_json({'ok':False,'error':'Teks final belum tertanam dalam JPG; antrean menunggu render selesai.','retryable':True},409)
+            asset=_print_asset_requirements(manifest or {},folder)
+            if not asset['ready']:
+                # Retryable only before Windows spool submission; never send a
+                # text-free / QR-free preview just because Live Photo is ready.
+                return self.send_json({'ok':False,'error':asset['reason'],'stage':asset['stage'],'retryable':True},409)
+            image_path=asset['path']
             if manifest.get('drive_qr_enabled'):
-                if not _preferred_share_url(manifest).startswith('https://'):
-                    return self.send_json({'ok':False,'error':'Tautan Web/Drive untuk QR frame cetak belum tersedia.','retryable':True},409)
-                if not _refresh_drive_qr_output(manifest) or manifest.get('print_qr_source_revision')!=manifest.get('render_revision'):
-                    return self.send_json({'ok':False,'error':'QR untuk frame cetak belum selesai dibuat dari revisi foto final: '+str(manifest.get('print_qr_error') or 'sedang memproses'),'retryable':True},409)
-                image_path=os.path.join(folder,'output_print_qr.jpg')
                 write_manifest(manifest)
             if bool(data.get('auto_print')) and manifest.get('auto_print_completed'):
                 return self.send_json({'ok':True,'already_printed':True,'message':'Cetak otomatis sudah pernah dikirim untuk sesi ini.'})
