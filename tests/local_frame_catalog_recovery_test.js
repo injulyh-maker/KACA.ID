@@ -1,0 +1,12 @@
+const fs=require('fs');
+const assert=require('assert');
+const ui=fs.readFileSync('src/app.js','utf8');
+assert(ui.includes('async function kacaReadSessionFramesWithRetry(attempts=3)'));
+assert(ui.includes("await kacaReadSessionFramesWithRetry().catch"));
+assert(ui.includes("const recoveryTimer=setInterval("));
+assert(ui.includes("navigationGeneration!==recoveryGeneration"));
+assert(ui.includes("Kembali ke Dasbor"));
+assert(ui.includes("spinner.style.display='none'"));
+assert(ui.includes("if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration"));
+assert(!ui.includes("frameRetry.onclick=()=>{frameRetry.hidden=true;void renderCapture();}"));
+console.log('Local frame catalog recovery contracts passed');
