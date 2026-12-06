@@ -188,7 +188,7 @@ async function kacaRestorePreferredPrimary(){
      }else throw new Error('ID Kamera 1 yang tersimpan tidak dikenali: '+savedId);
      if(!opened?.ok||opened?.camera_open===false)throw new Error(opened?.error||'Kamera tersimpan belum siap');
      console.info('[KACA_SAVED_CAMERA_RECONNECTED]',savedId);
-     return {...opened,selected:savedId,camera_open:true};
+     return {...opened,selected:savedId,camera_open:true,reconnected:true};
    }catch(err){kacaPrimaryReconnectLastFailure=Date.now();throw err;}
  })();
  kacaPrimaryReconnectTask=work;
@@ -206,7 +206,7 @@ async function initDashboardPreview(){
    try{
      const st=await kacaRestorePreferredPrimary();
      if(stopped||!img.isConnected)return;
-     if(!streamAttached||img.style.display==='none'){
+     if(st.reconnected||!streamAttached||img.style.display==='none'){
        img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
        streamAttached=true;
        img.style.display='block';
@@ -214,7 +214,7 @@ async function initDashboardPreview(){
        img.onerror=()=>{if(stopped||!img.isConnected)return;streamAttached=false;placeholder.style.display='grid';state.textContent='KAMERA TERPUTUS · MENGHUBUNGKAN KEMBALI';};
      }
    }catch(err){
-     if(!stopped&&img.isConnected){placeholder.style.display='grid';state.textContent='MENUNGGU KAMERA 1';console.warn('[KACA_DASH_CAMERA_RECOVERY]',err.message);}
+     if(!stopped&&img.isConnected){streamAttached=false;placeholder.style.display='grid';state.textContent='MENUNGGU KAMERA 1';console.warn('[KACA_DASH_CAMERA_RECOVERY]',err.message);}
    }finally{restoring=false;}
  };
  const timer=setInterval(()=>{void update();},7000);
