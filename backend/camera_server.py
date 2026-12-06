@@ -2533,6 +2533,8 @@ def _render_session_worker(session_id):
             selected=list(job.get('selected_numbers') or [])
             version=job['version']
             finish_requested=bool(job.get('finish_requested'))
+        # Keep the customer's exact photo selection for a bounded recovery after restart.
+        snapshot['selected_photo_numbers']=selected or [p.get('number') for p in snapshot.get('photos',[])]
         try:
             # Local JPG is top priority: neither network nor Live/GIF gates it.
             for attempt in range(2):
@@ -2619,6 +2621,7 @@ def _render_session_worker(session_id):
         except Exception as exc:
             print('[SESSION_RENDER_ERROR]',session_id,repr(exc),flush=True)
             snapshot['render_status']='error'; snapshot['render_error']=str(exc)
+            snapshot['render_error_kind']='transient' if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError) else 'permanent'
             with render_jobs_lock:
                 job=render_jobs.get(session_id)
                 if not job: return
@@ -2676,6 +2679,54 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
             render_jobs[snapshot['id']]={'session':snapshot,'selected_numbers':list(selected_numbers or []),'version':1,'finish_requested':bool(finish_requested),'running':True,'ready':False,'prepared_still_ready':False}
             threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
     return snapshot
+
+
+
+def recover_failed_local_renders_once(limit=10):
+    """Only retry already-finalized, explicitly transient JPG failures.
+    Persist attempt count before dispatch; never replay a print submission.
+    """
+    checked=0
+    try:
+        names=sorted(os.listdir(SESSIONS_DIR), reverse=True)
+    except OSError as exc:
+        print('[RENDER_RECOVERY_SCAN_ERROR]',repr(exc),flush=True)
+        return 0
+    for sid in names:
+        if checked>=limit:break
+        if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):continue
+        if not os.path.isfile(os.path.join(SESSIONS_DIR,sid,'session.json')):continue
+        try:
+            manifest=read_manifest(sid)
+            if not isinstance(manifest,dict):continue
+            if manifest.get('status')!='finished' or manifest.get('render_status')!='error':continue
+            if manifest.get('print_still_ready'):continue
+            if manifest.get('render_error_kind')!='transient':continue
+            attempts=int(manifest.get('render_recovery_attempts') or 0)
+            if attempts>=2:continue
+            with session_lock:
+                if active_session and active_session.get('id')==sid:continue
+            with render_jobs_lock:
+                if sid in render_jobs:continue
+            selected=manifest.get('selected_photo_numbers') or [p.get('number') for p in manifest.get('photos',[])]
+            if not selected or not manifest.get('photos'):continue
+            # Persist first, so process crashes cannot make recovery loop forever.
+            manifest['render_recovery_attempts']=attempts+1
+            manifest['render_recovery_last_at']=datetime.datetime.now().isoformat(timespec='seconds')
+            write_manifest(manifest)
+            queue_session_render(manifest, selected, manifest.get('filter'), finish_requested=True)
+            checked+=1
+            print('[RENDER_RECOVERY_QUEUED]',sid,'attempt',attempts+1,flush=True)
+        except Exception as exc:
+            print('[RENDER_RECOVERY_SKIPPED]',sid,repr(exc),flush=True)
+    return checked
+
+
+def render_recovery_watchdog(stop):
+    # Initial sweep and periodic checks do not depend on network or the UI.
+    while not stop.wait(12):
+        recover_failed_local_renders_once()
+        if stop.wait(30):break
 
 
 def camera_backends():
@@ -5580,12 +5631,15 @@ if __name__ == '__main__':
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     print_queue.start()
+    render_recovery_stop=threading.Event()
+    threading.Thread(target=render_recovery_watchdog,args=(render_recovery_stop,),name='kaca-render-recovery',daemon=True).start()
     print(f'KACA_CAMERA_BACKEND_READY http://{HOST}:{PORT} opencv={cv2.__version__ if cv2 else "UNAVAILABLE"}', flush=True)
     try:
         server.serve_forever(poll_interval=.25)
     except KeyboardInterrupt:
         pass
     finally:
+        render_recovery_stop.set()
         stop_session_video()
         close_camera()
         print_queue.stop_event.set()
