@@ -2,6 +2,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const ui=fs.readFileSync('src/app.js','utf8');
 assert(ui.includes("const frameCacheKey='kaca.frame-catalog.v1'"),'frame metadata cache must exist');
+assert(ui.includes("async function kacaReadSessionFramesWithRetry(attempts=2)"),'session entry should have bounded retries');
+assert(ui.includes("[KACA_SESSION_FRAMES_LAST_KNOWN_GOOD]"),'session entry should use verified recent cached metadata when frame API stalls');
 assert(ui.includes("setTimeout(()=>resolve({ok:false,timeout:true}),3500)"),'frame listing needs bounded timeout');
 assert(ui.includes("frameRequest.then(data=>"),'stalled frame request should eventually repopulate metadata');
 assert(ui.includes("new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),10500))"),'menu timeout must allow slower backend');
