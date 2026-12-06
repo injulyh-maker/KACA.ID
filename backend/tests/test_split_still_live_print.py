@@ -81,6 +81,22 @@ class SplitStillMediaTests(unittest.TestCase):
             self.assertEqual(manifest['render_status'],'ready')
             self.assertIn('codec failed',manifest['media_render_error'])
 
+    def test_save_text_readiness_flag_is_set_after_prepared_jpg(self):
+        def still(snapshot,selected,mark_finished=False):
+            (self.path/'output.jpg').write_bytes(b'prepared-jpg-with-text')
+            snapshot['output']='output.jpg'
+            snapshot['print_text_rendered']=True
+        with patch.object(server,'compose_output',side_effect=still),\
+             patch.object(server,'_apply_session_filter_cached'):
+            self.session['print_text']={'text':'ALDI & DIAH','x':.5,'y':.88}
+            server.queue_session_render(self.session,[1],None,finish_requested=False)
+            self.assertTrue(self.wait_until(lambda:server.render_jobs.get(self.sid,{}).get('still_ready')))
+            with server.render_jobs_lock:
+                prepared=server.render_jobs[self.sid]
+                self.assertTrue(prepared['prepared_still_ready'])
+                self.assertTrue(prepared['session']['print_text_rendered'])
+                self.assertTrue(prepared['session']['prepared_still_ready'])
+
     def test_prepared_still_is_not_rendered_again_when_customer_finishes(self):
         counts=[]
         def still(snapshot,selected,mark_finished=False):
