@@ -2122,7 +2122,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
      try{
        const probe=await kacaReadSessionFramesOnce(4500);
        if(!probe?.ok||root!==$('#content')||session)return;
-       clearInterval(recoveryTimer);
+       stopRecovery();
        if(frameRetry)frameRetry.hidden=true;
        if(frameLoadingLabel)frameLoadingLabel.textContent='Backend pulih. Memuat frame…';
        void renderCapture();
@@ -2143,7 +2143,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
    };
    // Poll only on the failed entry screen. Never restart backend or an active photo session.
    const recoveryTimer=setInterval(()=>{
-     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration){clearInterval(recoveryTimer);return;}
+     if(root!==$('#content')||session||navigationGeneration!==recoveryGeneration){stopRecovery();return;}
      void retryNow();
    },5000);
    if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Periksa Lagi Sekarang';frameRetry.onclick=()=>void retryNow();}
@@ -2151,8 +2151,7 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
    const offSelfHeal=window.kaca?.onSelfHealed?.(()=>void retryNow());
    const stopRecovery=()=>{clearInterval(recoveryTimer);try{offSelfHeal?.();}catch{}};
    // Register an automatic listener cleanup when the page is replaced.
-   const originalRetry=retryNow;
-   void originalRetry();
+   void retryNow();
    // An explicit escape hatch if the backend remains unhealthy.
    const back=document.createElement('button');
    back.type='button';back.className='btn secondary';back.textContent='Kembali ke Dasbor';
