@@ -32,6 +32,26 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+      - name: Stamp version for every build and record source commit
+        id: release
+        shell: pwsh
+        run: |
+          $base = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($base -notmatch '^[0-9]+[.][0-9]+[.][0-9]+$') { throw 'Expected a stable SemVer base version' }
+          $version = "$base-build.$env:GITHUB_RUN_NUMBER"
+          npm version $version --no-git-tag-version --allow-same-version
+          if ($LASTEXITCODE -ne 0) { throw 'Version update failed' }
+          $actual = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($actual -ne $version) { throw 'Version mismatch after stamping' }
+          $info = [ordered]@{
+            version = $version
+            source_sha = $env:GITHUB_SHA
+            run_id = $env:GITHUB_RUN_ID
+            run_number = $env:GITHUB_RUN_NUMBER
+          }
+          $info | ConvertTo-Json | Set-Content -Encoding utf8 build/build-info.json
+          "app_version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Building KACA.ID $version from $env:GITHUB_SHA"
       - name: Set up Python 3.12 on build runner only
         uses: actions/setup-python@v5
         with:
@@ -82,6 +102,7 @@ jobs:
           ./runtime/python/python.exe -I backend/tests/test_print_text_render.py
           ./runtime/python/python.exe -I backend/tests/test_drive_recovery.py
           node tests/windows_drive_regression_test.js
+          ./runtime/python/python.exe -I backend/tests/test_drive_asset_idempotency.py
           ./runtime/python/python.exe -I backend/tests/test_payment_integrations.py
           node tests/windows_payment_modes_test.js
           node tests/windows_gallery_frame_contract.js
@@ -99,17 +120,21 @@ jobs:
           node -e "const fs=require('fs'); const code=fs.readFileSync('backend/camera_server.py','utf8'); const page=fs.readFileSync('cloud_control/web_gallery.py','utf8'); if(!code.includes('qr_url_fingerprint')||!page.includes('Foto Original')||!page.includes('Live Photo')) process.exit(1);"
       - name: Build Windows NSIS installer
         shell: pwsh
-        run: npm run dist:win -- --publish never
+        run: |
+          $expected = "${{ steps.release.outputs.app_version }}"
+          $actual = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($actual -ne $expected) { throw 'Build version mismatch' }
+          npm run dist:win -- --publish never
       - name: Verify installer and embedded Python (no global runtime)
         shell: pwsh
         run: ./build/verify-windows-installer.ps1
       - name: Upload EXE for release
         uses: actions/upload-artifact@v4
         with:
-          name: KACA-ID-Setup-0.9.95-x64
+          name: KACA-ID-Setup-${{ steps.release.outputs.app_version }}-x64
           path: |
-            dist/KACA-ID-Setup-0.9.95-x64.exe
-            dist/KACA-ID-Setup-0.9.95-x64.exe.sha256
+            dist/KACA-ID-Setup-${{ steps.release.outputs.app_version }}-x64.exe
+            dist/KACA-ID-Setup-${{ steps.release.outputs.app_version }}-x64.exe.sha256
             runtime/runtime-build-complete.json
           if-no-files-found: error
           retention-days: 30

@@ -1,0 +1,25 @@
+name: Drive Asset Recovery Tests
+
+on:
+  push:
+    branches:
+      - fix/drive-asset-reconciliation-20261206
+  pull_request:
+    paths:
+      - 'backend/camera_server.py'
+      - 'backend/google_drive.py'
+      - 'backend/tests/test_drive_asset_idempotency.py'
+      - '.github/workflows/drive-asset-recovery-tests.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile camera backend
+        run: python -m py_compile backend/camera_server.py backend/google_drive.py
+      - name: Test atomic archives and per-asset recovery
+        run: python -m unittest discover -s backend/tests -p 'test_drive_asset_idempotency.py' -v
