@@ -2277,7 +2277,41 @@ async function renderFrames(){
  const current=settings.paperSize||'4R';let frameList=[],selectedFrame=settings.frameId||'';let frameLayouts=settings.frameLayouts&&typeof settings.frameLayouts==='object'?settings.frameLayouts:{};const initialSlots=Array.isArray(frameLayouts[selectedFrame])&&frameLayouts[selectedFrame].length?frameLayouts[selectedFrame]:settings.layoutSlots;let slots=Array.isArray(initialSlots)?JSON.parse(JSON.stringify(initialSlots)).map((v,i)=>({x:Number(v.x)*100,y:Number(v.y)*100,w:Number(v.w)*100,h:Number(v.h)*100,photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[];let qrEnabled=settings.driveQrEnabled===true;const qrDefaults={x:78,y:78,w:16,h:16};const loadQrLayout=(id)=>{const raw=settings.driveQrLayouts?.[id]||settings.driveQrLayout;if(!raw)return {...qrDefaults};return {x:Number(raw.x)*100,y:Number(raw.y)*100,w:Number(raw.w)*100,h:Number(raw.h)*100};};let qrLayout=loadQrLayout(selectedFrame);
  const fresh=()=>Array.from({length:Number(settings.frameSlots||4)},(_,i)=>({x:(i%2)*50+5,y:Math.floor(i/2)*45+8,w:40,h:38,photo_index:i}));
  if(!slots.length)slots=fresh();
- const frames=await api('/api/frames');if(pageGeneration!==navigationGeneration)return;frameList=(frames.frames||[]).filter(frameBelongsToCurrentEvent);
+ // Frame catalog is local metadata. Bound the request independently of camera
+ // enumeration / thumbnails, and reuse a recent known-good list during stalls.
+ const frameCacheKey='kaca.frame-catalog.v1';
+ let cachedFrames=[];
+ try{const saved=JSON.parse(sessionStorage.getItem(frameCacheKey)||'null');if(saved?.at>Date.now()-300000&&Array.isArray(saved.frames))cachedFrames=saved.frames;}catch{}
+ const frameRequest=api('/api/frames');
+ let frames=await Promise.race([
+   frameRequest.then(data=>({ok:true,data}),error=>({ok:false,error})),
+   new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),3500))
+ ]);
+ if(pageGeneration!==navigationGeneration)return;
+ if(frames.ok&&Array.isArray(frames.data?.frames)){
+   frameList=frames.data.frames.filter(frameBelongsToCurrentEvent);
+   try{sessionStorage.setItem(frameCacheKey,JSON.stringify({at:Date.now(),frames:frames.data.frames}));}catch{}
+ }else if(cachedFrames.length){
+   frameList=cachedFrames.filter(frameBelongsToCurrentEvent);
+   console.warn('[KACA_FRAME_CATALOG_CACHE_FALLBACK]',frames.error||'timeout');
+   frameRequest.then(data=>{
+     if(!Array.isArray(data?.frames))return;
+     try{sessionStorage.setItem(frameCacheKey,JSON.stringify({at:Date.now(),frames:data.frames}));}catch{}
+     if(window.kacaCurrentMenu==='frames'&&navigationGeneration===pageGeneration&&!kacaMenuUserEdited){
+       void go('frames',{autoRecovered:true});
+     }
+   }).catch(()=>{});
+ }else{
+   // The page must remain navigable even if the backend is temporarily busy.
+   frameList=[];
+   frameRequest.then(data=>{
+     if(!Array.isArray(data?.frames))return;
+     try{sessionStorage.setItem(frameCacheKey,JSON.stringify({at:Date.now(),frames:data.frames}));}catch{}
+     if(window.kacaCurrentMenu==='frames'&&navigationGeneration===pageGeneration&&!kacaMenuUserEdited){
+       void go('frames',{autoRecovered:true});
+     }
+   }).catch(()=>{});
+ }
  $('#content').innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / FRAME & LAYOUT EDITOR</div><h3>Frame PNG & Penempatan Foto</h3><p class="muted">Impor PNG transparan dari komputer. Area transparan pada PNG akan menampilkan foto; bagian desain/ornamen tetap berada di lapisan atas. Operator dapat menambah, menghapus, mengatur jumlah, serta mengubah posisi dan ukuran slot secara manual.</p><h3>Frame Tersimpan</h3><div class="frame-management-grid">${frameList.map(f=>`<article class="frame-management-card"><img src="${f.url}" alt="${f.name}"><b>${f.name}</b><small>${f.width||'—'} × ${f.height||'—'} px · ${f.media_mode==='video'?'VIDEO':'FOTO'}</small><label class="field">Khusus sesi<select data-frame-mode="${f.id}"><option value="photo" ${f.media_mode!=='video'?'selected':''}>Foto</option><option value="video" ${f.media_mode==='video'?'selected':''}>Video</option></select></label><label class="frame-enable-check"><input type="checkbox" data-frame-enabled="${f.id}" ${f.enabled!==false && f.active!==false?'checked':''}><span>Aktifkan frame untuk sesi yang sesuai</span></label><div class="actions wrap"><button class="btn secondary small" data-frame-edit="${f.id}">Edit</button><button class="btn secondary small" data-frame-delete="${f.id}">Hapus</button></div></article>`).join('')||'<div class="empty">Belum ada frame tersimpan.</div>'}</div>
  <div class="form-grid"><div class="field"><label>Jenis frame untuk upload</label><select id="newFrameMediaMode"><option value="photo">Khusus Foto</option><option value="video">Khusus Video</option></select></div><div class="field"><label>Impor frame PNG transparan</label><input id="frameFile" type="file" accept="image/png"><small class="field-help">PNG maksimal 15 MB dan harus memiliki kanal transparansi (alpha).</small></div><div class="field"><label>Frame video dapat dipilih pelanggan</label><label class="frame-enable-check"><input type="checkbox" id="videoFrameSelectionEnabled" ${settings.videoFrameSelectionEnabled===true?'checked':''}><span>Tampilkan slide pilih frame setelah voucher/QRIS pada mode video</span></label></div><div class="field"><label>Frame tersimpan</label><select id="savedFrames"><option value="">Tanpa frame PNG / layout kosong</option>${frameList.map(f=>`<option value="${f.id}" ${selectedFrame===f.id?'selected':''}>${f.name||f.id}</option>`).join('')}</select></div><div class="field"><label>Ukuran output</label><select id="layoutSize">${['4R','2R Strip','Custom'].map(x=>`<option ${current===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label>Orientasi</label><select id="layoutOrientation"><option value="landscape" ${(settings.orientation||'landscape')==='landscape'?'selected':''}>Landscape</option><option value="portrait" ${settings.orientation==='portrait'?'selected':''}>Portrait</option></select></div><div class="field custom-size-field" id="customSizeFields"><label>Lebar custom (inci)</label><input id="customWidth" type="number" min="1" max="20" step="0.1" value="${settings.customWidth||4}"></div><div class="field custom-size-field"><label>Tinggi custom (inci)</label><input id="customHeight" type="number" min="1" max="20" step="0.1" value="${settings.customHeight||6}"></div></div>
  <div class="panel" style="margin-top:14px"><h3>Buat Frame PNG dari Awal</h3><p class="muted">Buat desain dasar dengan warna, judul, dan footer. Aplikasi akan membuat lubang transparan sesuai posisi slot foto di bawah.</p><div class="form-grid"><div class="field"><label>Warna dasar frame</label><input id="frameBgColor" type="color" value="#171717"></div><div class="field"><label>Warna aksen / garis</label><input id="frameAccentColor" type="color" value="#d8b56a"></div><div class="field"><label>Judul frame</label><input id="frameTitle" value="KACA.ID"></div><div class="field"><label>Teks bawah</label><input id="frameFooter" value="SAY CHEESE, SAY KACA"></div></div><button class="btn secondary" id="createFramePng">Buat & Simpan Frame PNG</button></div>
@@ -2745,15 +2779,32 @@ async function go(page,{autoRecovered=false}={}){
     ).finally(()=>{work.settled=true;if(kacaMenuInFlight===work)kacaMenuInFlight=null;});
     const result=await Promise.race([
       renderPromise,
-      new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),5500))
+      new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),10500))
     ]);
     if(!result.ok){
-      lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (5,5 detik).':(result.error?.message||String(result.error));
+      lastFailure=result.timeout?'Pemuatan menu melewati batas waktu (10,5 detik).':(result.error?.message||String(result.error));
       if(result.timeout){
         // Promise.race does NOT cancel the old async renderer. Never launch
         // another render while the old one can still mutate the same DOM.
         console.warn('[KACA_MENU_TIMEOUT_SINGLE_FLIGHT]',page,lastFailure);
         try{window.kaca?.reportRendererError?.({level:'menu-timeout',message:page+' '+lastFailure});}catch{}
+        // An old request may recover after the timeout. Observe it and heal
+        // the page without a full Electron restart or a concurrent DOM writer.
+        void renderPromise.then(async settled=>{
+          if(request!==kacaMenuRequest||window.kacaCurrentMenu!==page)return;
+          if(settled.ok){
+            await kacaCheckAfterPaint();
+            if(request!==kacaMenuRequest)return;
+            if(kacaMenuHealth(page).ok){
+              $('#kacaMenuIntegrityError')?.remove();
+              console.info('[KACA_MENU_LATE_RECOVERED]',page);
+              return;
+            }
+          }
+          if(!kacaMenuUserEdited&&page!=='capture'&&page!=='videoCapture'){
+            void go(page,{autoRecovered:true});
+          }
+        });
         kacaShowMenuRecovery(page,lastFailure+' Proses lama masih mungkin berjalan; pilih Coba Muat Ulang setelah respons kembali.');
         if(page==='dashboard')kacaDashboardTransitionFinish();
         return false;
