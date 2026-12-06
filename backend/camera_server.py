@@ -2641,6 +2641,7 @@ def _render_session_worker(session_id):
                 snapshot['prepared_still_ready']=True
                 snapshot['still_render_status']='ready'
                 job['still_ready']=True
+                job['prepared_still_ready']=True
                 job['running']=False
                 job['session']=snapshot
                 if job.get('finish_requested'):
@@ -4365,7 +4366,7 @@ class Handler(BaseHTTPRequestHandler):
                 still_ready=False
             with render_jobs_lock:
                 prepared_job=render_jobs.get(sid)
-                prepared_still_ready=bool(prepared_job.get('prepared_still_ready')) if prepared_job else bool(manifest.get('prepared_still_ready') or manifest.get('print_still_ready'))
+                prepared_still_ready=bool(prepared_job.get('still_ready') or prepared_job.get('prepared_still_ready')) if prepared_job else bool(manifest.get('prepared_still_ready') or manifest.get('print_still_ready'))
                 prepared_text_rendered=bool((prepared_job.get('session') or {}).get('print_text_rendered')) if prepared_job and prepared_still_ready else bool(manifest.get('print_text_rendered'))
             live_master=str(manifest.get('live_output') or 'output_live.mp4').replace('\\','/').split('/')[-1]
             live_preview=str(manifest.get('live_output_preview') or '').replace('\\','/').split('/')[-1]
