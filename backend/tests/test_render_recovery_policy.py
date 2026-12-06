@@ -42,6 +42,16 @@ class RenderRecoveryPolicyTests(unittest.TestCase):
             self.manifest['render_recovery_attempts']=2;server.write_manifest(self.manifest)
             self.assertEqual(server.recover_failed_local_renders_once(),0)
             dispatch.assert_not_called()
+    def test_only_pre_spool_render_failure_is_requeued(self):
+        jobs=[
+          {'id':11,'session_id':self.sid,'kind':'auto','status':'failed','error':'Render JPG final gagal: temporary disk busy'},
+          {'id':12,'session_id':self.sid,'kind':'auto','status':'uncertain','error':'Windows spool unknown'},
+          {'id':13,'session_id':'other-session','kind':'auto','status':'failed','error':'Render JPG final gagal: missing'},
+          {'id':14,'session_id':self.sid,'kind':'auto','status':'failed','error':'Printer not configured'},
+        ]
+        with patch.object(server.print_queue,'list',return_value=jobs),patch.object(server.print_queue,'retry') as retry:
+            server._resume_print_waiting_for_render(self.sid)
+            retry.assert_called_once_with(11)
     def test_active_session_is_protected(self):
         with patch.object(server,'active_session',{'id':self.sid}),patch.object(server,'queue_session_render') as dispatch:
             self.assertEqual(server.recover_failed_local_renders_once(),0)
