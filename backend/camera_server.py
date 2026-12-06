@@ -2567,6 +2567,9 @@ def _render_session_worker(session_id):
                     snapshot['print_still_ready']=True
                     snapshot['print_still_revision']=version
                     write_manifest(snapshot)
+                    # A failed pre-spool job is safe to requeue ONLY when its
+                    # recorded error was final-JPG rendering; Windows never saw it.
+                    _resume_print_waiting_for_render(session_id)
             # If the customer saved newer text while an older filter render
             # was running, skip expensive Live/GIF work for the obsolete revision.
             if not current_revision:
@@ -2680,6 +2683,20 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
             threading.Thread(target=_render_session_worker,args=(snapshot['id'],),daemon=True).start()
     return snapshot
 
+
+
+
+def _resume_print_waiting_for_render(sid):
+    """Retry only a pre-spool render failure, never an uncertain/submitted print."""
+    try:
+        for job in print_queue.list(limit=500):
+            if (job.get('session_id')==sid and job.get('kind')=='auto'
+                    and job.get('status')=='failed'
+                    and str(job.get('error') or '').startswith('Render JPG final gagal:')):
+                print_queue.retry(job['id'])
+                print('[RENDER_RECOVERY_PRINT_REQUEUED]',sid,job['id'],flush=True)
+    except Exception as exc:
+        print('[RENDER_RECOVERY_PRINT_WAKE_ERROR]',sid,repr(exc),flush=True)
 
 
 def recover_failed_local_renders_once(limit=10):
