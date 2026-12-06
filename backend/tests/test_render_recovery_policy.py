@@ -53,7 +53,7 @@ class RenderRecoveryPolicyTests(unittest.TestCase):
             server._resume_print_waiting_for_render(self.sid)
             retry.assert_called_once_with(11)
     def test_active_session_is_protected(self):
-        with patch.object(server,'active_session',{'id':self.sid}),patch.object(server,'queue_session_render') as dispatch:
+        with patch.object(server,'active_session',{'id':'another-active-session','status':'active'}),patch.object(server,'queue_session_render') as dispatch:
             self.assertEqual(server.recover_failed_local_renders_once(),0)
             dispatch.assert_not_called()
 
