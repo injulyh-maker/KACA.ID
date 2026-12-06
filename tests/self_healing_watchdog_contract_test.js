@@ -9,6 +9,8 @@ assert(main.includes("localJson('/api/frames'"), 'Frame endpoint watchdog missin
 assert(main.includes("localJson('/api/session/active'"), 'Session safety probe missing');
 assert(main.includes("if(!active||active.ok!==true)"), 'Unknown session must block backend restart');
 assert(main.includes('if(active.active)'), 'Active sessions must block backend restart');
+assert(main.includes("localJson('/api/print-queue'"), 'Printing must be checked before restart');
+assert(main.includes("job.status==='submitting'"), 'Submitting spool jobs must block restart');
 assert(main.includes('selfHealState.failures<(force?1:3)'), 'Bounded failure threshold missing');
 assert(main.includes('lastRecoveryAt<60000'), 'Restart cooldown missing');
 assert(main.includes('startSelfHealWatchdog();'), 'Automatic watchdog not started');
