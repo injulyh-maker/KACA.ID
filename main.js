@@ -40,6 +40,83 @@ function scheduleBackendRecovery(reason){
   },delay);
 }
 
+// Local self-healing watchdog: never terminate a confirmed or unknown active session.
+const selfHealState={checks:0,failures:0,recoveries:0,lastError:'',lastHealthyAt:0,lastRecoveryAt:0,status:'starting'};
+let selfHealTimer=null,selfHealBusy=false;
+function localJson(pathname,timeoutMs=2500){
+  return new Promise(resolve=>{
+    let settled=false;const finish=value=>{if(settled)return;settled=true;resolve(value);};
+    const req=http.get('http://127.0.0.1:'+PORT+pathname,res=>{
+      let body='';res.setEncoding('utf8');
+      res.on('data',part=>{body+=part;if(body.length>262144){req.destroy();finish(null);}});
+      res.on('end',()=>{try{finish(res.statusCode===200?JSON.parse(body):null);}catch{finish(null);}});
+    });
+    req.on('error',()=>finish(null));req.setTimeout(timeoutMs,()=>{req.destroy();finish(null);});
+  });
+}
+async function selfHealCheck(force=false){
+  if(appClosing||backendRestarting||selfHealBusy)return {...selfHealState};
+  selfHealBusy=true;
+  try{
+    selfHealState.checks++;
+    const health=await localJson('/health',2200);
+    const identityOk=!!(health?.ok&&health?.opencv&&health?.app_version===app.getVersion()
+      &&health?.backend_protocol===3&&health?.pid&&backend?.pid&&health.pid===backend.pid);
+    const frames=identityOk?await localJson('/api/frames',4500):null;
+    if(identityOk&&frames?.ok&&Array.isArray(frames.frames)){
+      selfHealState.failures=0;selfHealState.lastError='';
+      selfHealState.lastHealthyAt=Date.now();selfHealState.status='healthy';return {...selfHealState};
+    }
+    selfHealState.failures++;
+    selfHealState.lastError=identityOk?'Daftar frame backend tidak merespons':'Layanan backend tidak sehat';
+    selfHealState.status='degraded';
+    if(selfHealState.failures<(force?1:3))return {...selfHealState};
+    const active=await localJson('/api/session/active',2000);
+    if(!active||active.ok!==true){
+      selfHealState.status='waiting-session-safety';
+      writeAppLog('warn','[SELF_HEAL] Session state unknown: refusing restart to protect active photos and print queue.');
+      return {...selfHealState};
+    }
+    if(active.active){selfHealState.status='session-protected';return {...selfHealState};}
+    // The print queue persists jobs across restart, but a submitting job's
+    // Windows spool outcome is uncertain. Do not interrupt that critical window.
+    const printState=await localJson('/api/print-queue',2000);
+    if(!printState?.ok||!Array.isArray(printState.jobs)){
+      selfHealState.status='waiting-print-safety';return {...selfHealState};
+    }
+    if(printState.jobs.some(job=>job.status==='submitting')){
+      selfHealState.status='print-protected';return {...selfHealState};
+    }
+    if(Date.now()-selfHealState.lastRecoveryAt<60000)return {...selfHealState};
+    if(!backend?.pid||(health?.pid&&health.pid!==backend.pid)){
+      selfHealState.status='manual-investigation';return {...selfHealState};
+    }
+    backendRestarting=true;
+    selfHealState.status='recovering';selfHealState.lastRecoveryAt=Date.now();
+    writeAppLog('warn','[SELF_HEAL] Restarting idle backend after repeated local endpoint failures.');
+    if(!terminateBackendPid(backend.pid))throw new Error('Backend idle tidak dapat dihentikan secara aman.');
+    backend=null;
+    if(!(await waitPortFree(6500)))throw new Error('Port kamera masih sibuk.');
+    await startBackend();
+    if(!(await waitBackend(16000)))throw new Error('Backend baru belum sehat.');
+    selfHealState.recoveries++;selfHealState.failures=0;selfHealState.status='healthy';
+    selfHealState.lastHealthyAt=Date.now();
+    writeAppLog('info','[SELF_HEAL] Backend recovered without Electron relaunch.');
+    try{mainWindow?.webContents?.send('camera:self-healed');}catch{}
+    return {...selfHealState};
+  }catch(err){
+    selfHealState.status='error';selfHealState.lastError=String(err?.message||err);
+    writeAppLog('error','[SELF_HEAL] '+selfHealState.lastError);return {...selfHealState};
+  }finally{backendRestarting=false;selfHealBusy=false;}
+}
+ipcMain.handle('camera:self-heal-status',()=>({...selfHealState}));
+ipcMain.handle('camera:self-heal-check',()=>selfHealCheck(true));
+function startSelfHealWatchdog(){
+  if(selfHealTimer)return;
+  selfHealTimer=setInterval(()=>{void selfHealCheck();},15000);
+  selfHealTimer.unref?.();
+}
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 else app.on('second-instance', () => { if (mainWindow && !mainWindow.isDestroyed()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
@@ -348,8 +425,9 @@ app.whenReady().then(async()=>{
   cloudAgent=initCloudAgent({app,getMainWindow:()=>mainWindow,readSettings,writeSettings,log:writeAppLog});
   await startBackend();
   const ready=await waitBackend();
+  startSelfHealWatchdog();
   if(!ready) console.error('KACA camera backend tidak sehat. Periksa [BACKEND_DIAGNOSTIC] pada log; pastikan .venv\Scripts\python.exe dan opencv-python tersedia, lalu jalankan setup.bat.');
 });
-app.on('before-quit',()=>{ app.isQuittingCloud=true;cloudAgent?.stop();appClosing=true;if(backendRestartTimer){clearTimeout(backendRestartTimer);backendRestartTimer=null;} if(!backend||backend.killed)return; backend.killed=true; if(backend.reused||backend.managed){ if(backend.pid)terminateBackendPid(backend.pid); } else if(typeof backend.kill==='function')backend.kill(); });
+app.on('before-quit',()=>{ app.isQuittingCloud=true;cloudAgent?.stop();appClosing=true;if(selfHealTimer){clearInterval(selfHealTimer);selfHealTimer=null;}if(backendRestartTimer){clearTimeout(backendRestartTimer);backendRestartTimer=null;} if(!backend||backend.killed)return; backend.killed=true; if(backend.reused||backend.managed){ if(backend.pid)terminateBackendPid(backend.pid); } else if(typeof backend.kill==='function')backend.kill(); });
 app.on('window-all-closed',()=>{if(process.platform!=='darwin') app.quit();});
 app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0) createWindow();});
