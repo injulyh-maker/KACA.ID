@@ -95,6 +95,7 @@ jobs:
           ./runtime/python/python.exe -I backend/tests/test_offline_final_render.py
           ./runtime/python/python.exe -I backend/tests/test_render_recovery_policy.py
           ./runtime/python/python.exe -I backend/tests/test_split_still_live_print.py
+          ./runtime/python/python.exe -I backend/tests/test_priority_print_asset_matrix.py
           ./runtime/python/python.exe -I backend/tests/test_camera_lifecycle_http.py
           ./runtime/python/python.exe -I backend/tests/test_operator_session_cancel_http.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py
