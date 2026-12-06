@@ -7,7 +7,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
 pkg = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))
-assert pkg['version'] == '0.9.105'
+assert __import__('re').fullmatch(r'0[.]9[.]106-build[.][0-9]+', pkg['version']), 'Unexpected build version'
 assert pkg['main'] == 'main.js'
 assert pkg['build']['asar'] is False
 assert pkg['build']['nsis']['perMachine'] is True
