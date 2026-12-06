@@ -594,6 +594,34 @@ def enqueue_drive_job(kind, local_path, folder_name, reference_id, session_id=No
     if job['status'] == 'pending': drive_jobs_queue.put(job_id)
     return dict(job)
 
+def _drive_asset_signature(path):
+    """Identify a complete archived file for idempotent synchronization."""
+    try:
+        info = os.stat(path)
+        return '%s:%s' % (info.st_size, info.st_mtime_ns) if info.st_size > 0 else None
+    except OSError:
+        return None
+
+
+def _copy_archive_asset(src, dst):
+    """Publish an archived output atomically so Drive never reads a partial copy."""
+    if os.path.isfile(dst):
+        try:
+            a, b = os.stat(src), os.stat(dst)
+            if a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns:
+                return False
+        except OSError:
+            pass
+    tmp = dst + '.' + uuid.uuid4().hex + '.tmp'
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return True
+
+
 def enqueue_drive_asset_job(session_id, local_path, relative_path):
     """Queue each local asset as soon as it exists; never wait for session completion."""
     # Upload WebM as a regular session asset as soon as the local render exists.
@@ -601,7 +629,12 @@ def enqueue_drive_asset_job(session_id, local_path, relative_path):
     job_id = str(session_id) + ':' + str(relative_path).replace('\\', '/')
     with drive_jobs_lock:
         old = drive_jobs.get(job_id, {})
-        if old.get('status') in ('ready', 'local_only', 'uploading', 'pending'):
+        signature = _drive_asset_signature(local_path)
+        if not signature:
+            return dict(old) if old else {'status':'waiting_file'}
+        if old.get('status') in ('uploading', 'pending'):
+            return dict(old)
+        if old.get('status') in ('ready', 'local_only') and old.get('asset_signature') == signature:
             return dict(old)
         manifest = read_manifest(session_id) or {}
         connected = google_drive.status().get('connected')
@@ -609,7 +642,8 @@ def enqueue_drive_asset_job(session_id, local_path, relative_path):
         job = {'id':job_id,'kind':'asset','local_path':os.path.abspath(local_path),
                'relative_path':str(relative_path).replace('\\','/'),
                'folder_name':'','session_id':session_id,'status':status,
-               'attempts':int(old.get('attempts',0) or 0),'updated_at':datetime.datetime.now().isoformat(timespec='seconds')}
+               'attempts':0 if old.get('asset_signature') != signature else int(old.get('attempts',0) or 0),
+                'asset_signature':signature,'updated_at':datetime.datetime.now().isoformat(timespec='seconds')}
         drive_jobs[job_id] = job
         _save_drive_jobs()
     if job['status'] == 'pending':
@@ -636,7 +670,7 @@ def _google_drive_worker():
         job_id = drive_jobs_queue.get()
         try:
             with drive_jobs_lock: job = dict(drive_jobs.get(job_id) or {})
-            if not job or job.get('status') in ('ready', 'local_only', 'expired'): continue
+            if not job or job.get('status') in ('ready', 'local_only', 'expired', 'uploading'): continue
             if not _drive_upload_enabled():
                 job['status']='waiting_policy'
                 with drive_jobs_lock:
@@ -676,7 +710,14 @@ def _google_drive_worker():
                         write_manifest(current_manifest)
                         _start_session_drive_folder_provision(sid)
                     continue
+                before_signature = _drive_asset_signature(job['local_path'])
+                if not before_signature:
+                    raise RuntimeError('File arsip belum tersedia atau kosong.')
                 result = google_drive.upload_session_asset(job['local_path'], folder_id, job['relative_path'])
+                after_signature = _drive_asset_signature(job['local_path'])
+                if before_signature != after_signature:
+                    raise RuntimeError('File hasil berubah saat upload; ulangi sinkronisasi.')
+                job['asset_signature'] = after_signature
                 locally_skipped=bool(result.get('skipped'))
                 job.update({'status':'local_only' if locally_skipped else 'ready','result':result,
                             'updated_at':datetime.datetime.now().isoformat(timespec='seconds'),'error':None})
@@ -1141,7 +1182,7 @@ def _sync_local_session_archive(session, final=False):
         src = os.path.join(source_dir, filename)
         if os.path.isfile(src):
             try:
-                shutil.copy2(src, target)
+                _copy_archive_asset(src, target)
                 # Queue each completed deliverable immediately; WebM upload is independent
                 # from local slide playback. QR is intentionally never uploaded to Drive.
                 rel = os.path.relpath(target, folder).replace('\\','/')
@@ -1227,12 +1268,16 @@ def reconcile_local_drive_sessions(max_sessions=300):
             if not os.path.isdir(directory):continue
             for name in os.listdir(directory):
                 if not re.fullmatch(r'[A-Za-z0-9_.-]{1,180}',name):continue
-                if not name.lower().endswith(('.jpg','.jpeg','.png','.mp4','.gif')):continue
+                if not name.lower().endswith(('.jpg','.jpeg','.png','.mp4','.gif','.webm')):continue
                 if name.lower() in ('qr_google_drive.png','hasil_frame_dengan_qr.jpg'):continue
                 file_path=os.path.join(directory,name)
                 if not os.path.isfile(file_path):continue
                 previous=drive_jobs.get(sid+':'+subfolder+'/'+name) or {}
-                if previous.get('status')=='ready':continue
+                signature=_drive_asset_signature(file_path)
+                if not signature:continue
+                if previous.get('status') in ('ready','local_only') and previous.get('asset_signature') == signature:continue
+                if previous.get('status') in ('pending','uploading'):continue
+                if previous.get('status') == 'error' and int(previous.get('attempts',0)) >= 20:continue
                 enqueue_drive_asset_job(sid,file_path,subfolder+'/'+name)
                 assets+=1
         if manifest.get('drive_url'):
@@ -1309,6 +1354,21 @@ def _retention_worker():
 
 threading.Thread(target=_retention_worker,name='KACA-Retention',daemon=True).start()
 
+def _drive_reconciliation_worker():
+    """Recover missing uploads independently of customer sessions and printing."""
+    time.sleep(45)
+    while True:
+        try:
+            if _drive_upload_enabled() and google_drive.status().get('connected'):
+                report = reconcile_local_drive_sessions(max_sessions=300)
+                if report.get('assets'):
+                    print('[GOOGLE_DRIVE_RECONCILED]', report, flush=True)
+        except Exception as exc:
+            print('[GOOGLE_DRIVE_RECONCILE_ERROR]', repr(exc), flush=True)
+        time.sleep(180)
+
+
+threading.Thread(target=_drive_reconciliation_worker, name='KACA-Drive-Reconcile', daemon=True).start()
 threading.Thread(target=_local_archive_worker, name='KACA-Local-Archive', daemon=True).start()
 threading.Thread(target=_google_drive_worker,name='KACA-Google-Drive',daemon=True).start()
 threading.Thread(target=_whatsapp_worker,name='KACA-WhatsApp-Cloud',daemon=True).start()
