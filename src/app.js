@@ -2583,7 +2583,31 @@ function kacaWatchMenu(page,request,autoRecovered){
   void go(page,{autoRecovered:true});
  },950);
 }
+// Prepare dashboard behind an overlay so leaving a result or settings never
+// flashes a half-populated dashboard. No fixed delay is imposed.
+let kacaDashboardTransition=null;
+function kacaDashboardTransitionStart(){
+ if(kacaDashboardTransition)return kacaDashboardTransition;
+ const el=document.createElement('div');
+ el.id='kacaDashboardTransition';
+ el.setAttribute('role','status');el.setAttribute('aria-live','polite');
+ el.style.cssText='position:fixed;inset:0;z-index:320000;background:#090911;color:#f6f0de;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font:600 20px Segoe UI,Arial,sans-serif;text-align:center';
+ el.innerHTML='<div style="height:36px;width:36px;border:4px solid #454550;border-top-color:#d8b56a;border-radius:50%;animation:kacaDashboardSpin .9s linear infinite"></div><div>Menyiapkan Dasbor…</div><small style="font-size:13px;font-weight:400;color:#bbb">Memuat kembali tampilan dan kontrol operator</small>';
+ if(!document.getElementById('kacaDashboardSpinnerStyle')){const css=document.createElement('style');css.id='kacaDashboardSpinnerStyle';css.textContent='@keyframes kacaDashboardSpin{to{transform:rotate(360deg)}}';document.head.appendChild(css);}
+ document.body.appendChild(el);kacaDashboardTransition=el;return el;
+}
+function kacaDashboardTransitionFinish(){
+ const overlay=kacaDashboardTransition;kacaDashboardTransition=null;
+ if(overlay)overlay.remove();
+}
+function kacaDashboardPrepared(){
+ return !!($('#content')?.querySelector('.studio-dashboard')&&$('#content')?.querySelector('#adminHome')&&$('#content')?.querySelector('.dash-mode-actions'));
+}
+
 async function go(page,{autoRecovered=false}={}){
+ if(page!=='dashboard'&&kacaDashboardTransition)kacaDashboardTransitionFinish();
+ const returnToDashboard=page==='dashboard'&&window.kacaCurrentMenu!=='dashboard';
+ if(returnToDashboard)kacaDashboardTransitionStart();
  const request=++kacaMenuRequest;
  kacaMenuUserEdited=false;
  if(kacaMenuWatchTimer){clearInterval(kacaMenuWatchTimer);kacaMenuWatchTimer=null;}
@@ -2603,6 +2627,7 @@ async function go(page,{autoRecovered=false}={}){
   try{
     if(kacaMenuInFlight?.page===page && !kacaMenuInFlight.settled){
       kacaShowMenuRecovery(page,'Pemuatan sebelumnya masih berlangsung. Tidak menjalankan permintaan duplikat.');
+      if(page==='dashboard')kacaDashboardTransitionFinish();
       return false;
     }
     const work={page,settled:false};
@@ -2622,6 +2647,7 @@ async function go(page,{autoRecovered=false}={}){
         console.warn('[KACA_MENU_TIMEOUT_SINGLE_FLIGHT]',page,lastFailure);
         try{window.kaca?.reportRendererError?.({level:'menu-timeout',message:page+' '+lastFailure});}catch{}
         kacaShowMenuRecovery(page,lastFailure+' Proses lama masih mungkin berjalan; pilih Coba Muat Ulang setelah respons kembali.');
+        if(page==='dashboard')kacaDashboardTransitionFinish();
         return false;
       }
     }
@@ -2631,6 +2657,10 @@ async function go(page,{autoRecovered=false}={}){
   if(request!==kacaMenuRequest)return false;
   const status=kacaMenuHealth(page);
   if(status.ok){
+   if(page==='dashboard'&&kacaDashboardPrepared()){
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     if(request===kacaMenuRequest)kacaDashboardTransitionFinish();
+   }
    if(attempt)console.info('[KACA_MENU_RECOVERED]',page,'percobaan',attempt+1);
    kacaWatchMenu(page,request,autoRecovered);
    return true;
@@ -2640,7 +2670,10 @@ async function go(page,{autoRecovered=false}={}){
   if(kacaMenuUserEdited)break;
   if(attempt<2)await kacaMenuSleep(260*(attempt+1));
  }
- if(request===kacaMenuRequest)kacaShowMenuRecovery(page,lastFailure||'Komponen tidak lengkap setelah pemuatan ulang.');
+ if(request===kacaMenuRequest){
+   kacaShowMenuRecovery(page,lastFailure||'Komponen tidak lengkap setelah pemuatan ulang.');
+   if(page==='dashboard')kacaDashboardTransitionFinish();
+ }
  return false;
 }
 document.addEventListener('input',e=>{

@@ -67,6 +67,7 @@ jobs:
           node tests/operator_gallery_contract_test.js
           node tests/camera_recovery_customer_flow_test.js
           node tests/self_healing_watchdog_contract_test.js
+          node tests/dashboard_transition_recovery_contract_test.js
           node tests/customer_frame_slot_retake_regression_test.js
           node tests/filter_text_print_pipeline_test.js
           node tests/stability_self_recovery_contract_test.js
@@ -91,6 +92,7 @@ jobs:
           ./runtime/python/python.exe -I backend/tests/test_print_queue.py
           ./runtime/python/python.exe -I backend/tests/test_print_queue_http.py
           ./runtime/python/python.exe -I backend/tests/test_offline_final_render.py
+          ./runtime/python/python.exe -I backend/tests/test_render_recovery_policy.py
           ./runtime/python/python.exe -I backend/tests/test_camera_lifecycle_http.py
           ./runtime/python/python.exe -I backend/tests/test_operator_session_cancel_http.py
           ./runtime/python/python.exe -I backend/tests/test_qr_print.py

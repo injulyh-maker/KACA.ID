@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const app=fs.readFileSync('src/app.js','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(app.includes("page==='dashboard'&&window.kacaCurrentMenu!=='dashboard'"), 'Dashboard transition must only appear when navigating back');
+assert(app.includes("kacaDashboardTransitionStart()"), 'Dashboard preparation overlay absent');
+assert(app.includes("kacaDashboardPrepared()"), 'Dashboard readiness gate absent');
+assert(app.includes("requestAnimationFrame(()=>requestAnimationFrame(resolve))"), 'Dashboard needs first paint before releasing overlay');
+assert(app.includes("kacaDashboardTransitionFinish()"), 'Dashboard loading needs a dismissal path');
+assert(app.includes("if(page==='dashboard')kacaDashboardTransitionFinish()"), 'Dashboard timeout recovery should release overlay');
+assert(app.includes("const returnToDashboard=()=>"), 'Result slide exit must remain wired');
+assert(app.includes("Promise.resolve(go('dashboard'))"), 'Result slide must navigate through shared dashboard transition');
+assert(backend.includes('def recover_failed_local_renders_once('), 'Missing local render recovery');
+assert(backend.includes('render_recovery_attempts'), 'Missing persisted recovery budget');
+assert(backend.includes("manifest.get('print_still_ready')"), 'Rendered still must never be recovered twice');
+assert(backend.includes('render_recovery_stop.set()'), 'Render recovery watcher must stop with backend');
+console.log('PASS: dashboard preparation transition and bounded local JPG recovery contracts');
