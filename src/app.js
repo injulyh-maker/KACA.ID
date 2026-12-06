@@ -199,20 +199,20 @@ async function initDashboardPreview(){
  window.kacaCameraWatchStop?.();
  const img=$('#dashLivePreview'),placeholder=$('#dashCameraPlaceholder'),state=$('#dashCameraState');
  if(!img||!placeholder||!state)return;
- let restoring=false,lastGood=0,stopped=false;
+ let restoring=false,streamAttached=false,stopped=false;
  const update=async()=>{
    if(stopped||restoring||!img.isConnected||window.kacaCurrentMenu!=='dashboard')return;
    restoring=true;
    try{
      const st=await kacaRestorePreferredPrimary();
      if(stopped||!img.isConnected)return;
-     if(Date.now()-lastGood>4000||img.style.display==='none'){
+     if(!streamAttached||img.style.display==='none'){
        img.src='http://127.0.0.1:8765/api/stream.mjpg?dashboard='+Date.now();
+       streamAttached=true;
        img.style.display='block';
        img.onload=()=>{if(stopped||!img.isConnected)return;placeholder.style.display='none';state.textContent='LIVE PREVIEW';};
-       img.onerror=()=>{if(stopped||!img.isConnected)return;placeholder.style.display='grid';state.textContent='KAMERA TERPUTUS · MENGHUBUNGKAN KEMBALI';};
+       img.onerror=()=>{if(stopped||!img.isConnected)return;streamAttached=false;placeholder.style.display='grid';state.textContent='KAMERA TERPUTUS · MENGHUBUNGKAN KEMBALI';};
      }
-     lastGood=Date.now();
    }catch(err){
      if(!stopped&&img.isConnected){placeholder.style.display='grid';state.textContent='MENUNGGU KAMERA 1';console.warn('[KACA_DASH_CAMERA_RECOVERY]',err.message);}
    }finally{restoring=false;}
