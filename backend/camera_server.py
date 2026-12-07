@@ -318,6 +318,10 @@ def _verified_payment(method,invoice,*,consume=True):
         return amount
 
 
+from extra_print import ExtraPrintManager
+extra_print_manager=ExtraPrintManager(DATA_DIR,doku_qris,midtrans_snap,qris_config)
+
+
 def _save_vouchers():
     tmp = VOUCHERS_PATH + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(vouchers_store, f, ensure_ascii=False, indent=2)
@@ -3625,6 +3629,8 @@ class Handler(BaseHTTPRequestHandler):
                 'merchant_name':qris_config.get('merchant_name',''),'mode':mode,
                 'instructions':qris_config.get('instructions','Scan QRIS lalu tunggu verifikasi.'),
                 **_payment_quote(),'doku':doku,'midtrans':midtrans})
+        if path == '/api/extra-print/config':
+            return self.send_json(extra_print_manager.configuration())
         if path == '/api/qris/checkout/status':
             invoice=parse_qs(urlparse(self.path).query).get('invoice',[''])[0]
             try:
@@ -4414,7 +4420,7 @@ class Handler(BaseHTTPRequestHandler):
     def _do_POST(self):
         global active_session, video_test_writer, video_test_path, video_test_started, video_test_frames, video_test_fps, video_test_width, video_test_height, video_test_passed
         path = urlparse(self.path).path
-        if cv2 is None and not (path.startswith('/api/vouchers') or path.startswith('/api/qris/') or path.startswith('/api/whatsapp/fonnte/') or path.startswith('/api/retention/')):
+        if cv2 is None and not (path.startswith('/api/vouchers') or path.startswith('/api/qris/') or path.startswith('/api/extra-print/') or path.startswith('/api/whatsapp/fonnte/') or path.startswith('/api/retention/')):
             return self.send_json({'ok': False, 'error': 'opencv-python belum terpasang.'}, 503)
         length = int(self.headers.get('Content-Length', '0'))
         try:
@@ -4662,6 +4668,19 @@ class Handler(BaseHTTPRequestHandler):
                 _save_qris_configuration()
                 return self.send_json({'ok':True,'mode':mode,'doku':doku,'midtrans':midtrans})
             except Exception as exc:return self.send_json({'ok':False,'error':str(exc)},400)
+        if path == '/api/extra-print/config':
+            try:
+                return self.send_json(extra_print_manager.configure(
+                    data.get('price_per_copy'),data.get('operator_pin')))
+            except Exception as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
+        if path == '/api/extra-print/checkout/create':
+            try:
+                sid=str(data.get('session_id') or '')
+                return self.send_json(extra_print_manager.create_checkout(
+                    sid,int(data.get('copies') or 0),read_manifest(sid)))
+            except Exception as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
         if path == '/api/qris/checkout/create':
             try:
                 mode=qris_config.get('mode','static_manual')
@@ -4978,7 +4997,10 @@ $doc.add_PrintPage({
 try{$doc.Print()}finally{$img.Dispose();$doc.Dispose()}
 Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.height+'|'+$payload.copies+'|borderless='+$payload.borderless)
 '''
+            extra_transaction=None
             try:
+                if bool(data.get('additional_print')):
+                    extra_transaction=extra_print_manager.prepare(sid,copies,data)
                 windir=os.environ.get('WINDIR',r'C:\Windows')
                 ps_path=os.path.join(windir,'System32','WindowsPowerShell','v1.0','powershell.exe')
                 if not os.path.isfile(ps_path): ps_path=shutil.which('powershell.exe') or 'powershell.exe'
@@ -4989,11 +5011,17 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     updated['auto_print_completed']=True
                     updated['auto_print_completed_at']=datetime.datetime.now().isoformat(timespec='seconds')
                     write_manifest(updated)
+                if extra_transaction:
+                    # Do not retain print-job history once Windows accepted the spool.
+                    extra_print_manager.completed(extra_transaction)
                 return self.send_json({'ok':True,'message':f'Hasil sesi berhasil dikirim ke antrean printer {printer} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {paper} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {copies} salinan.','printer':printer,'paper_size':paper,'copies':copies,'details':result.strip()})
             except subprocess.CalledProcessError as exc:
+                if extra_transaction:extra_print_manager.failed(extra_transaction)
                 detail=(exc.output or str(exc)).strip()[-1800:]
                 return self.send_json({'ok':False,'error':'Windows gagal mengirim pekerjaan cetak: '+detail},500)
-            except Exception as exc: return self.send_json({'ok':False,'error':'Gagal mencetak: '+str(exc)},500)
+            except Exception as exc:
+                if extra_transaction:extra_print_manager.failed(extra_transaction)
+                return self.send_json({'ok':False,'error':'Gagal mencetak: '+str(exc)},500)
         if path == '/api/printers/paper-sizes':
             import subprocess
             if sys.platform!='win32': return self.send_json({'ok':False,'error':'Hanya tersedia pada Windows.'},501)

@@ -1,3 +1,8 @@
+// Print queue is runtime-only. Completed/failed jobs are removed immediately;
+ // the actual Windows spooler is managed by Windows and is not modified here.
+const kacaActivePrintJobs=new Map();
+window.kacaActivePrintJobs=kacaActivePrintJobs;
+window.addEventListener('beforeunload',()=>kacaActivePrintJobs.clear());
 const fullscreenButton=document.getElementById('fullscreenToggle');
 function updateFullscreenButton(active){if(!fullscreenButton)return;fullscreenButton.classList.toggle('active',Boolean(active));fullscreenButton.setAttribute('aria-label',active?'Keluar dari layar penuh':'Masuk mode layar penuh');fullscreenButton.title=active?'Keluar dari layar penuh (Esc)':'Layar penuh (F11)';const label=fullscreenButton.querySelector('.fullscreen-label');if(label)label.textContent=active?'Keluar layar penuh':'Layar penuh';}
 if(fullscreenButton){fullscreenButton.addEventListener('click',async()=>{try{const active=await window.kaca.toggleFullscreen();updateFullscreenButton(active);}catch(e){console.error('Gagal mengubah mode layar penuh:',e);}});window.kaca.isFullscreen().then(updateFullscreenButton).catch(()=>{});window.kaca.onFullscreenChange(updateFullscreenButton);}
@@ -37,7 +42,7 @@ function mountKacaSoundSettings(){
 }
 
 let baseSettings={},eventStore={activeEventId:null,events:[]};
-const eventConfigKeys=['paperSize','orientation','customWidth','customHeight','printCopies','additionalPrintEnabled','additionalPrintMaxCopies','autoPrintEnabled','printDpi','printBorderless','printerDriverPaper','frameId','frameSlots','layoutSlots','frameLayouts','driveQrEnabled','driveQrLayout','driveQrLayouts','enablePhotoMode','enableVideoMode','livePhotoEnabled','livePhotoDuration','videoQuality','videoDurationSeconds','defaultFilter','sessionMode','sessionDurationMinutes'];
+const eventConfigKeys=['paperSize','orientation','customWidth','customHeight','printCopies','additionalPrintEnabled','additionalPrintMaxCopies','autoPrintEnabled','printDpi','printBorderless','printerDriverPaper','frameId','frameSlots','layoutSlots','frameLayouts','driveQrEnabled','driveQrLayout','driveQrLayouts','enablePhotoMode','enableVideoMode','livePhotoEnabled','livePhotoDuration','videoQuality','videoDurationSeconds','defaultFilter','sessionMode','sessionDurationMinutes','retakeEnabled'];
 const activeEvent=()=>eventStore.events.find(e=>e.id===eventStore.activeEventId)||null;
 const effectiveSettings=()=>({...baseSettings,...(activeEvent()?.config||{})});
 const frameBelongsToCurrentEvent=f=>String(f?.event_id||'')===String(activeEvent()?.id||'');
@@ -58,8 +63,8 @@ async function activateEvent(id){
  settings=effectiveSettings();applyAppTheme();await go('dashboard');
 }
 
-const titles={events:'Manajemen Event',dashboard:'Dashboard',videoCapture:'Video Studio',setup:'Setup Wizard',capture:'Capture Studio',sessionSettings:'Pengaturan Sesi',generalSettings:'Pengaturan Umum',frames:'Frame & Layout',filters:'Filter Foto',output:'Output & Cetak',archive:'Arsip Sesi',voucher:'Voucher',payment:'Pembayaran',devices:'Pengaturan Perangkat',printers:'Printer & Kertas',appearance:'Tampilan & Tema',license:'Lisensi KACA.ID',cloudControl:'Cloud Control'};
-const descriptions={videoCapture:'Mode perekaman video, pratinjau hasil, dan berbagi file.',setup:'Panduan konfigurasi awal booth dan perangkat.',capture:'Countdown, sesi pemotretan, retake, dan penyimpanan foto.',sessionSettings:'Pilih sistem kesempatan foto: berdasarkan jumlah slot frame atau durasi sesi.',generalSettings:'Atur kualitas foto, video, DPI cetak, dan kamera.',frames:'Kelola ukuran hasil, jumlah slot, dan komposisi cetak.',filters:'Pilih tampilan foto yang diterapkan saat pengambilan.',output:'Lihat hasil sesi, simpan file digital, dan cetak melalui dialog Windows.',archive:'Riwayat sesi foto yang tersimpan secara lokal.',voucher:'Buat dan kelola voucher sesi KACA.ID.',payment:'Konfigurasi metode pembayaran dan nominal transaksi.',devices:'Kelola kamera, printer, dan perangkat eksternal.',printers:'Pilih printer Windows dan simpan ukuran kertas cetak.',appearance:'Atur warna, logo, tipografi, dan tampilan booth.',license:'Aktivasi dan status lisensi aplikasi KACA.ID.'};
+const titles={events:'Manajemen Event',dashboard:'Dashboard',videoCapture:'Video Studio',setup:'Setup Wizard',capture:'Capture Studio',sessionSettings:'Pengaturan Sesi',generalSettings:'Pengaturan Umum',frames:'Frame & Layout',filters:'Filter Foto',output:'Output & Cetak',archive:'Arsip Sesi',voucher:'Voucher',payment:'QRIS',pricing:'Harga',analytics:'Analisa',devices:'Pengaturan Perangkat',printers:'Printer & Kertas',appearance:'Tampilan & Tema',license:'Lisensi KACA.ID',cloudControl:'Cloud Control'};
+const descriptions={videoCapture:'Mode perekaman video, pratinjau hasil, dan berbagi file.',setup:'Panduan konfigurasi awal booth dan perangkat.',capture:'Countdown, sesi pemotretan, retake, dan penyimpanan foto.',sessionSettings:'Pilih sistem kesempatan foto: berdasarkan jumlah slot frame atau durasi sesi.',generalSettings:'Atur kualitas foto, video, DPI cetak, dan kamera.',frames:'Kelola ukuran hasil, jumlah slot, dan komposisi cetak.',filters:'Pilih tampilan foto yang diterapkan saat pengambilan.',output:'Lihat hasil sesi, simpan file digital, dan cetak melalui dialog Windows.',archive:'Riwayat sesi foto yang tersimpan secara lokal.',voucher:'Buat dan kelola voucher sesi KACA.ID.',payment:'Konfigurasi QRIS dan metode transaksi.',pricing:'Atur harga sesi, diskon dan tambah cetak.',analytics:'Rekap harian sesi, voucher, QRIS dan hasil cetak dengan unduhan CSV.',devices:'Kelola kamera, printer, dan perangkat eksternal.',printers:'Pilih printer Windows dan simpan ukuran kertas cetak.',appearance:'Atur warna, logo, tipografi, dan tampilan booth.',license:'Aktivasi dan status lisensi aplikasi KACA.ID.'};
 function dashboard(){
  const photos=settings.dashboardPhotos||[];
  const bg=settings.dashboardVideo||'';
@@ -248,7 +253,7 @@ async function renderVoucherAdmin(){
  $('#importVoucherCsv').onclick=async()=>{const btn=$('#importVoucherCsv'),file=$('#voucherCsvFile').files[0];if(!file){status.textContent='Pilih file CSV terlebih dahulu.';return;}try{btn.disabled=true;btn.textContent='Mengimpor…';const csv=await file.text();const vouchers=parseCsv(csv);const result=await api('/api/vouchers/import',{method:'POST',body:JSON.stringify({vouchers})});status.textContent=`Import selesai: ${result.imported} voucher berhasil, ${result.skipped?.length||0} baris dilewati.`+(result.skipped?.length?' Detail: '+result.skipped.slice(0,8).map(x=>`baris ${x.row} ${x.code||''}: ${x.reason}`).join(' | '):'');await load();}catch(e){status.textContent='Gagal import CSV: '+e.message;}finally{btn.disabled=false;btn.textContent='IMPORT VOUCHER CSV';}};
  await load();
 }
-async function renderPaymentSettings(){
+async function renderPaymentSettings(includePricing=false){
  const pageGeneration=navigationGeneration;
  const current=await api('/api/qris/status').catch(()=>({configured:false}));
  if(pageGeneration!==navigationGeneration)return;
@@ -258,7 +263,7 @@ async function renderPaymentSettings(){
  $('#paymentDiscountType').value=current.discount_type||'nominal';
  const previewPrice=()=>{const base=Math.max(0,Math.floor(Number($('#paymentBasePrice').value)||0)),value=Math.max(0,Math.floor(Number($('#paymentDiscountValue').value)||0)),type=$('#paymentDiscountType').value;const discount=type==='percent'?Math.floor(base*Math.min(value,100)/100):Math.min(base,value);$('#paymentFinalPrice').textContent='Rp '+Math.max(0,base-discount).toLocaleString('id-ID');};
  for(const field of ['#paymentBasePrice','#paymentDiscountType','#paymentDiscountValue'])$(field).addEventListener('input',previewPrice);
- $('#savePaymentPricing').onclick=async()=>{const btn=$('#savePaymentPricing');btn.disabled=true;try{const result=await api('/api/qris/pricing',{method:'POST',body:JSON.stringify({base_price:Number($('#paymentBasePrice').value),discount_type:$('#paymentDiscountType').value,discount_value:Number($('#paymentDiscountValue').value)})});$('#paymentPricingStatus').textContent='Harga tersimpan. Total sesi: Rp '+Number(result.amount).toLocaleString('id-ID')+'. Voucher tetap bisa dipakai sebagai pembayaran satu sesi.';$('#qrisAmount').value=result.base_price;$('#paymentFinalPrice').textContent='Rp '+Number(result.amount).toLocaleString('id-ID');settings.sessionPrice=result.base_price;await saveScopedSettings();}catch(e){$('#paymentPricingStatus').textContent='Gagal menyimpan harga: '+e.message;}finally{btn.disabled=false;}};
+ $('#savePaymentPricing').onclick=async()=>{const btn=$('#savePaymentPricing');btn.disabled=true;try{const result=await api('/api/qris/pricing',{method:'POST',body:JSON.stringify({base_price:Number($('#paymentBasePrice').value),discount_type:$('#paymentDiscountType').value,discount_value:Number($('#paymentDiscountValue').value)})});$('#paymentPricingStatus').textContent='Harga tersimpan. Total sesi: Rp '+Number(result.amount).toLocaleString('id-ID')+'. Voucher tetap bisa dipakai sebagai pembayaran satu sesi.';if($('#qrisAmount'))$('#qrisAmount').value=result.base_price;$('#paymentFinalPrice').textContent='Rp '+Number(result.amount).toLocaleString('id-ID');settings.sessionPrice=result.base_price;await saveScopedSettings();}catch(e){$('#paymentPricingStatus').textContent='Gagal menyimpan harga: '+e.message;}finally{btn.disabled=false;}};
  $('#saveQrisConfig').onclick=async()=>{const btn=$('#saveQrisConfig'),status=$('#qrisConfigStatus');try{btn.disabled=true;btn.textContent='Menyimpan…';let image_data_url='';const file=$('#qrisImageFile').files[0];if(file){if(file.size>5*1024*1024)throw new Error('Ukuran gambar maksimal 5 MB.');image_data_url=await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('Gagal membaca file QRIS.'));rd.readAsDataURL(file);});}const r=await api('/api/qris/config',{method:'POST',body:JSON.stringify({merchant_name:$('#qrisMerchantName').value.trim(),amount:Number($('#qrisAmount').value)||0,instructions:$('#qrisInstructions').value.trim(),image_data_url})});status.textContent=r.ok?'Konfigurasi QRIS statis tersimpan. Aktivasi metode mengikuti mode yang dipilih di bawah.':'Konfigurasi belum tersimpan.';$('#qrisCurrentPreview').innerHTML='<img src="http://127.0.0.1:8765/api/qris/image?v='+Date.now()+'" alt="QRIS merchant" style="display:block;max-width:280px;max-height:280px;object-fit:contain;background:white;padding:12px;border-radius:12px">';}catch(e){status.textContent='Gagal menyimpan QRIS: '+e.message;}finally{btn.disabled=false;btn.textContent='Simpan Konfigurasi QRIS';}}; $('#savePaymentMethods').onclick=async()=>{settings.enableVoucherPayment=$('#enableVoucherPayment').checked;settings.enableQrisPayment=$('#enableQrisPayment').checked;await saveScopedSettings();$('#paymentMethodsStatus').textContent='Metode transaksi tersimpan. '+(!settings.enableVoucherPayment&&!settings.enableQrisPayment?'Layar transaksi akan dilewati.':'');};
  // v0.9.76: DOKU Checkout QRIS (real provider verification, sandbox/production).
  $('#content').insertAdjacentHTML('beforeend',`<div class="panel"><div class="eyebrow2">KACA.ID / QRIS DINAMIS</div><h3>QRIS Dinamis — DOKU / Midtrans Snap</h3><p class="muted">Gunakan Client ID dan Secret Key dari DOKU. QRIS Checkout dipilih khusus untuk satu invoice; verifikasi otomatis hanya berhasil bila DOKU mengembalikan status SUCCESS. Pilih satu mode aktif saja: QRIS statis (PIN operator), DOKU, Midtrans Snap atau Nonaktif. Mode tidak terpilih otomatis tidak ditawarkan pada sesi pelanggan.</p><div class="form-grid"><div class="field"><label>Mode pembayaran QRIS</label><select id="qrisIntegrationMode"><option value="static_manual">QRIS Statis · verifikasi PIN operator</option><option value="doku_checkout">DOKU Checkout QRIS · verifikasi otomatis</option><option value="midtrans_snap">Midtrans Snap QRIS · verifikasi otomatis</option><option value="disabled">QRIS nonaktif</option></select></div><div class="field"><label>Lingkungan DOKU</label><select id="dokuEnvironment"><option value="sandbox">Sandbox (pengujian)</option><option value="production">Production (pembayaran nyata)</option></select></div><div class="field"><label>Client ID DOKU</label><input id="dokuClientId" autocomplete="off" placeholder="Client ID merchant"></div><div class="field"><label>Secret Key DOKU</label><input id="dokuSecretKey" type="password" autocomplete="new-password" placeholder="Masukkan Secret Key"></div></div><div class="actions"><button type="button" class="btn" id="saveDokuGateway">Simpan QRIS Otomatis</button></div><div id="dokuGatewayStatus" class="notice">Memeriksa integrasi DOKU…</div><small class="field-help">Pada mode DOKU, simpan nominal di Konfigurasi QRIS pada panel di atas. Checkout DOKU menampilkan QRIS dan status dipastikan melalui permintaan server-to-server. Tidak ada konfirmasi berhasil palsu.</small></div>`);
@@ -289,6 +294,12 @@ async function renderPaymentSettings(){
   finally{button.disabled=false;}
 };
 
+ // Harga & Diskon must only be visible inside the dedicated Harga page.
+ if(!includePricing){
+   const pricing=$('#savePaymentPricing')?.closest('.panel');
+   if(pricing)pricing.remove();
+ }
+
 }
 function renderForm(page){let fields=schemas[page]||[];return `<div class="panel"><div class="eyebrow2">KACA.ID / ${page.toUpperCase()}</div><h3>${titles[page]}</h3><p class="muted">${descriptions[page]}</p><div class="form-grid">${fields.map(([label,key,def,type])=>{let value=settings[key]??def;return `<div class="field"><label>${label}</label>${type==='select'?`<select data-key="${key}">${selectOptions(key).map(v=>`<option value="${v}" ${String(value)===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-key="${key}" value="${String(value).replaceAll('"','&quot;')}" ${(['accentColor','boothButtonColor'].includes(key)?'type="color"':(['boothButtonOpacity','boothButtonScale'].includes(key)?'type="number" min="10" max="140" step="1"':''))}>`}</div>`}).join('')}</div><div class="actions"><button class="btn" id="save">Simpan Pengaturan</button><button class="btn secondary" id="reset">Reset Form</button></div></div>`}
 function requestVoucherCode(){return new Promise(resolve=>{const overlay=document.createElement('div');overlay.className='session-pin-overlay';overlay.innerHTML=`<form class="session-pin-card voucher-entry-card"><div class="eyebrow2">KACA.ID / VOUCHER</div><h3>Masukkan Kode Voucher</h3><p>Masukkan kode voucher yang diberikan oleh admin.</p><input id="voucherCustomerCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CONTOH A7K2P" required><div class="voucher-virtual-keyboard" aria-label="Keyboard voucher"><div class="voucher-key-row">${'1234567890'.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>${['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(row=>`<div class="voucher-key-row">${row.split('').map(k=>`<button type="button" data-voucher-key="${k}">${k}</button>`).join('')}</div>`).join('')}<div class="voucher-key-row voucher-key-actions"><button type="button" data-voucher-action="backspace">⌫ HAPUS</button><button type="button" data-voucher-action="clear">BERSIHKAN</button></div></div><small class="pin-error" id="voucherEntryError" aria-live="polite"></small><div class="actions"><button type="button" class="btn secondary" data-voucher-cancel>Batal</button><button type="submit" class="btn">Periksa Voucher</button></div></form>`;document.body.appendChild(overlay);const form=overlay.querySelector('form'),input=overlay.querySelector('#voucherCustomerCode');const close=value=>{overlay.remove();resolve(value);};overlay.querySelector('[data-voucher-cancel]').onclick=()=>close(null);overlay.addEventListener('click',e=>{if(e.target===overlay)close(null);});overlay.querySelectorAll('[data-voucher-key]').forEach(key=>key.onclick=()=>{input.value=(input.value+key.dataset.voucherKey).slice(0,32);input.focus();});overlay.querySelector('[data-voucher-action="backspace"]').onclick=()=>{input.value=input.value.slice(0,-1);input.focus();};overlay.querySelector('[data-voucher-action="clear"]').onclick=()=>{input.value='';input.focus();};form.onsubmit=e=>{e.preventDefault();const code=input.value.trim().toUpperCase();if(!/^[A-Z0-9]{3,32}$/.test(code)){overlay.querySelector('#voucherEntryError').textContent='Kode harus 3–32 karakter huruf dan angka.';input.focus();return;}close(code);};input.focus();});}
@@ -296,7 +307,7 @@ async function api(path,options={}){const headers={Accept:'application/json',...
 // KACA.ID v0.9.83 — group existing settings without recreating controls or losing handlers.
 function mountGeneralSettingsSubmenus(onCameraOpen){
  const content=$('#content');if(!content)return;
- const labels={storage:'Umum',sharing:'Share File',camera:'Kamera & Video',audio:'Suara',logs:'App Logs'};
+ const labels={storage:'Umum',sharing:'Share File',camera:'Kamera & Video',devices:'Perangkat',audio:'Suara',logs:'App Logs'};
  const sections={
   'Lokasi Penyimpanan Lokal':'storage',
   'Penyimpanan & Berbagi Otomatis Google Drive':'storage',
@@ -335,6 +346,13 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
      part.appendChild(child);
    }
  }
+ // Perangkat now lives inside Pengaturan Umum instead of a sidebar menu.
+ const devicePanel=document.createElement('section');
+ devicePanel.className='panel';devicePanel.dataset.settingsGroup='devices';
+ devicePanel.hidden=true;
+ content.append(devicePanel);
+ panels.push(devicePanel);
+ let devicePanelInitialized=false;
  const nav=document.createElement('nav');nav.className='kaca-general-tabs';nav.setAttribute('aria-label','Submenu Pengaturan Umum');
  nav.innerHTML=Object.entries(labels).map(([key,title])=>`<button type="button" data-settings-tab="${key}" class="btn secondary" aria-pressed="false">${title}</button>`).join('');
  content.prepend(nav);
@@ -345,6 +363,8 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
      if(groups.length){let visible=0;groups.forEach(group=>{group.hidden=group.dataset.settingsGroup!==key;if(!group.hidden)visible++;});panel.hidden=visible===0;}
      else panel.hidden=panel.dataset.settingsGroup!==key;
    }
+   if(key==='devices'&&!devicePanelInitialized){devicePanelInitialized=true;renderDevices(devicePanel);}
+   if(key!=='devices'&&typeof window.kacaDeviceMonitorStop==='function')window.kacaDeviceMonitorStop();
    if(key==='camera')try{await onCameraOpen?.();}catch(e){console.warn('[CAMERA_AUTO_PREVIEW]',e);}
    else if(typeof window.kacaCameraPreviewStop==='function')window.kacaCameraPreviewStop();
  };
@@ -732,11 +752,12 @@ async function renderGeneralSettings(){
 
 }
 
-async function renderDevices(){
- $('#content').innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / PYTHON CAMERA ENGINE</div><h3>Perangkat Kamera</h3><p style="color:#999;font-size:11px">Daftar perangkat menggabungkan webcam OpenCV/DirectShow dan Canon EDSDK. Pilih Canon untuk membuka Live View langsung melalui EDSDK; shutter jarak jauh tersedia saat sesi pemotretan.</p><div class="actions"><button class="btn" id="scan">Deteksi Semua Kamera</button><button class="btn secondary" id="detectCanon">Deteksi Canon EDSDK</button><button class="btn secondary" id="open">Aktifkan Preview</button><button class="btn secondary" id="canonShutter">Uji Shutter Canon</button><button class="btn secondary" id="snapshot">Uji 1 Frame</button><button class="btn secondary" id="jpegCheck">Periksa JPEG</button><button class="btn secondary" id="videoTest">Uji Rekam Video (5 detik)</button><button class="btn secondary" id="close">Matikan Kamera</button></div><div class="field" style="max-width:520px;margin-top:18px"><label>Daftar Perangkat Kamera</label><select id="cameras"><option value="">Tekan Deteksi Semua Kamera</option></select><small class="field-help">Pilih Canon EOS 1300D lalu tekan Aktifkan Preview. Live View menggunakan koneksi EDSDK terpisah dari OpenCV.</small></div><div id="canonStatus" class="notice" style="margin-top:8px">Status Canon EDSDK belum diperiksa.</div><div id="camStatus" class="notice">Memeriksa koneksi backend kamera lokal…</div><div id="frameStatus" class="notice" style="margin-top:8px">Belum ada frame yang diterima.</div><video id="videoTestPreview" controls playsinline style="display:none;width:100%;max-height:300px;margin-top:10px;background:#050506;border-radius:10px"></video><div class="camera-preview"><img id="cameraStream" alt="Preview kamera KACA.ID" style="width:100%;max-height:440px;object-fit:contain;display:none"><div id="previewEmpty" style="color:#777;font-size:12px;padding:35px">Preview kamera belum aktif</div></div><div class="panel" style="margin-top:10px"><div style="font-size:11px;color:#aaa;margin-bottom:6px">HASIL UJI SNAPSHOT (terpisah dari live preview)</div><img id="snapshotResult" alt="Hasil uji snapshot" style="display:none;max-width:100%;max-height:260px;object-fit:contain;background:#050506"><div id="snapshotInfo" style="font-size:11px;color:#aaa">Belum ada snapshot.</div></div><details style="margin-top:14px;color:#aaa" open><summary>Log diagnostik</summary><pre id="camLog" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px"></pre></details></div><div class="panel"><h3>Informasi Engine</h3><div class="notice">Jika lampu kamera hanya berkedip saat deteksi, itu adalah tes singkat pembukaan perangkat. Saat preview aktif, status frame harus terus bertambah dan lampu kamera biasanya tetap menyala.</div></div>`;
+async function renderDevices(target=$('#content')){
+ target.innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / PYTHON CAMERA ENGINE</div><h3>Perangkat Kamera</h3><p style="color:#999;font-size:11px">Daftar perangkat menggabungkan webcam OpenCV/DirectShow dan Canon EDSDK. Pilih Canon untuk membuka Live View langsung melalui EDSDK; shutter jarak jauh tersedia saat sesi pemotretan.</p><div class="actions"><button class="btn" id="scan">Deteksi Semua Kamera</button><button class="btn secondary" id="detectCanon">Deteksi Canon EDSDK</button><button class="btn secondary" id="open">Aktifkan Preview</button><button class="btn secondary" id="canonShutter">Uji Shutter Canon</button><button class="btn secondary" id="snapshot">Uji 1 Frame</button><button class="btn secondary" id="jpegCheck">Periksa JPEG</button><button class="btn secondary" id="videoTest">Uji Rekam Video (5 detik)</button><button class="btn secondary" id="close">Matikan Kamera</button></div><div class="field" style="max-width:520px;margin-top:18px"><label>Daftar Perangkat Kamera</label><select id="cameras"><option value="">Tekan Deteksi Semua Kamera</option></select><small class="field-help">Pilih Canon EOS 1300D lalu tekan Aktifkan Preview. Live View menggunakan koneksi EDSDK terpisah dari OpenCV.</small></div><div id="canonStatus" class="notice" style="margin-top:8px">Status Canon EDSDK belum diperiksa.</div><div id="camStatus" class="notice">Memeriksa koneksi backend kamera lokal…</div><div id="frameStatus" class="notice" style="margin-top:8px">Belum ada frame yang diterima.</div><video id="videoTestPreview" controls playsinline style="display:none;width:100%;max-height:300px;margin-top:10px;background:#050506;border-radius:10px"></video><div class="camera-preview"><img id="cameraStream" alt="Preview kamera KACA.ID" style="width:100%;max-height:440px;object-fit:contain;display:none"><div id="previewEmpty" style="color:#777;font-size:12px;padding:35px">Preview kamera belum aktif</div></div><div class="panel" style="margin-top:10px"><div style="font-size:11px;color:#aaa;margin-bottom:6px">HASIL UJI SNAPSHOT (terpisah dari live preview)</div><img id="snapshotResult" alt="Hasil uji snapshot" style="display:none;max-width:100%;max-height:260px;object-fit:contain;background:#050506"><div id="snapshotInfo" style="font-size:11px;color:#aaa">Belum ada snapshot.</div></div><details style="margin-top:14px;color:#aaa" open><summary>Log diagnostik</summary><pre id="camLog" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px"></pre></details></div><div class="panel"><h3>Informasi Engine</h3><div class="notice">Jika lampu kamera hanya berkedip saat deteksi, itu adalah tes singkat pembukaan perangkat. Saat preview aktif, status frame harus terus bertambah dan lampu kamera biasanya tetap menyala.</div></div>`;
  const status=$('#camStatus'), frameStatus=$('#frameStatus'), list=$('#cameras'), logEl=$('#camLog'), img=$('#cameraStream'), empty=$('#previewEmpty'), snapImg=$('#snapshotResult'), snapInfo=$('#snapshotInfo');let scanPoll=null, monitor=null, lastFrames=-1;
  const log=(m)=>{const line=new Date().toLocaleTimeString()+' '+m;logEl.textContent+=line+'\n';logEl.scrollTop=logEl.scrollHeight;};
  const stopMonitor=()=>{if(monitor){clearInterval(monitor);monitor=null;}};
+ window.kacaDeviceMonitorStop=stopMonitor;
  img.onload=()=>{empty.style.display='none';img.style.display='block';log('Elemen preview menerima gambar.');};
  img.onerror=()=>{frameStatus.textContent='Gambar preview gagal dimuat dari backend. Periksa status frame dan endpoint stream.';log('IMG ERROR: browser gagal memuat stream MJPEG.');};
  try{const h=await api('/health');status.textContent=`Backend aktif. OpenCV ${h.opencv||'belum terdeteksi'}. Tekan Deteksi Webcam.`;log('Backend terhubung; OpenCV '+h.opencv);}
@@ -753,13 +774,130 @@ async function renderDevices(){
 
 async function renderSessionSettings(){
  const mode=settings.sessionMode||'fixed_count';const hasManualLayout=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length>0;const slots=hasManualLayout?settings.layoutSlots.length:Number(settings.frameSlots||4);const captureCount=hasManualLayout?Math.max(1,Math.max(...settings.layoutSlots.map((v,i)=>Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i))+1):slots;const duration=Number(settings.sessionDurationMinutes||5);
- $('#content').innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / SESSION CONFIGURATION</div><h3>Pengaturan Mode Sesi Foto</h3><p class="muted">Pilih salah satu mode untuk menentukan kesempatan customer. Mode ini berlaku untuk sesi baru.</p><div class="mode-cards"><label class="mode-card ${mode==='fixed_count'?'selected':''}"><input type="radio" name="sessionMode" value="fixed_count" ${mode==='fixed_count'?'checked':''}><div><b>Mode 1 · Berdasarkan jumlah foto pada frame</b><p>Jumlah kesempatan foto mengikuti jumlah foto sumber yang unik pada frame. Slot duplikat dapat menampilkan foto yang sama lebih dari sekali tanpa menambah kesempatan pemotretan.</p><small>Contoh: 4 slot dengan sumber Foto 1, Foto 1, Foto 2, Foto 3 = 3 kesempatan foto.</small></div></label><label class="mode-card ${mode==='timed'?'selected':''}"><input type="radio" name="sessionMode" value="timed" ${mode==='timed'?'checked':''}><div><b>Mode 2 · Berdasarkan durasi sesi</b><p>Customer bebas mengambil foto selama waktu masih tersedia. Setelah waktu habis, customer memilih foto terbaik untuk dimasukkan ke slot frame.</p><small>Contoh: 5 menit bebas foto, lalu pilih maksimal sesuai slot layout.</small></div></label></div><div class="form-grid session-setting-fields"><div class="field"><label>Jumlah slot frame / layout</label><select id="settingFrameSlots" ${hasManualLayout?'disabled':''}>${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${slots===n?'selected':''}>${n} foto</option>`).join('')}</select><small class="field-help">${hasManualLayout?'Jumlah visual dikunci mengikuti '+slots+' slot layout manual ('+captureCount+' foto sumber unik). Atur slot dan foto sumbernya melalui menu Frame & Layout.':'Mode 1 memakai jumlah foto sumber unik. Slot duplikat tidak menambah kesempatan.'}</small></div><div class="field" id="durationField"><label>Durasi sesi foto (menit)</label><input id="settingDuration" type="number" min="1" max="60" value="${duration}"><small class="field-help">Mode 2: waktu dihitung sejak customer menekan Mulai Sesi.</small></div><div class="field"><label>Jeda setelah jumlah foto terpenuhi (detik)</label><input id="completionDelaySeconds" type="number" min="0" max="60" value="${settings.completionDelaySeconds??10}"><small class="field-help">Setelah foto terakhir diambil, customer diberi waktu sebelum otomatis berpindah ke slide filter/hasil. Isi 0 untuk langsung lanjut.</small></div><div class="field"><label>Timer otomatis slide hasil (detik)</label><input id="resultReturnSeconds" type="number" min="5" max="600" value="${settings.resultReturnSeconds||30}"><small class="field-help">Setelah waktu habis, aplikasi kembali ke Preview Kamera.</small></div></div><div class="notice" id="sessionSettingsNotice">Mode aktif: ${mode==='timed'?'Berdasarkan durasi':'Berdasarkan jumlah slot frame'}.</div><div class="actions"><button class="btn" id="saveSessionSettings">Simpan Pengaturan Sesi</button></div></div><div class="panel"><div class="eyebrow2">LIVE PHOTO</div><h3>Rekaman Video per Foto</h3><p class="muted">Saat customer menekan Ambil Foto, kamera langsung merekam selama durasi yang dipilih. Hitung mundur capture mengikuti durasi tersebut. Ketika hitung mundur mencapai nol, rekaman berhenti dan kamera langsung mengambil foto.</p><label class="mode-card" style="display:flex;align-items:center;gap:14px;margin-top:14px"><input id="livePhotoToggle" type="checkbox" ${settings.livePhotoEnabled?'checked':''} style="width:18px;height:18px"><span><b>Aktifkan Live Photo</b><small>Setiap foto menghasilkan satu video MP4 tersendiri.</small></span></label><div class="field" style="margin-top:14px"><label>Durasi Live Photo / Countdown Capture</label><select id="livePhotoDuration">${[5,10,15,20,25,30].map(n=>`<option value="${n}" ${Number(settings.livePhotoDuration||5)===n?'selected':''}>${n} detik</option>`).join('')}</select><small class="field-help">Pilihan durasi 5 sampai 30 detik. Durasi ini otomatis menjadi hitung mundur saat Live Photo aktif.</small></div><div class="notice" style="margin-top:12px">Aplikasi akan memeriksa jumlah frame video sebelum menyatakan Live Photo berhasil.</div><div class="panel" style="margin-top:16px"><h3>Keamanan Sesi</h3><div class="field"><label>PIN untuk membuka kunci Keluar dari Sesi</label><input id="exitSessionPin" type="password" inputmode="numeric" maxlength="12" placeholder="Buat PIN operator" value="${String(settings.exitSessionPin||'').replaceAll('&','&amp;').replaceAll('\"','&quot;')}"><small class="field-help">PIN ini diminta setiap kali tombol Keluar dari Sesi ditekan. Simpan PIN di tempat aman.</small></div></div></div>`;
+ $('#content').innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / SESSION CONFIGURATION</div><h3>Pengaturan Mode Sesi Foto</h3><p class="muted">Pilih salah satu mode untuk menentukan kesempatan customer. Mode ini berlaku untuk sesi baru.</p><div class="mode-cards"><label class="mode-card ${mode==='fixed_count'?'selected':''}"><input type="radio" name="sessionMode" value="fixed_count" ${mode==='fixed_count'?'checked':''}><div><b>Mode 1 · Berdasarkan jumlah foto pada frame</b><p>Jumlah kesempatan foto mengikuti jumlah foto sumber yang unik pada frame. Slot duplikat dapat menampilkan foto yang sama lebih dari sekali tanpa menambah kesempatan pemotretan.</p><small>Contoh: 4 slot dengan sumber Foto 1, Foto 1, Foto 2, Foto 3 = 3 kesempatan foto.</small></div></label><label class="mode-card ${mode==='timed'?'selected':''}"><input type="radio" name="sessionMode" value="timed" ${mode==='timed'?'checked':''}><div><b>Mode 2 · Berdasarkan durasi sesi</b><p>Customer bebas mengambil foto selama waktu masih tersedia. Setelah waktu habis, customer memilih foto terbaik untuk dimasukkan ke slot frame.</p><small>Contoh: 5 menit bebas foto, lalu pilih maksimal sesuai slot layout.</small></div></label></div><div class="form-grid session-setting-fields"><div class="field"><label>Jumlah slot frame / layout</label><select id="settingFrameSlots" ${hasManualLayout?'disabled':''}>${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${slots===n?'selected':''}>${n} foto</option>`).join('')}</select><small class="field-help">${hasManualLayout?'Jumlah visual dikunci mengikuti '+slots+' slot layout manual ('+captureCount+' foto sumber unik). Atur slot dan foto sumbernya melalui menu Frame & Layout.':'Mode 1 memakai jumlah foto sumber unik. Slot duplikat tidak menambah kesempatan.'}</small></div><div class="field" id="durationField"><label>Durasi sesi foto (menit)</label><input id="settingDuration" type="number" min="1" max="60" value="${duration}"><small class="field-help">Mode 2: waktu dihitung sejak customer menekan Mulai Sesi.</small></div><div class="field"><label>Jeda setelah jumlah foto terpenuhi (detik)</label><input id="completionDelaySeconds" type="number" min="0" max="60" value="${settings.completionDelaySeconds??10}"><small class="field-help">Setelah foto terakhir diambil, customer diberi waktu sebelum otomatis berpindah ke slide filter/hasil. Isi 0 untuk langsung lanjut.</small></div><div class="field"><label>Timer otomatis slide hasil (detik)</label><input id="resultReturnSeconds" type="number" min="5" max="600" value="${settings.resultReturnSeconds||30}"><small class="field-help">Setelah waktu habis, aplikasi kembali ke Preview Kamera.</small></div></div><div class="panel" style="margin-top:14px"><h3>Opsi Retake Foto</h3><label class="frame-enable-check"><input id="retakeEnabled" type="checkbox" ${settings.retakeEnabled!==false?'checked':''}><span>Izinkan pengunjung mengulang foto (Retake)</span></label><p class="muted">Jika nonaktif, tombol Retake tidak muncul pada sesi foto dan tahap filter. Berlaku mulai sesi berikutnya.</p></div><div class="notice" id="sessionSettingsNotice">Mode aktif: ${mode==='timed'?'Berdasarkan durasi':'Berdasarkan jumlah slot frame'}.</div><div class="actions"><button class="btn" id="saveSessionSettings">Simpan Pengaturan Sesi</button></div></div><div class="panel"><div class="eyebrow2">LIVE PHOTO</div><h3>Rekaman Video per Foto</h3><p class="muted">Saat customer menekan Ambil Foto, kamera langsung merekam selama durasi yang dipilih. Hitung mundur capture mengikuti durasi tersebut. Ketika hitung mundur mencapai nol, rekaman berhenti dan kamera langsung mengambil foto.</p><label class="mode-card" style="display:flex;align-items:center;gap:14px;margin-top:14px"><input id="livePhotoToggle" type="checkbox" ${settings.livePhotoEnabled?'checked':''} style="width:18px;height:18px"><span><b>Aktifkan Live Photo</b><small>Setiap foto menghasilkan satu video MP4 tersendiri.</small></span></label><div class="field" style="margin-top:14px"><label>Durasi Live Photo / Countdown Capture</label><select id="livePhotoDuration">${[5,10,15,20,25,30].map(n=>`<option value="${n}" ${Number(settings.livePhotoDuration||5)===n?'selected':''}>${n} detik</option>`).join('')}</select><small class="field-help">Pilihan durasi 5 sampai 30 detik. Durasi ini otomatis menjadi hitung mundur saat Live Photo aktif.</small></div><div class="notice" style="margin-top:12px">Aplikasi akan memeriksa jumlah frame video sebelum menyatakan Live Photo berhasil.</div><div class="panel" style="margin-top:16px"><h3>Keamanan Sesi</h3><div class="field"><label>PIN untuk membuka kunci Keluar dari Sesi</label><input id="exitSessionPin" type="password" inputmode="numeric" maxlength="12" placeholder="Buat PIN operator" value="${String(settings.exitSessionPin||'').replaceAll('&','&amp;').replaceAll('\"','&quot;')}"><small class="field-help">PIN ini diminta setiap kali tombol Keluar dari Sesi ditekan. Simpan PIN di tempat aman.</small></div></div></div>`;
  document.querySelectorAll('input[name="sessionMode"]').forEach(r=>r.onchange=()=>{document.querySelectorAll('.mode-card').forEach(c=>c.classList.toggle('selected',c.querySelector('input').checked));$('#durationField').style.opacity=$('input[name="sessionMode"]:checked').value==='timed'?'1':'.45';});
  $('#durationField').style.opacity=mode==='timed'?'1':'.45';
  $('#saveSessionSettings').insertAdjacentHTML('beforebegin',`<div class="panel kaca-session-print-options"><h3>Opsi Tambah Cetak & Cetak Otomatis</h3><p class="muted">Tentukan apakah pelanggan boleh memilih tambahan salinan pada slide Hasil. Cetak otomatis mengunci tombol cetak untuk menghindari pengulangan tanpa sengaja.</p><label class="frame-enable-check"><input id="additionalPrintEnabled" type="checkbox" ${settings.additionalPrintEnabled?'checked':''}><span>Aktifkan tombol Tambah Cetak di hasil akhir</span></label><div class="field"><label>Maksimum jumlah salinan yang dapat dipilih pelanggan</label><select id="additionalPrintMaxCopies">${[1,2,3,4,5,6,7,8,9,10,15,20].map(n=>`<option value="${n}" ${Number(settings.additionalPrintMaxCopies||5)===n?'selected':''}>${n} lembar</option>`).join('')}</select></div><label class="frame-enable-check"><input id="autoPrintEnabled" type="checkbox" ${settings.autoPrintEnabled?'checked':''}><span>Cetak otomatis saat slide Hasil Akhir tampil</span></label><p class="muted">Pada cetak otomatis, file dengan QR (jika diaktifkan) akan disiapkan dahulu. Tombol Cetak Hasil akan terkunci. Pastikan printer dipilih pada menu Printer & Kertas.</p></div>`);
- $('#autoPrintEnabled').onchange=()=>{if($('#autoPrintEnabled').checked){$('#additionalPrintEnabled').checked=false;$('#additionalPrintEnabled').disabled=true;}else $('#additionalPrintEnabled').disabled=false;};
+ $('#autoPrintEnabled').onchange=()=>{$('#additionalPrintEnabled').disabled=false;};
  $('#autoPrintEnabled').onchange();
- $('#saveSessionSettings').onclick=async()=>{settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));settings.exitSessionPin=$('#exitSessionPin').value.trim();settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
+ $('#saveSessionSettings').onclick=async()=>{settings.retakeEnabled=$('#retakeEnabled').checked;settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));settings.exitSessionPin=$('#exitSessionPin').value.trim();settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
+}
+
+
+async function renderPriceSettings(){
+  // Reuse the existing tested pricing handlers without moving or replacing
+  // DOKU/Midtrans configuration, voucher controls, and QRIS credentials.
+  await renderPaymentSettings(true);
+  const root=$('#content');
+  const pricing=[...root.querySelectorAll('.panel')].find(panel=>panel.querySelector('#savePaymentPricing'));
+  if(!pricing)throw new Error('Panel harga tidak ditemukan pada pengaturan pembayaran.');
+  root.replaceChildren(pricing);
+  const panel=document.createElement('section');
+  panel.className='panel';
+  panel.innerHTML='<div class="eyebrow2">KACA.ID / TAMBAH CETAK</div><h3>Harga Tambah Cetak</h3><p class="muted">Tarif berlaku per lembar tambahan, terpisah dari harga sesi dan diskon. Untuk tambah cetak berbayar, operator dapat memverifikasi Cash dengan PIN atau pelanggan membayar QRIS dinamis yang harus dikonfirmasi gateway.</p><div class="form-grid"><div class="field"><label>Harga per lembar (Rp)</label><input id="additionalPrintPrice" type="number" min="0" max="50000000" step="1"></div><div class="field"><label>PIN Operator Cash (4–8 digit)</label><input id="additionalPrintOperatorPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="Isi untuk mengatur atau memperbarui PIN"></div></div><div class="actions"><button type="button" class="btn" id="saveAdditionalPrintPrice">Simpan Harga Tambah Cetak</button></div><div class="notice" id="additionalPrintPriceNotice">Harga Rp0 berarti tambah cetak gratis.</div>';
+  root.append(panel);
+  const input=panel.querySelector('#additionalPrintPrice');
+  input.value=String(Math.max(0,Number(settings.additionalPrintPrice)||0));
+  panel.querySelector('#saveAdditionalPrintPrice').onclick=async()=>{
+    const amount=Number(input.value);
+    if(!Number.isSafeInteger(amount)||amount<0||amount>50000000){
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga harus angka bulat Rp0–Rp50.000.000.';
+      return;
+    }
+    settings.additionalPrintPrice=amount;
+    try{
+      await saveScopedSettings();
+      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount,operator_pin:panel.querySelector('#additionalPrintOperatorPin').value.trim()||settings.adminPin||''})});
+      if(!response.ok)throw Error('Konfigurasi backend tidak tersimpan.');
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga per lembar tersimpan: Rp '+amount.toLocaleString('id-ID')+(response.cash_pin_configured?' · Cash dengan PIN aktif.':' · Atur PIN operator 4–8 digit untuk Cash.');
+    }catch(err){
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Pengaturan lokal tersimpan, tetapi gateway cetak perlu disinkronkan: '+err.message;
+    }
+  };
+}
+
+async function renderWindowsAnalytics(){
+  const root=$('#content');
+  root.innerHTML='<section class="panel"><div class="eyebrow2">KACA.ID / LAPORAN STUDIO</div><h3>Analisa Kunjungan & Transaksi</h3><p class="muted">Data bersumber dari hasil sesi lokal. Jumlah kunjungan berarti sesi selesai, bukan pengunjung unik. QRIS hanya dianggap diterima jika statusnya terverifikasi. Cetak tambahan dihitung terpisah.</p><div class="form-grid"><div class="field"><label>Periode</label><select id="analyticsPeriod"><option value="today">Hari Ini</option><option value="week">7 Hari</option><option value="month">30 Hari</option><option value="all">Akumulatif</option><option value="custom">Tanggal Pilihan</option></select></div><div class="field"><label>Dari Tanggal</label><input type="date" id="analyticsStart"></div><div class="field"><label>Sampai Tanggal</label><input type="date" id="analyticsEnd"></div></div><div class="actions"><button type="button" class="btn" id="analyticsRefresh">Tampilkan Rekap</button><button type="button" class="btn secondary" id="analyticsExportCsv" disabled>Unduh Excel CSV</button></div><div id="analyticsStatus" class="notice">Memuat data...</div><div id="analyticsMetrics" class="kaca-analytics-metrics"></div><div class="tablewrap" style="overflow:auto"><table class="table" style="width:100%"><thead><tr><th>Tanggal</th><th>Sesi</th><th>Voucher</th><th>QRIS terverifikasi</th><th>Cash tambah cetak</th><th>QRIS tambah cetak</th><th>Total tercatat</th></tr></thead><tbody id="analyticsRows"></tbody></table></div></section>';
+  const $a=id=>root.querySelector('#'+id);
+  const current=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  $a('analyticsStart').value=current;
+  $a('analyticsEnd').value=current;
+  let report=[];
+  const csvCell=value=>{
+    const str=String(value??'');
+    return '"'+( /^[=+@\-\t\r]/.test(str)? "'"+str : str ).replace(/"/g,'""')+'"';
+  };
+  const printMoney=v=>'Rp '+Number(v||0).toLocaleString('id-ID');
+  const refresh=async()=>{
+    try{
+      const response=await api('/api/sessions');
+      if(!response?.ok||!Array.isArray(response.sessions))throw Error('Daftar sesi lokal tidak tersedia.');
+      const extra=await window.kaca.readExtraPrintRecords();
+      const period=$a('analyticsPeriod').value;
+      const end=current;
+      const begin=period==='today'?end:period==='week'?new Date(Date.parse(end+'T00:00:00Z')-6*86400000).toISOString().slice(0,10):period==='month'?new Date(Date.parse(end+'T00:00:00Z')-29*86400000).toISOString().slice(0,10):'';
+      const from=period==='custom'?$a('analyticsStart').value:begin;
+      const to=period==='custom'?$a('analyticsEnd').value:period==='all'?'':end;
+      if(period==='custom'&&(!from||!to||from>to))throw Error('Rentang tanggal tidak valid.');
+      const rows=new Map();
+      const row=day=>{
+        if(!rows.has(day))rows.set(day,{day,sessions:0,voucher:0,qris:0,cash:0,printQris:0,verifiedSession:0,estimates:0,printCopies:0});
+        return rows.get(day);
+      };
+      const include=day=>!!day&&(!from||day>=from)&&(!to||day<=to);
+      for(const session of response.sessions){
+        const day=String(session.finished_at||session.created_at||'').slice(0,10);
+        if(!include(day))continue;
+        const r=row(day);r.sessions++;
+        const method=String(session.payment_method||'').toLowerCase();
+        const verified=session.payment_verification==='success'||session.verified_paid===true||session.verified_paid===1;
+        const total=Number(session.payment_amount_idr??session.amount_idr??0)||0;
+        if(method==='voucher'||session.voucher_code)r.voucher++;
+        if(verified&&method.startsWith('qris')){r.qris++;r.verifiedSession+=Math.max(0,total);}
+        else if(total>0&&!verified)r.estimates+=Math.max(0,total);
+      }
+      for(const record of (Array.isArray(extra)?extra:[])){
+        const day=String(record.paid_at||'').slice(0,10);
+        if(!include(day)||record.status!=='submitted')continue;
+        const r=row(day);r.printCopies+=Number(record.copies)||0;
+        if(record.method==='cash')r.cash+=Number(record.amount)||0;
+        else if(record.method==='qris')r.printQris+=Number(record.amount)||0;
+      }
+      report=[...rows.values()].sort((a,b)=>b.day.localeCompare(a.day));
+      const totals=report.reduce((acc,r)=>{
+        for(const field of ['sessions','voucher','qris','cash','printQris','verifiedSession','estimates','printCopies'])acc[field]=(acc[field]||0)+r[field];
+        return acc;
+      },{});
+      $a('analyticsMetrics').innerHTML=[
+        ['Sesi / Kunjungan',totals.sessions||0],
+        ['Pembayaran QRIS sesi',totals.qris||0],
+        ['Voucher digunakan',totals.voucher||0],
+        ['Pendapatan sesi terverifikasi',printMoney(totals.verifiedSession)],
+        ['Tambah cetak terlapor',printMoney((totals.cash||0)+(totals.printQris||0))],
+        ['Estimasi belum terverifikasi',printMoney(totals.estimates)]
+      ].map(([label,val])=>'<div class="panel"><small>'+esc(label)+'</small><h3>'+esc(val)+'</h3></div>').join('');
+      $a('analyticsRows').innerHTML=report.map(r=>'<tr><td>'+esc(r.day)+'</td><td>'+r.sessions+'</td><td>'+r.voucher+'</td><td>'+r.qris+'</td><td>'+printMoney(r.cash)+'</td><td>'+printMoney(r.printQris)+'</td><td>'+printMoney(r.verifiedSession+r.cash+r.printQris)+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada data pada periode ini.</td></tr>';
+      $a('analyticsStatus').textContent='Rekap berdasarkan manifest sesi selesai dan catatan tambah cetak lokal. Periode: '+(from||'Awal')+' sampai '+(to||'Sekarang')+'. Pembayaran cash adalah konfirmasi operator; status dikirim ke printer bukan bukti cetak fisik selesai.';
+      $a('analyticsExportCsv').disabled=false;
+    }catch(e){$a('analyticsStatus').textContent='Gagal memuat rekap: '+e.message;$a('analyticsExportCsv').disabled=true;}
+  };
+  $a('analyticsRefresh').onclick=refresh;
+  $a('analyticsPeriod').onchange=()=>{
+    const custom=$a('analyticsPeriod').value==='custom';
+    $a('analyticsStart').disabled=!custom;$a('analyticsEnd').disabled=!custom;
+    void refresh();
+  };
+  $a('analyticsExportCsv').onclick=()=>{
+    const columns=['tanggal','sesi','voucher','qris_sesi_terverifikasi','pendapatan_sesi_terverifikasi_rp','pendapatan_tambah_cetak_cash_rp','pendapatan_tambah_cetak_qris_rp','total_tercatat_rp','estimasi_belum_terverifikasi_rp','lembar_tambah_cetak'];
+    const rows=[columns,...report.map(r=>[r.day,r.sessions,r.voucher,r.qris,r.verifiedSession,r.cash,r.printQris,r.verifiedSession+r.cash+r.printQris,r.estimates,r.printCopies])];
+    const csv='\ufeff'+rows.map(cols=>cols.map(csvCell).join(';')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='KACA-ID-Analisa-'+current+'.csv';
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  $a('analyticsPeriod').onchange();
 }
 
 async function renderVideoCapture(){
@@ -1374,7 +1512,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   overlayRetake.querySelector('[data-retake-cancel]').onclick=()=>close(null);
   overlayRetake.querySelectorAll('[data-retake-number]').forEach(btn=>btn.onclick=()=>close(Number(btn.dataset.retakeNumber)));
  });
- const performRetake=async()=>{if(!session||busy||photos.length===0)return;
+ const performRetake=async()=>{if(settings.retakeEnabled===false||!session||busy||photos.length===0)return;
  const photoNumber=await chooseRetakePhoto();if(photoNumber===null)return;
  if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}backgroundRenderRevision++;
  if(completionDelayHandle){clearInterval(completionDelayHandle);completionDelayHandle=null;}
@@ -1387,8 +1525,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  status.textContent='Foto '+photoNumber+' dihapus. Ambil foto pengganti; foto lainnya tetap ada.';
  setFlowStep(3);draw();
  }catch(e){status.textContent='Gagal mengulangi foto: '+e.message;}finally{busy=false;update();}};
- retake.onclick=performRetake;$('#filterRetake').onclick=performRetake;
- const filterRetakeBtn=$('#filterRetake');if(filterRetakeBtn)filterRetakeBtn.textContent='↶ PILIH FOTO UNTUK DIULANG';
+ retake.onclick=performRetake;$('#filterRetake').onclick=performRetake;if(settings.retakeEnabled===false){retake.hidden=true;$('#filterRetake').hidden=true;}
+ const filterRetakeBtn=$('#filterRetake');if(filterRetakeBtn){filterRetakeBtn.textContent='↶ PILIH FOTO UNTUK DIULANG';filterRetakeBtn.hidden=settings.retakeEnabled===false;}
  endCapture.onclick=async()=>{await enterSelection('Sesi foto diakhiri lebih awal. Pilih foto terbaik untuk frame.');setFlowStep(4);};
  
 
@@ -1539,34 +1677,77 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID. QR akan muncul setelah unggahan pertama selesai.';
    }
  }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
- const makePrintRequest=async(copies,automatic=false)=>{
+ const makePrintRequest=async(copies,automatic=false,extraPayment=null)=>{
    const input={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',
       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
       copies:Math.max(1,Math.min(20,Number(copies)||1)),dpi:Number(settings.printDpi||300),
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
-      auto_print:!!automatic};
-   return api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});
+      auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
+   const printId=sid+':'+Date.now()+':'+Math.random().toString(16).slice(2);
+   kacaActivePrintJobs.set(printId,{session_id:sid,copies:input.copies,started_at:Date.now()});
+   try{return await api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});}
+   finally{kacaActivePrintJobs.delete(printId);}
+
  };
  const printButton=$cap('#printSession');
- if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
- else if(settings.additionalPrintEnabled)printButton.textContent='Tambah Cetak';
+ if(settings.additionalPrintEnabled){printButton.disabled=false;printButton.textContent='Tambah Cetak';}
+ else if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
  printButton.onclick=async()=>{
-   if(settings.autoPrintEnabled)return;
+   if(settings.autoPrintEnabled&&!settings.additionalPrintEnabled)return;
    const btn=$cap('#printSession'),notice=$cap('#shareNotice');
    let copies=Number(settings.printCopies||1);
+   let extraPayment=null;
+   if(resultCountdownStarted)resultDeadline=Math.max(resultDeadline,Date.now()+300000);
    if(settings.additionalPrintEnabled){
      const max=Math.max(1,Math.min(20,Number(settings.additionalPrintMaxCopies||5)));
-     copies=await new Promise(resolve=>{
+     const priceInfo=await api('/api/extra-print/config');
+     const each=Math.max(0,Number(priceInfo.price_per_copy)||0);
+     const choice=await new Promise(resolve=>{
        const overlay=document.createElement('div');overlay.className='session-pin-overlay';
-       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah salinan yang ingin dicetak.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><div class="actions"><button type="button" class="btn" data-print-confirm>Cetak Sekarang</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
+       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah dan pembayaran tambahan. Harga per lembar: <b>Rp ${each.toLocaleString('id-ID')}</b>.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><p id="printTotal">Total: Rp ${each.toLocaleString('id-ID')}</p><div class="field" id="printMethodWrap"><label>Metode Pembayaran</label><select id="printPaymentMethod">${each===0?'<option value="free">Gratis</option>':'<option value="cash" '+(priceInfo.cash_pin_configured?'':'disabled')+'>Cash (PIN operator)</option><option value="qris">QRIS (verifikasi otomatis)</option>'}</select></div><div class="field" id="printPinWrap" ${each===0?'hidden':''}><label>PIN Operator (Cash)</label><input type="password" id="printOperatorPin" inputmode="numeric" maxlength="8" autocomplete="off"></div><div class="actions"><button type="button" class="btn" data-print-confirm>Konfirmasi Pembayaran</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
        document.body.appendChild(overlay);
-       overlay.querySelector('[data-print-confirm]').onclick=()=>{const value=Number(overlay.querySelector('#customerPrintCopies').value);overlay.remove();resolve(value);};
+       const count=overlay.querySelector('#customerPrintCopies'),method=overlay.querySelector('#printPaymentMethod');
+       const update=()=>{overlay.querySelector('#printTotal').textContent='Total: Rp '+(each*Number(count.value)).toLocaleString('id-ID');overlay.querySelector('#printPinWrap').hidden=method.value!=='cash';};
+       if(each>0&&!priceInfo.cash_pin_configured)method.value='qris';
+       count.onchange=update;method.onchange=update;update();
+       overlay.querySelector('[data-print-confirm]').onclick=()=>{const result={copies:Number(count.value),method:method.value,pin:overlay.querySelector('#printOperatorPin').value,total:each*Number(count.value)};overlay.remove();resolve(result);};
        overlay.querySelector('[data-print-cancel]').onclick=()=>{overlay.remove();resolve(null);};
      });
-     if(copies==null)return;
+     if(!choice)return;
+     copies=choice.copies;
+     if(choice.method==='cash'&&!choice.pin){notice.textContent='Masukkan PIN operator untuk konfirmasi pembayaran Cash.';return;}
+     extraPayment={method:choice.method,pin:choice.pin||'',invoice:'',amount:choice.total};
+     if(choice.method==='qris'){
+       let checkout;
+       try{checkout=await api('/api/extra-print/checkout/create',{method:'POST',body:JSON.stringify({session_id:sid,copies})});}
+       catch(e){notice.textContent='QRIS tambah cetak belum siap: '+e.message;return;}
+       const paid=await new Promise(resolve=>{
+         const overlay=document.createElement('div');overlay.className='session-pin-overlay';
+         overlay.innerHTML=`<div class="session-pin-card qris-online-card"><h3>QRIS Tambah Cetak — Rp ${Number(checkout.amount).toLocaleString('id-ID')}</h3><p>Pembayaran harus dikonfirmasi oleh server gateway sebelum mencetak.</p><div id="extraQrisState" class="notice">Menunggu pembayaran…</div><div class="actions"><button type="button" class="btn" id="openExtraQris">Buka Pembayaran QRIS</button><button type="button" class="btn secondary" id="cancelExtraQris">Batal</button></div></div>`;
+         document.body.append(overlay);
+         let closed=false,checking=false;
+         const finish=ok=>{if(closed)return;closed=true;clearInterval(timer);overlay.remove();resolve(ok);};
+         overlay.querySelector('#openExtraQris').onclick=()=>window.kaca.openQrisCheckout(checkout.checkout_url).catch(e=>{overlay.querySelector('#extraQrisState').textContent=e.message;});
+         overlay.querySelector('#cancelExtraQris').onclick=()=>{window.kaca.closeQrisCheckout?.().catch(()=>{});finish(false);};
+         const check=async()=>{if(closed||checking)return;checking=true;try{
+           const response=await api('/api/qris/checkout/status?invoice='+encodeURIComponent(checkout.invoice));
+           if(response.status==='paid'){finish(true);return;}
+           if(['expired','failed'].includes(response.status)){overlay.querySelector('#extraQrisState').textContent='Pembayaran '+response.status+'. Batalkan dan coba lagi.';return;}
+           overlay.querySelector('#extraQrisState').textContent='Menunggu verifikasi pembayaran gateway…';
+         }catch(e){if(!closed)overlay.querySelector('#extraQrisState').textContent='Status QRIS: '+e.message;}finally{checking=false;}};
+         const timer=setInterval(check,checkout.provider==='midtrans'?5000:10000);
+         void check();
+       });
+       if(!paid){notice.textContent='Pembayaran QRIS dibatalkan. Tidak ada cetak tambahan.';return;}
+       extraPayment.invoice=checkout.invoice;
+     }
    }
-   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies);
+   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies,false,extraPayment);
      notice.textContent=pr.message||`${copies} salinan dikirim ke antrean printer.`;
+     if(extraPayment&&pr.ok){
+       try{await window.kaca.recordExtraPrint({session_id:sid,method:extraPayment.method==='free'?'free':extraPayment.method,copies,amount:extraPayment.amount,payment_id:extraPayment.invoice||''});}
+       catch(err){console.warn('[KACA_EXTRA_PRINT_LEDGER]',err);}
+     }
    }catch(e){notice.textContent='Gagal mencetak: '+e.message;}
    finally{btn.disabled=false;btn.textContent=settings.additionalPrintEnabled?'Tambah Cetak':'Cetak Hasil';}
  };
@@ -2082,7 +2263,7 @@ async function renderCloudControl(){
  $('#cloudThumbConsent').onchange=async e=>{await window.kaca.cloudShareThumbnails(e.target.checked);await refresh()};
 }
 let navigationGeneration=0;
-async function renderKacaMenuOnce(page){if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
+async function renderKacaMenuOnce(page){if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='pricing'){await renderPriceSettings();return;}else if(page==='analytics'){await renderWindowsAnalytics();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
 // v0.9.84 — bounded structural menu self-healing.
 // A non-empty page is NOT necessarily a complete page. Each admin page has a
 // minimal contract of controls that must exist (hidden submenu controls count).
@@ -2100,6 +2281,8 @@ const kacaMenuContracts={
  archive:['#sessionList'],
  voucher:['#voucherTable','#generateVouchers','#voucherAdminStatus'],
  payment:['#savePaymentMethods','#qrisIntegrationMode','#saveDokuGateway'],
+ pricing:['#savePaymentPricing','#additionalPrintPrice'],
+ analytics:['#analyticsExportCsv','#analyticsPeriod'],
  devices:['#cameras','#camStatus','#scan'],
  printers:['#printerSelect','#savePrinterSettings','#printerStatus'],
  sessionSettings:['#additionalPrintEnabled','#autoPrintEnabled'],

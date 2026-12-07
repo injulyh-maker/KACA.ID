@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('kaca', {
   cloudShareThumbnails: enabled => ipcRenderer.invoke('cloud:share-thumbnails', enabled),
   onCloudSettingsUpdated: cb => {const fn=()=>cb();ipcRenderer.on('cloud:settings-updated',fn);return ()=>ipcRenderer.removeListener('cloud:settings-updated',fn)},
   onCloudDashboard: cb => {const fn=()=>cb();ipcRenderer.on('cloud:open-dashboard',fn);return ()=>ipcRenderer.removeListener('cloud:open-dashboard',fn)},
+  readExtraPrintRecords: () => ipcRenderer.invoke('analytics:print-list'),
+  recordExtraPrint: record => ipcRenderer.invoke('analytics:print-record',record),
   readSettings: () => ipcRenderer.invoke('settings:read'),
   writeSettings: value => ipcRenderer.invoke('settings:write', value),
   readEvents: () => ipcRenderer.invoke('events:read'),

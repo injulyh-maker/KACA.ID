@@ -39,8 +39,10 @@ jobs:
           for(const id of ['kacaPrintText','kacaPrintFont','kacaPrintColor','kacaPrintSize','adminPinEnabled','customerPrintTextEnabled'])
             assert(s.includes(id),'missing '+id);
           assert(s.includes("settings.adminPinEnabled!==true"),'PIN new-install fallback missing');
-          assert(s.includes("print_text:settings.customerPrintTextEnabled===true?printText:null"),'final/prepare text payload missing');
-          assert(s.split("print_text:settings.customerPrintTextEnabled===true?printText:null").length===3);
+          // The current renderer centralizes text capture in one shared
+          // payload builder reused by preview and final render.
+          assert(s.includes('const getFinalPrintText=()=>'),'customer text guard missing');
+          assert(s.includes('print_text:getFinalPrintText()'),'render payload missing text');
           const pinGate=s.slice(s.indexOf('function openAdminPin(){'),s.indexOf('function openAdminPin(){')+2100);
           assert(!pinGate.includes("settings.adminPin||'1234'"),'Hardcoded settings PIN fallback remains');
           // QRIS operator authorization is a separate workflow and is not modified here.

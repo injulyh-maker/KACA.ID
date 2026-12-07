@@ -1,0 +1,36 @@
+name: KACA.ID Windows v0.9.97 Feature Safety
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'backend/**'
+      - 'main.js'
+      - 'preload.js'
+      - 'package.json'
+      - 'tests/windows_v097_features_test.js'
+      - '.github/workflows/windows-v097-feature-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Windows renderer and Electron IPC syntax
+        run: |
+          node --check src/app.js
+          node --check main.js
+          node --check preload.js
+          node tests/windows_v097_features_test.js
+      - name: Validate backend syntax and isolated paid reprint behavior
+        run: |
+          python -m py_compile backend/camera_server.py backend/extra_print.py
+          python -m unittest discover -s backend/tests -p 'test_extra_print_manager.py' -v
