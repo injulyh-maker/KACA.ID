@@ -390,6 +390,7 @@ def _verified_payment(method,invoice,*,consume=True):
         return amount
 
 
+from voucher_pricing import voucher_quote, normalized_discount
 from extra_print import ExtraPrintManager
 extra_print_manager=ExtraPrintManager(DATA_DIR,doku_qris,midtrans_snap,qris_config)
 
@@ -400,7 +401,7 @@ def _save_vouchers():
     os.replace(tmp, VOUCHERS_PATH)
 
 def _voucher_public(v):
-    return {k:v.get(k) for k in ('code','created_at','expires_at','max_uses','used_count','active','custom')}
+    return {k:v.get(k) for k in ('code','created_at','expires_at','max_uses','used_count','active','custom','discount_type','discount_value')}
 
 def _voucher_is_expired(v, now=None):
     now = now or datetime.datetime.now()
@@ -4890,7 +4891,8 @@ class Handler(BaseHTTPRequestHandler):
                                 days=max(1,min(3650,int(row.get('expiry_days') or row.get('masa_berlaku_hari') or 30)))
                                 expires=(now+datetime.timedelta(days=days)).isoformat(timespec='seconds')
                             active=str(row.get('active','true')).strip().lower() not in ('0','false','no','nonaktif')
-                            item={'code':code,'created_at':now.isoformat(timespec='seconds'),'expires_at':expires,'max_uses':uses,'used_count':used,'active':active,'custom':True}
+                            dtype,dvalue=normalized_discount(row.get('discount_type') or row.get('jenis_diskon') or 'none',row.get('discount_value') or row.get('nilai_diskon') or 0)
+                            item={'code':code,'created_at':now.isoformat(timespec='seconds'),'expires_at':expires,'max_uses':uses,'used_count':used,'active':active,'custom':True,'discount_type':dtype,'discount_value':dvalue}
                             vouchers_store.append(item); existing.add(code); created.append(_voucher_public(item))
                         except Exception as exc: skipped.append({'row':idx,'code':code,'reason':str(exc)})
                     if created: _save_vouchers()
@@ -4903,6 +4905,7 @@ class Handler(BaseHTTPRequestHandler):
                 uses=max(1,min(100000,int(data.get('max_uses',1))))
                 expiry_days=max(1,min(3650,int(data.get('expiry_days',30))))
                 custom=str(data.get('custom_code') or '').strip().upper()
+                dtype,dvalue=normalized_discount(data.get('discount_type','none'),data.get('discount_value',0))
                 if custom and (count != 1 or not re.fullmatch(r'[A-Z0-9]{3,32}',custom)):
                     raise ValueError('Kode custom harus 3–32 karakter huruf besar/angka dan jumlah dibuat 1.')
                 now=datetime.datetime.now(); expires=(now+datetime.timedelta(days=expiry_days)).isoformat(timespec='seconds')
@@ -4921,7 +4924,7 @@ class Handler(BaseHTTPRequestHandler):
                                 if candidate not in existing: code=candidate; break
                             if not code: raise RuntimeError('Gagal membuat kode unik. Coba lagi.')
                         existing.add(code)
-                        row={'code':code,'created_at':now.isoformat(timespec='seconds'),'expires_at':expires,'max_uses':uses,'used_count':0,'active':True,'custom':bool(custom)}
+                        row={'code':code,'created_at':now.isoformat(timespec='seconds'),'expires_at':expires,'max_uses':uses,'used_count':0,'active':True,'custom':bool(custom),'discount_type':dtype,'discount_value':dvalue}
                         vouchers_store.append(row); created.append(_voucher_public(row))
                     _save_vouchers()
                 return self.send_json({'ok':True,'created':created,'count':len(created)})
@@ -5517,6 +5520,8 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     return self.send_json({'ok':False,'error':'QRIS statis belum aktif.'},409)
                 payment_verified=False
                 verified_amount=0
+                voucher_snapshot=None
+                session_price_snapshot=_payment_quote()['amount']
                 if payment_method in ('qris_doku','qris_midtrans'):
                     try:
                         verified_amount=_verified_payment(payment_method,str(data.get('payment_invoice') or ''))
@@ -5533,6 +5538,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                         if voucher_state!='aktif':
                             msg={'nonaktif':'Voucher sudah dinonaktifkan.','kedaluwarsa':'Voucher sudah kedaluwarsa.','habis':'Batas penggunaan voucher sudah tercapai.'}.get(voucher_state,'Voucher tidak dapat digunakan.')
                             return self.send_json({'ok':False,'error':msg},409)
+                        voucher_snapshot=voucher_quote(voucher,session_price_snapshot)
                         voucher['used_count']=int(voucher.get('used_count',0))+1
                         voucher['last_used_at']=datetime.datetime.now().isoformat(timespec='seconds')
                         _save_vouchers()
@@ -5541,7 +5547,10 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 mode = data.get('session_mode', 'fixed_count')
                 frame_slots = max(1, min(8, int(data.get('frame_slots', 4))))
                 session = {'id':sid,'created_at':now,'status':'active','photos':[],'settings':data,'filter':data.get('filter','Natural'),'paper_size':data.get('paper_size','4R'),'print_dpi':int(data.get('print_dpi',300) or 300),'session_mode':mode,'frame_slots':frame_slots,'frame_id':data.get('frame_id'),'layout_slots':data.get('layout_slots') or [],'drive_qr_enabled':bool(data.get('drive_qr_enabled',False)),'drive_qr_layout':data.get('drive_qr_layout') or {'x':.78,'y':.78,'w':.16,'h':.16},'mirror':bool(data.get('mirror',False)),'multicam_enabled':bool(data.get('multicam_enabled',False)),'camera_angle':int(data.get('camera_angle',0) or 0),'camera_rotation':int(data.get('camera_rotation',0) or 0)%360,'camera_flip_horizontal':bool(data.get('camera_flip_horizontal',False)),'camera_flip_vertical':bool(data.get('camera_flip_vertical',False)),
-                'camera_rotation2':int(data.get('camera_rotation2',0) or 0)%360,'camera_flip_horizontal2':bool(data.get('camera_flip_horizontal2',False)),'camera_flip_vertical2':bool(data.get('camera_flip_vertical2',False)),'event_id':_event_storage_key(data.get('event_id')),'event_name':str(data.get('event_name') or '')[:100],'payment_method':payment_method,'payment_amount_idr':verified_amount,'payment_verification':'success' if payment_verified else 'unverified','payment_invoice':str(data.get('payment_invoice') or '') if payment_method in ('qris_doku','qris_midtrans') else None,'voucher_code':voucher_code if payment_method=='voucher' else None,'capture_open':True,'recording':False}
+                'camera_rotation2':int(data.get('camera_rotation2',0) or 0)%360,'camera_flip_horizontal2':bool(data.get('camera_flip_horizontal2',False)),'camera_flip_vertical2':bool(data.get('camera_flip_vertical2',False)),'event_id':_event_storage_key(data.get('event_id')),'event_name':str(data.get('event_name') or '')[:100],'payment_method':payment_method,'payment_amount_idr':verified_amount,
+                'session_price_idr':session_price_snapshot,
+                **(voucher_snapshot or {}),
+                'payment_verification':'success' if payment_verified else 'unverified','payment_invoice':str(data.get('payment_invoice') or '') if payment_method in ('qris_doku','qris_midtrans') else None,'voucher_code':voucher_code if payment_method=='voucher' else None,'capture_open':True,'recording':False}
                 os.makedirs(os.path.join(SESSIONS_DIR,sid),exist_ok=True)
                 session['live_photo_enabled'] = bool(data.get('live_photo_enabled', False))
                 session['live_photo_duration_seconds'] = max(5, min(30, int(data.get('live_photo_duration', 5) or 5)))
