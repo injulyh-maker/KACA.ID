@@ -8,7 +8,7 @@ assert(app.includes('[KACA_DASHBOARD_STALE_INFLIGHT]'), 'Dashboard navigation mu
 assert(app.includes('[KACA_DASHBOARD_BLANK_RECOVERY]'), 'Blank dashboard should be monitored and recovered');
 assert(app.includes('window.kacaCurrentMenu!==\'dashboard\''), 'Recovery should apply only while in dashboard');
 assert(app.includes("document.body.classList.contains('photo-session-mode')"), 'Never auto-repair active capture UI');
-assert(app.includes("await showDashboardFromStartup(true);"), 'Dashboard must render independent of camera readiness');
+assert(app.includes("await showDashboardFromStartup(offline);"), 'Dashboard must render independent of camera readiness');
 assert(app.includes('void waitForCameraService().then('), 'Camera readiness should remain a passive background check');
 assert(app.includes("const rendered=await go('dashboard');"), 'Startup must validate navigation result');
 console.log('PASS: Dashboard startup, transition timeout, blank-screen recovery guardrails');
