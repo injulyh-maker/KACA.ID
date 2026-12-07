@@ -151,6 +151,10 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
         # Files are unlinked only after database commit and only from their booth directory.
         booth_directory = (media / booth_id).resolve()
         removed, failed = 0, 0
+        recovery_media = (backups / (reference + "-media")).resolve()
+        if gallery:
+            recovery_media.mkdir(mode=0o700, exist_ok=False)
+            os.chmod(recovery_media, 0o700)
         for row in gallery:
             for kind in GALLERY_FIELDS:
                 name = row.get(kind + "_path")
@@ -161,7 +165,13 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
                     failed += 1
                     continue
                 try:
-                    candidate.unlink()
+                    # Keep complete media in a private quarantine, not public gallery.
+                    # Preserving the original filename makes manual recovery possible.
+                    destination = recovery_media / candidate.name
+                    if destination.exists():
+                        failed += 1
+                        continue
+                    os.replace(candidate, destination)
                     removed += 1
                 except OSError:
                     failed += 1
@@ -171,4 +181,4 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
         return {"ok": True, "export_id": reference, "sessions_deleted": len(sessions),
                 "gallery_deleted": len(gallery), "media_files_deleted": removed,
                 "media_files_failed": failed,
-                "note": "Backup privat disimpan di server. Data akun, lisensi, booth, konfigurasi dan audit tetap utuh."}
+                "note": "Data sesi dicadangkan dalam JSON privat dan media dipindahkan ke karantina pemulihan privat, tidak langsung dimusnahkan. Akun, lisensi, booth, konfigurasi dan audit tetap utuh."}
