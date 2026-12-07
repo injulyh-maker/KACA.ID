@@ -8,7 +8,7 @@ on:
       - 'src/**'
       - '.github/workflows/build-windows-installer.yml'
   push:
-    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206]
+    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207]
     paths:
       - 'backend/**'
       - 'src/**'
@@ -97,6 +97,15 @@ jobs:
           node --check cloud_control/agent.js
           ./runtime/python/python.exe -I -m py_compile cloud_control/web_gallery.py backend/camera_server.py
           node -e "const fs=require('fs'); const ui=fs.readFileSync('src/app.js','utf8'); const agent=fs.readFileSync('cloud_control/agent.js','utf8'); if(!ui.includes('Penyimpanan Web KACA.ID')||!ui.includes('cloudSaveGalleryPreferences')||!agent.includes('cloud:gallery-save-preferences')) process.exit(1);"
+      - name: Verify v0.9.107 analytics, retake and paid reprint
+        shell: pwsh
+        run: |
+          node --check src/app.js
+          node --check main.js
+          node --check preload.js
+          node tests/windows_v097_features_test.js
+          ./runtime/python/python.exe -I -m py_compile backend/extra_print.py backend/camera_server.py backend/print_queue.py
+          ./runtime/python/python.exe -I backend/tests/test_extra_print_manager.py
       - name: Test offline signed license
         shell: pwsh
         run: node tests/publish_license_offline_test.js
