@@ -693,6 +693,43 @@ def analytics(booth_id:str='',u=Depends(user_auth)):
                           'revenue_idr':sum(x['revenue'] for x in rows),
                           'unverified_estimate_idr':sum(x['estimated'] for x in rows)},'per_booth':rows}
 
+@app.get('/api/analytics/daily')
+def analytics_daily(booth_id:str, date_from:str='', date_to:str='', u=Depends(user_auth)):
+    """One booth per report: never silently aggregate unrelated studios."""
+    today=report_today()
+    try:
+        first=dt.date.fromisoformat(date_from) if date_from else today-dt.timedelta(days=29)
+        last=dt.date.fromisoformat(date_to) if date_to else today
+        if (date_from and first.isoformat()!=date_from) or (date_to and last.isoformat()!=date_to):
+            raise ValueError('Invalid ISO date')
+    except ValueError:
+        fail('Tanggal harus YYYY-MM-DD',400)
+    if first>last or (last-first).days>92:
+        fail('Rentang tanggal maksimal 93 hari dan tanggal akhir harus setelah tanggal awal.',400)
+    with closing_sql() as con:
+        booth=scope_booth(con,u,booth_id)
+        rows=many(con,'''SELECT substr(finished_at,1,10) day,COUNT(*) sessions,
+                 COALESCE(SUM(CASE WHEN verified_paid=1 THEN amount_idr ELSE 0 END),0) verified_revenue_idr,
+                 COALESCE(SUM(CASE WHEN verified_paid=0 AND amount_idr>0 THEN amount_idr ELSE 0 END),0) estimated_idr
+                 FROM sessions WHERE booth_id=? AND finished_at>=? AND finished_at<?
+                 GROUP BY substr(finished_at,1,10) ORDER BY day''',
+                 (booth_id,first.isoformat(),(last+dt.timedelta(days=1)).isoformat()))
+    existing={r['day']:r for r in rows}
+    daily=[]
+    for index in range((last-first).days+1):
+        day=(first+dt.timedelta(days=index)).isoformat()
+        entry=existing.get(day,{})
+        daily.append({'day':day,'sessions':entry.get('sessions',0),
+                      'verified_revenue_idr':entry.get('verified_revenue_idr',0),
+                      'estimated_idr':entry.get('estimated_idr',0)})
+    return {'booth_id':booth_id,'booth_name':booth['name'],
+            'date_from':first.isoformat(),'date_to':last.isoformat(),
+            'daily':daily,'totals':{
+                'visitors':sum(d['sessions'] for d in daily),
+                'revenue_idr':sum(d['verified_revenue_idr'] for d in daily),
+                'unverified_estimate_idr':sum(d['estimated_idr'] for d in daily)}}
+
+
 @app.get('/api/analytics/timeline')
 def analytics_timeline(days:int=Query(default=30,ge=7,le=90),booth_id:str='',u=Depends(user_auth)):
     if days not in (7,30,90):fail('Periode harus 7, 30, atau 90 hari')
@@ -960,6 +997,10 @@ from cloud_control.web_gallery import attach_gallery
 attach_gallery(app,data=DATA,transaction=transaction,closing_sql=closing_sql,
                user_auth=user_auth,agent_auth=agent_auth,scope_booth=scope_booth,
                unix=unix,public_origin=PUBLIC_CLOUD_ORIGIN)
+
+from cloud_control.admin_storage import attach_admin_storage
+attach_admin_storage(app,data=DATA,transaction=transaction,closing_sql=closing_sql,
+                     admin_auth=admin_auth,audit=audit,unix=unix)
 
 
 def create_superadmin(email,name,password):
