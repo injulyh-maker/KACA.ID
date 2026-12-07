@@ -30,5 +30,9 @@ jobs:
         run: node --check cloud_control/web/studio-admin.js
       - name: Test studio revenue and safe admin operations
         run: python -m unittest discover -s cloud_control/tests -p 'test_studio_admin_storage.py' -v
+      - name: Validate production extension syntax
+        run: python -m py_compile cloud_control/production_studio_extension.py
+      - name: Test production read-only API and MFA isolation
+        run: python -m unittest discover -s cloud_control/tests -p 'test_production_studio_extension.py' -v
       - name: Existing cloud gallery regressions
         run: python -m unittest discover -s cloud_control/tests -p 'test_gallery_storage.py' -v
