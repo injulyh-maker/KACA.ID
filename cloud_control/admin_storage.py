@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import uuid
+import re
 from pathlib import Path
 
 from fastapi import Depends, HTTPException
@@ -43,6 +44,8 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
         )""")
 
     def existing_booth(db, booth_id):
+        if not re.fullmatch(r"[a-f0-9]{32}", booth_id):
+            raise HTTPException(404, "Booth tidak ditemukan.")
         row = db.execute("SELECT id,name,owner_id FROM booths WHERE id=?", (booth_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Booth tidak ditemukan.")
@@ -76,12 +79,31 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
                    FROM booth_data_purges ORDER BY created_at DESC LIMIT 100""")]
         return {"items": records}
 
+    @app.get("/api/admin/booth-storage/{booth_id}/records")
+    def stored_records(booth_id:str, u=Depends(admin_auth)):
+        with closing_sql() as db:
+            booth=existing_booth(db,booth_id)
+            session_rows=[dict(r) for r in db.execute(
+                """SELECT session_id,finished_at,mode,amount_idr,verified_paid,
+                   LENGTH(thumb_jpeg) thumbnail_bytes FROM sessions WHERE booth_id=?
+                   ORDER BY finished_at DESC LIMIT 100""",(booth_id,))]
+            gallery_rows=[dict(r) for r in db.execute(
+                """SELECT session_id,created_at,expires_at,
+                   preview_bytes,archive_bytes,video_bytes FROM gallery_sessions
+                   WHERE booth_id=? ORDER BY created_at DESC LIMIT 100""",(booth_id,))]
+        return {"booth":booth["name"],"sessions":session_rows,"gallery":gallery_rows,
+                "note":"Maksimal 100 catatan terbaru per kategori. Data sensitif dan isi media tidak disertakan."}
+
     @app.post("/api/admin/booth-storage/{booth_id}/purge")
     def purge(booth_id: str, body: PurgeRequest, u=Depends(admin_auth)):
         if not body.delete_sessions and not body.delete_gallery:
             raise HTTPException(400, "Pilih jenis data yang akan dibersihkan.")
         with transaction() as db:
             booth = existing_booth(db, booth_id)
+            # Do not invalidate a customer's active share link during a booth session.
+            last_seen=db.execute("SELECT last_seen FROM booths WHERE id=?",(booth_id,)).fetchone()[0]
+            if last_seen > unix()-90:
+                raise HTTPException(409,"Booth masih online. Putuskan sinkronisasi booth sebelum membersihkan data.")
             if body.confirm_name != booth["name"]:
                 raise HTTPException(400, "Nama konfirmasi tidak cocok. Tidak ada data yang dihapus.")
 
