@@ -141,6 +141,31 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
             archive_tmp = backups / (reference + ".tmp")
             payload = {"id": reference, "booth": booth, "created_at": unix(),
                        "sessions": sessions, "gallery_sessions": gallery}
+            # All media must be safely quarantined BEFORE metadata is deleted.
+            # A missing file, duplicate path, unsafe path, or failed move aborts
+            # the entire operation. No partial successful purge is returned.
+            booth_directory = (media / booth_id).resolve()
+            recovery_media = (backups / (reference + "-media")).resolve()
+            moves = []
+            seen = set()
+            if gallery:
+                for row in gallery:
+                    for kind in GALLERY_FIELDS:
+                        name = row.get(kind + "_path")
+                        if not name:
+                            continue
+                        source = (media / name).resolve()
+                        if (source.parent != booth_directory or
+                                not source.is_file() or source.is_symlink()):
+                            raise HTTPException(409,
+                                "Media tidak lengkap atau jalur tidak aman; pembersihan dibatalkan.")
+                        if source in seen:
+                            raise HTTPException(409,
+                                "Referensi file galeri duplikat; pembersihan dibatalkan.")
+                        seen.add(source)
+                        moves.append((source, recovery_media / source.name))
+
+            moved = []
             try:
                 with archive_tmp.open("x", encoding="utf-8") as out:
                     os.chmod(archive_tmp, 0o600)
@@ -148,53 +173,45 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
                     out.flush()
                     os.fsync(out.fileno())
                 os.replace(archive_tmp, archive)
+                if moves:
+                    recovery_media.mkdir(mode=0o700, exist_ok=False)
+                    os.chmod(recovery_media, 0o700)
+                for source, destination in moves:
+                    if destination.exists():
+                        raise OSError("Berkas karantina sudah ada")
+                    os.replace(source, destination)
+                    moved.append((source, destination))
+                # Only delete metadata after ALL referenced files were moved.
                 if body.delete_sessions:
                     db.execute("DELETE FROM sessions WHERE booth_id=?", (booth_id,))
                 if body.delete_gallery:
                     db.execute("DELETE FROM gallery_sessions WHERE booth_id=?", (booth_id,))
                 db.execute("""INSERT INTO booth_data_purges
                   (id,booth_id,booth_name,actor,created_at,sessions_deleted,
-                   gallery_deleted,export_file) VALUES(?,?,?,?,?,?,?,?)""",
+                   gallery_deleted,media_files_deleted,media_files_failed,export_file)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
                    (reference,booth_id,booth["name"],u["id"],unix(),
-                    len(sessions),len(gallery),archive.name))
+                    len(sessions),len(gallery),len(moved),0,archive.name))
                 audit(db, u["id"], "admin.booth_data_purge", booth_id,
                       "export=" + reference + "; sessions=" + str(len(sessions)) +
                       "; gallery=" + str(len(gallery)))
             except Exception:
                 archive_tmp.unlink(missing_ok=True)
-                # Database rollback is automatic; leave any exported snapshot as recovery evidence.
+                recovery_failed = []
+                for source, destination in reversed(moved):
+                    try:
+                        os.replace(destination, source)
+                    except OSError:
+                        recovery_failed.append(source.name)
+                if recovery_failed:
+                    # Keep the private export and quarantined files for recovery.
+                    raise RuntimeError(
+                        "Pembersihan gagal; beberapa berkas tidak dapat dipulihkan otomatis: "+
+                        ", ".join(recovery_failed))
+                # Rollback of the surrounding SQL transaction is automatic.
                 raise
 
-        # Files are unlinked only after database commit and only from their booth directory.
-        booth_directory = (media / booth_id).resolve()
-        removed, failed = 0, 0
-        recovery_media = (backups / (reference + "-media")).resolve()
-        if gallery:
-            recovery_media.mkdir(mode=0o700, exist_ok=False)
-            os.chmod(recovery_media, 0o700)
-        for row in gallery:
-            for kind in GALLERY_FIELDS:
-                name = row.get(kind + "_path")
-                if not name:
-                    continue
-                candidate = (media / name).resolve()
-                if candidate.parent != booth_directory or not candidate.is_file():
-                    failed += 1
-                    continue
-                try:
-                    # Keep complete media in a private quarantine, not public gallery.
-                    # Preserving the original filename makes manual recovery possible.
-                    destination = recovery_media / candidate.name
-                    if destination.exists():
-                        failed += 1
-                        continue
-                    os.replace(candidate, destination)
-                    removed += 1
-                except OSError:
-                    failed += 1
-        with transaction() as db:
-            db.execute("""UPDATE booth_data_purges SET media_files_deleted=?,
-                          media_files_failed=? WHERE id=?""",(removed,failed,reference))
+        removed, failed = len(moves), 0
         return {"ok": True, "export_id": reference, "sessions_deleted": len(sessions),
                 "gallery_deleted": len(gallery), "media_files_deleted": removed,
                 "media_files_failed": failed,
