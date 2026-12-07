@@ -8,7 +8,7 @@ on:
       - 'src/**'
       - '.github/workflows/build-windows-installer.yml'
   push:
-    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207]
+    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207, fix/dashboard-renderer-recovery-20261208]
     paths:
       - 'backend/**'
       - 'src/**'
