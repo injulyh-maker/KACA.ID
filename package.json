@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.97",
-  "description": "KACA.ID publish preparation - customer-clean assets, offline signed license and results skip",
+  "version": "0.9.107",
+  "description": "KACA.ID 0.9.105 word entry modal, save text pre-render and empty-text fast path",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

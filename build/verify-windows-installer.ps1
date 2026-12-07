@@ -19,10 +19,10 @@ foreach ($file in @($installer, $python, $vc, $manifest, $cameraServer, $buildIn
 $installedVersion = (Get-Content $installedPackageFile -Raw | ConvertFrom-Json).version
 $buildInfo = Get-Content $buildInfoFile -Raw | ConvertFrom-Json
 if ($installedVersion -ne $version -or $buildInfo.version -ne $version) {
-    throw "Installed app, build metadata and installer versions are inconsistent"
+    throw "Installed application version does not match build version"
 }
 if ($env:GITHUB_SHA -and $buildInfo.source_sha -ne $env:GITHUB_SHA) {
-    throw "Installer contains source provenance from a different commit"
+    throw "Installed application source SHA differs from build commit"
 }
 $vcSignature=Get-AuthenticodeSignature -FilePath $vc
 if ($vcSignature.Status -ne 'Valid' -or $vcSignature.SignerCertificate.Subject -notmatch 'Microsoft') {
