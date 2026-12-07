@@ -248,7 +248,7 @@ async function renderVoucherAdmin(){
  $('#importVoucherCsv').onclick=async()=>{const btn=$('#importVoucherCsv'),file=$('#voucherCsvFile').files[0];if(!file){status.textContent='Pilih file CSV terlebih dahulu.';return;}try{btn.disabled=true;btn.textContent='Mengimpor…';const csv=await file.text();const vouchers=parseCsv(csv);const result=await api('/api/vouchers/import',{method:'POST',body:JSON.stringify({vouchers})});status.textContent=`Import selesai: ${result.imported} voucher berhasil, ${result.skipped?.length||0} baris dilewati.`+(result.skipped?.length?' Detail: '+result.skipped.slice(0,8).map(x=>`baris ${x.row} ${x.code||''}: ${x.reason}`).join(' | '):'');await load();}catch(e){status.textContent='Gagal import CSV: '+e.message;}finally{btn.disabled=false;btn.textContent='IMPORT VOUCHER CSV';}};
  await load();
 }
-async function renderPaymentSettings(){
+async function renderPaymentSettings(includePricing=false){
  const pageGeneration=navigationGeneration;
  const current=await api('/api/qris/status').catch(()=>({configured:false}));
  if(pageGeneration!==navigationGeneration)return;
@@ -288,6 +288,12 @@ async function renderPaymentSettings(){
   }catch(e){$('#dokuGatewayStatus').textContent='Gagal menyimpan: '+e.message;}
   finally{button.disabled=false;}
 };
+
+ // Harga & Diskon must only be visible inside the dedicated Harga page.
+ if(!includePricing){
+   const pricing=$('#savePaymentPricing')?.closest('.panel');
+   if(pricing)pricing.remove();
+ }
 
 }
 function renderForm(page){let fields=schemas[page]||[];return `<div class="panel"><div class="eyebrow2">KACA.ID / ${page.toUpperCase()}</div><h3>${titles[page]}</h3><p class="muted">${descriptions[page]}</p><div class="form-grid">${fields.map(([label,key,def,type])=>{let value=settings[key]??def;return `<div class="field"><label>${label}</label>${type==='select'?`<select data-key="${key}">${selectOptions(key).map(v=>`<option value="${v}" ${String(value)===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-key="${key}" value="${String(value).replaceAll('"','&quot;')}" ${(['accentColor','boothButtonColor'].includes(key)?'type="color"':(['boothButtonOpacity','boothButtonScale'].includes(key)?'type="number" min="10" max="140" step="1"':''))}>`}</div>`}).join('')}</div><div class="actions"><button class="btn" id="save">Simpan Pengaturan</button><button class="btn secondary" id="reset">Reset Form</button></div></div>`}
@@ -776,7 +782,7 @@ async function renderSessionSettings(){
 async function renderPriceSettings(){
   // Reuse the existing tested pricing handlers without moving or replacing
   // DOKU/Midtrans configuration, voucher controls, and QRIS credentials.
-  await renderPaymentSettings();
+  await renderPaymentSettings(true);
   const root=$('#content');
   const pricing=[...root.querySelectorAll('.panel')].find(panel=>panel.querySelector('#savePaymentPricing'));
   if(!pricing)throw new Error('Panel harga tidak ditemukan pada pengaturan pembayaran.');
