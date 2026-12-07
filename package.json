@@ -1,6 +1,6 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.96",
+  "version": "0.9.97",
   "description": "KACA.ID publish preparation - customer-clean assets, offline signed license and results skip",
   "main": "main.js",
   "scripts": {
