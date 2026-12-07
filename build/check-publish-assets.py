@@ -19,6 +19,6 @@ agent=(root/'cloud_control/agent.js').read_text('utf8')
 assert 'config.required=true;' in agent
 assert "DEFAULT_CLOUD_ORIGIN='https://kacastudio.id'" in agent
 pkg=json.loads((root/'package.json').read_text())
-assert __import__('re').fullmatch(r'0[.]9[.]106-build[.][0-9]+', pkg['version']), 'Unexpected build version'
+assert __import__('re').fullmatch(r'0[.]9[.]107-build[.][0-9]+', pkg['version']), 'Unexpected build version'
 assert all('dashboard-background.mp4' not in f or f.startswith('!') for f in pkg['build']['files'])
 print('[PASS] No promo video/frames, desktop license gate, offline agent, skip loading, cloud origin.')
