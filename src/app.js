@@ -762,6 +762,123 @@ async function renderSessionSettings(){
  $('#saveSessionSettings').onclick=async()=>{settings.retakeEnabled=$('#retakeEnabled').checked;settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));settings.exitSessionPin=$('#exitSessionPin').value.trim();settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
 }
 
+
+async function renderPriceSettings(){
+  // Reuse the existing tested pricing handlers without moving or replacing
+  // DOKU/Midtrans configuration, voucher controls, and QRIS credentials.
+  await renderPaymentSettings();
+  const root=$('#content');
+  const pricing=[...root.querySelectorAll('.panel')].find(panel=>panel.querySelector('#savePaymentPricing'));
+  if(!pricing)throw new Error('Panel harga tidak ditemukan pada pengaturan pembayaran.');
+  root.replaceChildren(pricing);
+  const panel=document.createElement('section');
+  panel.className='panel';
+  panel.innerHTML='<div class="eyebrow2">KACA.ID / TAMBAH CETAK</div><h3>Harga Tambah Cetak</h3><p class="muted">Tarif berlaku per lembar tambahan, terpisah dari harga sesi dan diskon. Untuk tambah cetak berbayar, operator dapat memverifikasi Cash dengan PIN atau pelanggan membayar QRIS dinamis yang harus dikonfirmasi gateway.</p><div class="form-grid"><div class="field"><label>Harga per lembar (Rp)</label><input id="additionalPrintPrice" type="number" min="0" max="50000000" step="1"></div></div><div class="actions"><button type="button" class="btn" id="saveAdditionalPrintPrice">Simpan Harga Tambah Cetak</button></div><div class="notice" id="additionalPrintPriceNotice">Harga Rp0 berarti tambah cetak gratis.</div>';
+  root.append(panel);
+  const input=panel.querySelector('#additionalPrintPrice');
+  input.value=String(Math.max(0,Number(settings.additionalPrintPrice)||0));
+  panel.querySelector('#saveAdditionalPrintPrice').onclick=async()=>{
+    const amount=Number(input.value);
+    if(!Number.isSafeInteger(amount)||amount<0||amount>50000000){
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga harus angka bulat Rp0–Rp50.000.000.';
+      return;
+    }
+    settings.additionalPrintPrice=amount;
+    try{
+      await saveScopedSettings();
+      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount})});
+      if(!response.ok)throw Error('Konfigurasi backend tidak tersimpan.');
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga per lembar tersimpan: Rp '+amount.toLocaleString('id-ID');
+    }catch(err){
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Pengaturan lokal tersimpan, tetapi gateway cetak perlu disinkronkan: '+err.message;
+    }
+  };
+}
+
+async function renderWindowsAnalytics(){
+  const root=$('#content');
+  root.innerHTML='<section class="panel"><div class="eyebrow2">KACA.ID / LAPORAN STUDIO</div><h3>Analisa Kunjungan & Transaksi</h3><p class="muted">Data bersumber dari hasil sesi lokal. Jumlah kunjungan berarti sesi selesai, bukan pengunjung unik. QRIS hanya dianggap diterima jika statusnya terverifikasi. Cetak tambahan dihitung terpisah.</p><div class="form-grid"><div class="field"><label>Periode</label><select id="analyticsPeriod"><option value="today">Hari Ini</option><option value="week">7 Hari</option><option value="month">30 Hari</option><option value="all">Akumulatif</option><option value="custom">Tanggal Pilihan</option></select></div><div class="field"><label>Dari Tanggal</label><input type="date" id="analyticsStart"></div><div class="field"><label>Sampai Tanggal</label><input type="date" id="analyticsEnd"></div></div><div class="actions"><button type="button" class="btn" id="analyticsRefresh">Tampilkan Rekap</button><button type="button" class="btn secondary" id="analyticsExportCsv" disabled>Unduh Excel CSV</button></div><div id="analyticsStatus" class="notice">Memuat data...</div><div id="analyticsMetrics" class="kaca-analytics-metrics"></div><div class="tablewrap" style="overflow:auto"><table class="table" style="width:100%"><thead><tr><th>Tanggal</th><th>Sesi</th><th>Voucher</th><th>QRIS terverifikasi</th><th>Cash tambah cetak</th><th>QRIS tambah cetak</th><th>Total tercatat</th></tr></thead><tbody id="analyticsRows"></tbody></table></div></section>';
+  const $a=id=>root.querySelector('#'+id);
+  const current=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  $a('analyticsStart').value=current;
+  $a('analyticsEnd').value=current;
+  let report=[];
+  const csvCell=value=>{
+    const str=String(value??'');
+    return '"'+( /^[=+@\-\t\r]/.test(str)? "'"+str : str ).replace(/"/g,'""')+'"';
+  };
+  const printMoney=v=>'Rp '+Number(v||0).toLocaleString('id-ID');
+  const refresh=async()=>{
+    try{
+      const response=await api('/api/sessions');
+      if(!response?.ok||!Array.isArray(response.sessions))throw Error('Daftar sesi lokal tidak tersedia.');
+      const extra=await window.kaca.readExtraPrintRecords();
+      const period=$a('analyticsPeriod').value;
+      const end=current;
+      const begin=period==='today'?end:period==='week'?new Date(Date.parse(end+'T00:00:00Z')-6*86400000).toISOString().slice(0,10):period==='month'?new Date(Date.parse(end+'T00:00:00Z')-29*86400000).toISOString().slice(0,10):'';
+      const from=period==='custom'?$a('analyticsStart').value:begin;
+      const to=period==='custom'?$a('analyticsEnd').value:period==='all'?'':end;
+      if(period==='custom'&&(!from||!to||from>to))throw Error('Rentang tanggal tidak valid.');
+      const rows=new Map();
+      const row=day=>{
+        if(!rows.has(day))rows.set(day,{day,sessions:0,voucher:0,qris:0,cash:0,printQris:0,verifiedSession:0,estimates:0,printCopies:0});
+        return rows.get(day);
+      };
+      const include=day=>!!day&&(!from||day>=from)&&(!to||day<=to);
+      for(const session of response.sessions){
+        const day=String(session.finished_at||session.created_at||'').slice(0,10);
+        if(!include(day))continue;
+        const r=row(day);r.sessions++;
+        const method=String(session.payment_method||'').toLowerCase();
+        const verified=session.payment_verification==='success'||session.verified_paid===true||session.verified_paid===1;
+        const total=Number(session.payment_amount_idr??session.amount_idr??0)||0;
+        if(method==='voucher'||session.voucher_code)r.voucher++;
+        if(verified&&method.startsWith('qris')){r.qris++;r.verifiedSession+=Math.max(0,total);}
+        else if(total>0&&!verified)r.estimates+=Math.max(0,total);
+      }
+      for(const record of (Array.isArray(extra)?extra:[])){
+        const day=String(record.paid_at||'').slice(0,10);
+        if(!include(day)||record.status!=='submitted')continue;
+        const r=row(day);r.printCopies+=Number(record.copies)||0;
+        if(record.method==='cash')r.cash+=Number(record.amount)||0;
+        else if(record.method==='qris')r.printQris+=Number(record.amount)||0;
+      }
+      report=[...rows.values()].sort((a,b)=>b.day.localeCompare(a.day));
+      const totals=report.reduce((acc,r)=>{
+        for(const field of ['sessions','voucher','qris','cash','printQris','verifiedSession','estimates','printCopies'])acc[field]=(acc[field]||0)+r[field];
+        return acc;
+      },{});
+      $a('analyticsMetrics').innerHTML=[
+        ['Sesi / Kunjungan',totals.sessions||0],
+        ['Pembayaran QRIS sesi',totals.qris||0],
+        ['Voucher digunakan',totals.voucher||0],
+        ['Pendapatan sesi terverifikasi',printMoney(totals.verifiedSession)],
+        ['Tambah cetak terlapor',printMoney((totals.cash||0)+(totals.printQris||0))],
+        ['Estimasi belum terverifikasi',printMoney(totals.estimates)]
+      ].map(([label,val])=>'<div class="panel"><small>'+esc(label)+'</small><h3>'+esc(val)+'</h3></div>').join('');
+      $a('analyticsRows').innerHTML=report.map(r=>'<tr><td>'+esc(r.day)+'</td><td>'+r.sessions+'</td><td>'+r.voucher+'</td><td>'+r.qris+'</td><td>'+printMoney(r.cash)+'</td><td>'+printMoney(r.printQris)+'</td><td>'+printMoney(r.verifiedSession+r.cash+r.printQris)+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada data pada periode ini.</td></tr>';
+      $a('analyticsStatus').textContent='Rekap berdasarkan manifest sesi selesai dan catatan tambah cetak lokal. Periode: '+(from||'Awal')+' sampai '+(to||'Sekarang')+'. Pembayaran cash adalah konfirmasi operator; status dikirim ke printer bukan bukti cetak fisik selesai.';
+      $a('analyticsExportCsv').disabled=false;
+    }catch(e){$a('analyticsStatus').textContent='Gagal memuat rekap: '+e.message;$a('analyticsExportCsv').disabled=true;}
+  };
+  $a('analyticsRefresh').onclick=refresh;
+  $a('analyticsPeriod').onchange=()=>{
+    const custom=$a('analyticsPeriod').value==='custom';
+    $a('analyticsStart').disabled=!custom;$a('analyticsEnd').disabled=!custom;
+    void refresh();
+  };
+  $a('analyticsExportCsv').onclick=()=>{
+    const columns=['tanggal','sesi','voucher','qris_sesi_terverifikasi','pendapatan_sesi_terverifikasi_rp','pendapatan_tambah_cetak_cash_rp','pendapatan_tambah_cetak_qris_rp','total_tercatat_rp','estimasi_belum_terverifikasi_rp','lembar_tambah_cetak'];
+    const rows=[columns,...report.map(r=>[r.day,r.sessions,r.voucher,r.qris,r.verifiedSession,r.cash,r.printQris,r.verifiedSession+r.cash+r.printQris,r.estimates,r.printCopies])];
+    const csv='\ufeff'+rows.map(cols=>cols.map(csvCell).join(';')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='KACA-ID-Analisa-'+current+'.csv';
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  $a('analyticsPeriod').onchange();
+}
+
 async function renderVideoCapture(){
  const root=$('#content');
  root.className='photo-session-content video-session-content';
