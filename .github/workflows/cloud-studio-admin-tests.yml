@@ -85,9 +85,9 @@ jobs:
               cloud=root/'cloud_control'
               cloud.mkdir(parents=True)
               (cloud/'server.py').write_text(
-                'from . import security_auth as mfa_tools\\n'
-                'from cloud_control.web_gallery import attach_gallery\\n'
-                'KACA_STUDIO_PRODUCTION_EXTENSION_V1 = True\\n')
+                'from . import security_auth as mfa_tools\n'
+                'from cloud_control.web_gallery import attach_gallery\n'
+                'KACA_STUDIO_PRODUCTION_EXTENSION_V1 = True\n')
               shutil.copy2('cloud_control/admin_storage.py',cloud/'admin_storage.py')
               for _ in range(2):
                   run=subprocess.run([sys.executable,str(patcher)],cwd=root,
