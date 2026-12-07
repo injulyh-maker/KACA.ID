@@ -58,7 +58,7 @@ jobs:
               assert result.count('/static/production-studio-dashboard.js')==1
               assert result.count('/static/production-studio-dashboard.css')==1
               assert result.count('KacaStudioProduction.refresh')==1
-              assert len(list(web.glob('*.bak')))==1
+              assert len(list((root/'cloud_control'/'.studio-backups').glob('*.bak')))==1
               print('Dashboard patch idempotency OK')
           PY
       - name: Existing cloud gallery regressions
