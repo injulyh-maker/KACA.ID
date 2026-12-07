@@ -63,7 +63,20 @@ async function loadAdminStorage(){
       }catch(e){notice(e.message);}
       finally{btn.disabled=false;}
     };
-    actions.append(btn);rows.append(tr);
+    const view=node('button','Lihat Riwayat','btn alt sm');view.type='button';
+    view.onclick=async()=>{
+      try{
+        const report=await api('/admin/booth-storage/'+encodeURIComponent(b.id)+'/records');
+        const records=[
+          ...report.sessions.map(x=>({date:x.finished_at||'',type:'Sesi '+(x.mode||''),id:x.session_id,detail:rp.format(x.verified_paid?x.amount_idr:0)})),
+          ...report.gallery.map(x=>({date:new Date(x.created_at*1000).toLocaleString('id-ID'),type:'Galeri Web',id:x.session_id,detail:storageSize(x.preview_bytes+x.archive_bytes+x.video_bytes)}))
+        ];
+        const txt=records.slice(0,200).map(x=>x.date+' | '+x.type+' | '+x.id+' | '+x.detail).join('\\n');
+        const windowText=report.booth+'\\n'+(txt||'Belum ada data')+'\\n'+report.note;
+        alert(windowText);
+      }catch(e){notice(e.message)}
+    };
+    actions.append(view,btn);rows.append(tr);
   }
   if(!report.booths.length){const tr=document.createElement('tr'),td=cell(tr,'Belum ada booth.');td.colSpan=5;rows.append(tr);}
   const historyRows=$('adminStorageHistory');clear(historyRows);
