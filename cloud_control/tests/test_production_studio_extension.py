@@ -72,6 +72,25 @@ class ProductionExtensionTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/production/studio/daily",
                           params={"booth_id":"booth-2"}).status_code,404)
 
+    def test_today_and_all_time_are_distinct(self):
+        url="/api/production/studio/daily"
+        today=self.client.get(url,params={
+            "booth_id":"booth-1","date_from":"2026-12-07","date_to":"2026-12-07"})
+        self.assertEqual(today.status_code,200,today.text)
+        self.assertEqual(today.json()["totals"]["visitors"],1)
+        self.assertEqual(today.json()["totals"]["revenue_idr"],0)
+        self.assertEqual(today.json()["totals"]["unverified_estimate_idr"],50000)
+        aggregate=self.client.get(url,params={"booth_id":"booth-1","scope":"all"})
+        self.assertEqual(aggregate.status_code,200,aggregate.text)
+        self.assertEqual(aggregate.json()["totals"]["visitors"],2)
+        self.assertEqual(aggregate.json()["totals"]["revenue_idr"],25000)
+        self.assertEqual(aggregate.json()["daily"],[])
+        self.assertIsNone(aggregate.json()["date_from"])
+        self.assertEqual(self.client.get(url,params={
+            "booth_id":"booth-1","scope":"all","date_from":"2026-12-07"}).status_code,400)
+        self.assertEqual(self.client.get(url,params={
+            "booth_id":"booth-2","scope":"all"}).status_code,404)
+
     def test_date_limits(self):
         endpoint="/api/production/studio/daily"
         self.assertEqual(self.client.get(endpoint,
