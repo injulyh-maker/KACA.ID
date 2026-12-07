@@ -42,7 +42,7 @@ function mountKacaSoundSettings(){
 }
 
 let baseSettings={},eventStore={activeEventId:null,events:[]};
-const eventConfigKeys=['paperSize','orientation','customWidth','customHeight','printCopies','additionalPrintEnabled','additionalPrintMaxCopies','autoPrintEnabled','printDpi','printBorderless','printerDriverPaper','frameId','frameSlots','layoutSlots','frameLayouts','driveQrEnabled','driveQrLayout','driveQrLayouts','enablePhotoMode','enableVideoMode','livePhotoEnabled','livePhotoDuration','videoQuality','videoDurationSeconds','defaultFilter','sessionMode','sessionDurationMinutes','retakeEnabled','additionalPrintPrice'];
+const eventConfigKeys=['paperSize','orientation','customWidth','customHeight','printCopies','additionalPrintEnabled','additionalPrintMaxCopies','autoPrintEnabled','printDpi','printBorderless','printerDriverPaper','frameId','frameSlots','layoutSlots','frameLayouts','driveQrEnabled','driveQrLayout','driveQrLayouts','enablePhotoMode','enableVideoMode','livePhotoEnabled','livePhotoDuration','videoQuality','videoDurationSeconds','defaultFilter','sessionMode','sessionDurationMinutes','retakeEnabled'];
 const activeEvent=()=>eventStore.events.find(e=>e.id===eventStore.activeEventId)||null;
 const effectiveSettings=()=>({...baseSettings,...(activeEvent()?.config||{})});
 const frameBelongsToCurrentEvent=f=>String(f?.event_id||'')===String(activeEvent()?.id||'');
