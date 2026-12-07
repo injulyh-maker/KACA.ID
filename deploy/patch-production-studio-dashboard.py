@@ -45,7 +45,9 @@ def main():
         raise SystemExit("RELEASE BLOCKED: HTML closing tags ambiguous")
     result = original.replace(ANCHOR, INSERT)
     result = result.replace("</head>", LINK + "\n</head>")
-    # Classic script loads after existing inline application logic.\n    result = result.replace("</body>", SCRIPT + "\\n</body>")\n    if MARKER not in JS.read_text(encoding="utf-8"):
+    # Classic script loads after existing inline application logic.
+    result = result.replace("</body>", SCRIPT + "\n</body>")
+    if MARKER not in JS.read_text(encoding="utf-8"):
         raise SystemExit("RELEASE BLOCKED: JS marker not found")
     backup = TARGET.with_name(TARGET.name + ".before-studio-" +
         datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + ".bak")
