@@ -16,6 +16,9 @@ from pydantic import BaseModel, Field
 
 GALLERY_FIELDS = ("preview", "archive", "video")
 QUOTA = 2 * 1024 * 1024 * 1024
+# This cleanup feature must never become writable merely from deploying new code.
+# Explicit server-operator opt-in requires backup verification and a maintenance window.
+PURGE_ENABLED = os.getenv("KACA_CLOUD_ENABLE_ADMIN_PURGE", "0").strip() == "1"
 
 
 class PurgeRequest(BaseModel):
@@ -68,7 +71,7 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
             booths = [dict(r) for r in db.execute("SELECT id,name FROM booths ORDER BY name,id")]
             for booth in booths:
                 booth.update(stats(db, booth["id"]))
-        return {"booths": booths, "note": "Kuota dan ukuran mengacu pada arsip galeri web serta thumbnail sesi di cloud; bukan disk lokal PC booth atau ukuran penuh SQLite."}
+        return {"booths": booths, "purge_enabled": PURGE_ENABLED, "note": "Kuota dan ukuran mengacu pada arsip galeri web serta thumbnail sesi di cloud; bukan disk lokal PC booth atau ukuran penuh SQLite."}
 
     @app.get("/api/admin/booth-storage/history")
     def history(u=Depends(admin_auth)):
@@ -96,6 +99,8 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
 
     @app.post("/api/admin/booth-storage/{booth_id}/purge")
     def purge(booth_id: str, body: PurgeRequest, u=Depends(admin_auth)):
+        if not PURGE_ENABLED:
+            raise HTTPException(503, "Pembersihan data dinonaktifkan pada server ini sampai backup dan prosedur pemulihan produksi diverifikasi.")
         if not body.delete_sessions and not body.delete_gallery:
             raise HTTPException(400, "Pilih jenis data yang akan dibersihkan.")
         with transaction() as db:
