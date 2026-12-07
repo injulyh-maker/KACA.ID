@@ -1,0 +1,25 @@
+name: Dashboard renderer recovery checks
+on:
+  pull_request:
+    paths:
+      - 'src/app.js'
+      - 'tests/dashboard_renderer_recovery_test.js'
+      - '.github/workflows/dashboard-renderer-recovery.yml'
+  push:
+    branches:
+      - fix/dashboard-renderer-recovery-20261208
+jobs:
+  renderer-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax and regression contracts
+        run: |
+          node --check src/app.js
+          node --check main.js
+          node tests/dashboard_renderer_recovery_test.js
+          node tests/dashboard_transition_recovery_contract_test.js
+          node tests/automatic_admin_ui_recovery_test.js
