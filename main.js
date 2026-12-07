@@ -208,6 +208,28 @@ function writeSettings(value){
   fs.renameSync(tmp,target);
   return true;
 }
+// Local extra-print accounting: never writes a persistent print queue.
+const extraPrintLedgerPath=()=>path.join(app.getPath('userData'),'kaca-extra-print-ledger.json');
+function readExtraPrintLedger(){
+ try{const x=JSON.parse(fs.readFileSync(extraPrintLedgerPath(),'utf8'));return Array.isArray(x)?x.slice(-20000):[];}catch{return [];}
+}
+ipcMain.handle('analytics:print-list',()=>readExtraPrintLedger());
+ipcMain.handle('analytics:print-record',(_event,entry)=>{
+ if(!entry||typeof entry!=='object'||!['cash','qris','free'].includes(entry.method))throw Error('Metode tambah cetak tidak valid.');
+ const copies=Number(entry.copies),amount=Number(entry.amount);
+ if(!Number.isSafeInteger(copies)||copies<1||copies>20||!Number.isSafeInteger(amount)||amount<0||amount>1000000000)throw Error('Nominal tambah cetak tidak valid.');
+ if(!/^[A-Za-z0-9_-]{1,80}$/.test(String(entry.session_id||'')))throw Error('ID sesi tidak valid.');
+ const records=readExtraPrintLedger();
+ const id=String(entry.payment_id||'').slice(0,120);
+ if(id&&records.some(x=>x.payment_id===id))return {ok:true,duplicate:true};
+ records.push({session_id:String(entry.session_id),method:entry.method,copies,amount,
+   payment_id:id,paid_at:new Date().toISOString(),status:'submitted'});
+ const target=extraPrintLedgerPath(),tmp=target+'.tmp';
+ fs.mkdirSync(path.dirname(target),{recursive:true});
+ fs.writeFileSync(tmp,JSON.stringify(records.slice(-20000)),'utf8');
+ fs.renameSync(tmp,target);
+ return {ok:true};
+});
 ipcMain.handle('settings:read', () => readSettings());
 ipcMain.handle('settings:write', (_e, value) => writeSettings(value));
 
