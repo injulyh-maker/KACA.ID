@@ -34,5 +34,32 @@ jobs:
         run: python -m py_compile cloud_control/production_studio_extension.py
       - name: Test production read-only API and MFA isolation
         run: python -m unittest discover -s cloud_control/tests -p 'test_production_studio_extension.py' -v
+      - name: Syntax-check additive production dashboard files
+        run: |
+          node --check cloud_control/web/production-studio-dashboard.js
+          python -m py_compile deploy/patch-production-studio-dashboard.py
+      - name: Test idempotent dashboard patch on disposable production-shaped HTML
+        run: |
+          python - <<'PY'
+          import tempfile, subprocess, shutil, pathlib
+          patcher=pathlib.Path('deploy/patch-production-studio-dashboard.py').resolve()
+          with tempfile.TemporaryDirectory() as tmp:
+              root=pathlib.Path(tmp)
+              web=root/'cloud_control'/'web'
+              web.mkdir(parents=True)
+              fixture='<html><head></head><body><section id="dashboard"><span id="metricVisitors"></span></section><section id="admin"></section><script>async function loadPage(){await loadTrend();break;}</script></body></html>'
+              (web/'cloud.html').write_text(fixture)
+              for name in ('production-studio-dashboard.js','production-studio-dashboard.css'):
+                  shutil.copy2(pathlib.Path('cloud_control/web')/name, web/name)
+              for _ in range(2):
+                  p=subprocess.run(['python',str(patcher)],cwd=root,text=True,capture_output=True)
+                  assert p.returncode==0,(p.stdout,p.stderr)
+              result=(web/'cloud.html').read_text()
+              assert result.count('/static/production-studio-dashboard.js')==1
+              assert result.count('/static/production-studio-dashboard.css')==1
+              assert result.count('KacaStudioProduction.refresh')==1
+              assert len(list((root/'cloud_control'/'.studio-backups').glob('*.bak')))==1
+              print('Dashboard patch idempotency OK')
+          PY
       - name: Existing cloud gallery regressions
         run: python -m unittest discover -s cloud_control/tests -p 'test_gallery_storage.py' -v

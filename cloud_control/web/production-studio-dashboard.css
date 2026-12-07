@@ -1,0 +1,13 @@
+/* Scoped only to optional per-studio production reporting widgets. */
+.kaca-production-panel { margin-top: 20px; }
+.kaca-production-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:16px 0; }
+.kaca-production-controls label { display:flex; flex-direction:column; gap:6px; flex:1 1 170px; font-size:13px; }
+.kaca-production-controls select, .kaca-production-controls input { background:#142641; color:#f3f8ff; border:1px solid #456080; border-radius:8px; padding:10px; width:100%; min-height:40px; box-sizing:border-box; color-scheme:dark; }
+.kaca-production-controls button { margin-bottom:0; min-height:40px; }
+.kaca-production-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:16px 0; }
+.kaca-production-metric { border:1px solid #405a7d; border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.kaca-production-metric small { opacity:.75; }
+.kaca-production-metric strong { overflow-wrap:anywhere; font-size:18px; }
+#kaca-prod-records { margin-top:18px; }
+#kaca-prod-records h4 { margin-top:16px; }
+#kaca-prod-records .tablewrap { max-height:300px; overflow:auto; }
