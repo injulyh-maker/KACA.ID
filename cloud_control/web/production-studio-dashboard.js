@@ -54,15 +54,15 @@
     if (!dashboard) return null;
     root = elt('section', null, 'card section kaca-production-panel');
     root.id = ID;
-    const title = elt('h2','Analitik Pendapatan per Studio','section-title');
-    const note = elt('p','Pilih studio untuk melihat jumlah sesi, pendapatan terverifikasi dan estimasi yang belum dibayar. Semua data difilter per studio dan tanggal.','muted');
+    const title = elt('h2','Analitik Harian per Studio','section-title');
+    const note = elt('p','Kartu utama di atas selalu menunjukkan hasil HARI INI untuk studio terpilih. Gunakan rentang tanggal di bawah untuk melihat rekap periode atau histori harian.','muted');
     const controls = elt('div',null,'kaca-production-controls');
     const boothLabel = elt('label','Studio');
     const booth = elt('select'); booth.id='kaca-prod-booth';
     booth.setAttribute('aria-label','Pilih studio laporan');
     boothLabel.append(booth);
     const startLabel = elt('label','Dari tanggal');
-    const start = elt('input');start.type='date';start.id='kaca-prod-start';start.value=minusDays(localDay(),29);
+    const start = elt('input');start.type='date';start.id='kaca-prod-start';start.value=localDay();
     startLabel.append(start);
     const endLabel = elt('label','Sampai tanggal');
     const end = elt('input');end.type='date';end.id='kaca-prod-end';end.value=localDay();
@@ -101,9 +101,9 @@
       const summary=id('kaca-prod-summary');
       summary.replaceChildren();
       [
-        ['Jumlah sesi',amount(d.totals.visitors)],
-        ['Pendapatan terverifikasi',rp(d.totals.revenue_idr)],
-        ['Estimasi belum terverifikasi',rp(d.totals.unverified_estimate_idr)]
+        ['Sesi pada periode pilihan',amount(d.totals.visitors)],
+        ['Pendapatan terverifikasi pada periode pilihan',rp(d.totals.revenue_idr)],
+        ['Estimasi belum terverifikasi pada periode pilihan',rp(d.totals.unverified_estimate_idr)]
       ].forEach(([label,value]) => {
         const box=elt('div',null,'kaca-production-metric');
         box.append(elt('small',label),elt('strong',value));
@@ -117,13 +117,29 @@
           .forEach(v=>cell(tr,v));
         tbody.append(tr);
       });
-      // Make the existing headline cards display the chosen booth, not mixed totals.
+      // The headline dashboard is always a TODAY snapshot, never a 30-day
+      // total. The date-filtered period totals remain in the lower panel.
+      // Always request today separately so changing historical date filters
+      // cannot silently turn today's KPI into lifetime or range figures.
+      const today=localDay();
+      const td=(start===today && end===today) ? d :
+        await request('/production/studio/daily?'+new URLSearchParams({
+          booth_id:selected,date_from:today,date_to:today
+        }).toString());
       const visitors=id('metricVisitors'),revenue=id('metricRevenue'),estimate=id('metricEstimate');
-      if (visitors) visitors.textContent=amount(d.totals.visitors);
-      if (revenue) revenue.textContent=rp(d.totals.revenue_idr);
-      if (estimate) estimate.textContent=rp(d.totals.unverified_estimate_idr);
-      status.textContent='Studio: '+d.booth_name+' | '+d.date_from+' sampai '+d.date_to+
-        ' | Sesi dihitung, bukan pengunjung unik.';
+      if (visitors) visitors.textContent=amount(td.totals.visitors);
+      if (revenue) revenue.textContent=rp(td.totals.revenue_idr);
+      if (estimate) estimate.textContent=rp(td.totals.unverified_estimate_idr);
+      for (const [element,label] of [
+        ['metricVisitors','Sesi hari ini'],
+        ['metricRevenue','Pendapatan terverifikasi hari ini'],
+        ['metricEstimate','Estimasi belum terverifikasi hari ini']
+      ]) {
+        const labelElement=id(element)?.closest('.card')?.querySelector('.statlabel');
+        if (labelElement) labelElement.textContent=label;
+      }
+      status.textContent='Studio: '+d.booth_name+' | Rekap '+d.date_from+' sampai '+d.date_to+
+        ' | Kartu utama: hari ini ('+today+'). Setiap sesi bukan pengunjung unik.';
       const trend=id('trendBooth');
       if (trend && [...trend.options].some(o=>o.value===selected)) {
         trend.value=selected;
