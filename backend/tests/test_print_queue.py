@@ -48,7 +48,14 @@ class PrintQueueTests(unittest.TestCase):
             self.assertTrue(self.queue.process_once())
             self.assertFalse(self.queue.process_once())
             self.assertEqual(urlopen.call_count, 1)
-        self.assertEqual(self.queue.list()[0]['status'], 'submitted')
+        # Completed print work must disappear from the operator history,
+        # while the hidden row remains for deduplication on restart.
+        self.assertEqual(self.queue.list(), [])
+        with self.queue._connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM print_jobs WHERE status='submitted'").fetchone()[0], 1)
+        restarted=PrintQueue(self.db)
+        self.assertEqual(restarted.enqueue('session-012345',self.settings)['status'],'submitted')
+        self.assertIsNone(restarted.claim())
 
     def test_409_retries_before_spooling(self):
         import urllib.error
