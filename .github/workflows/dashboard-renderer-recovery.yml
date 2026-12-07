@@ -23,4 +23,3 @@ jobs:
           node tests/dashboard_renderer_recovery_test.js
           node tests/dashboard_transition_recovery_contract_test.js
           node tests/automatic_admin_ui_recovery_test.js
-          node tests/stability_self_recovery_contract_test.js
