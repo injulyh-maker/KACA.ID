@@ -105,106 +105,111 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
             raise HTTPException(503, "Pembersihan data dinonaktifkan pada server ini sampai backup dan prosedur pemulihan produksi diverifikasi.")
         if not body.delete_sessions and not body.delete_gallery:
             raise HTTPException(400, "Pilih jenis data yang akan dibersihkan.")
-        with transaction() as db:
-            booth = existing_booth(db, booth_id)
-            # Do not invalidate a customer's active share link during a booth session.
-            last_seen=db.execute("SELECT last_seen FROM booths WHERE id=?",(booth_id,)).fetchone()[0]
-            if last_seen > unix()-90:
-                raise HTTPException(409,"Booth masih online. Putuskan sinkronisasi booth sebelum membersihkan data.")
-            if body.confirm_name != booth["name"]:
-                raise HTTPException(400, "Nama konfirmasi tidak cocok. Tidak ada data yang dihapus.")
+        moved = []
+        reference = None
+        try:
+            with transaction() as db:
+                booth = existing_booth(db, booth_id)
+                # Do not invalidate a customer's active share link during a booth session.
+                last_seen=db.execute("SELECT last_seen FROM booths WHERE id=?",(booth_id,)).fetchone()[0]
+                if last_seen > unix()-90:
+                    raise HTTPException(409,"Booth masih online. Putuskan sinkronisasi booth sebelum membersihkan data.")
+                if body.confirm_name != booth["name"]:
+                    raise HTTPException(400, "Nama konfirmasi tidak cocok. Tidak ada data yang dihapus.")
 
-            # Keep the database transaction locked across snapshot and deletion.
-            sessions = []
-            gallery = []
-            if body.delete_sessions:
-                for row in db.execute("SELECT * FROM sessions WHERE booth_id=?", (booth_id,)):
-                    entry = dict(row)
-                    if entry.get("thumb_jpeg") is not None:
-                        entry["thumb_jpeg"] = base64.b64encode(entry["thumb_jpeg"]).decode("ascii")
-                    sessions.append(entry)
-            if body.delete_gallery:
-                gallery = [dict(r) for r in db.execute(
-                    "SELECT * FROM gallery_sessions WHERE booth_id=?", (booth_id,))]
-            # Refuse a cleanup if there is insufficient room for a private
-            # recoverable export. Gallery media move on the same filesystem.
-            snapshot_size = sum(
-                len(row.get("thumb_jpeg") or "") + 1024
-                for row in sessions
-            ) + 4096 * len(gallery)
-            free_bytes = shutil.disk_usage(backups).free
-            if free_bytes < max(512 * 1024 * 1024, snapshot_size * 3):
-                raise HTTPException(
-                    507, "Ruang disk tidak cukup untuk arsip pemulihan. Pembersihan dibatalkan.")
-            reference = uuid.uuid4().hex
-            archive = backups / (reference + ".json")
-            archive_tmp = backups / (reference + ".tmp")
-            payload = {"id": reference, "booth": booth, "created_at": unix(),
-                       "sessions": sessions, "gallery_sessions": gallery}
-            # Verify every source path before touching database rows.
-            booth_directory = (media / booth_id).resolve()
-            expected_paths = []
-            if gallery:
-                for row in gallery:
-                    for kind in GALLERY_FIELDS:
-                        name = row.get(kind + "_path")
-                        if not name:
-                            continue
-                        source = (media / name).resolve()
-                        if (source.parent != booth_directory or
-                                not source.is_file() or source.is_symlink()):
-                            raise HTTPException(
-                                409, "Referensi media hilang atau tidak aman. Tidak ada data yang dibersihkan.")
-                        expected_paths.append(source)
-            # Multiple records referencing the same file are processed once.
-            expected_paths = list(dict.fromkeys(expected_paths))
-            recovery_media = (backups / (reference + "-media")).resolve()
-            moved = []
-            try:
-                with archive_tmp.open("x", encoding="utf-8") as out:
-                    os.chmod(archive_tmp, 0o600)
-                    json.dump(payload, out, ensure_ascii=False)
-                    out.flush()
-                    os.fsync(out.fileno())
-                os.replace(archive_tmp, archive)
-                if expected_paths:
-                    recovery_media.mkdir(mode=0o700, exist_ok=False)
-                    os.chmod(recovery_media, 0o700)
-                for source in expected_paths:
-                    target = recovery_media / source.name
-                    if target.exists():
-                        raise HTTPException(409, "Nama file arsip bertabrakan.")
-                    os.replace(source, target)
-                    moved.append((source, target))
-                # Only delete DB records after ALL media are safely quarantined.
+                # Keep the database transaction locked across snapshot and deletion.
+                sessions = []
+                gallery = []
                 if body.delete_sessions:
-                    db.execute("DELETE FROM sessions WHERE booth_id=?", (booth_id,))
+                    for row in db.execute("SELECT * FROM sessions WHERE booth_id=?", (booth_id,)):
+                        entry = dict(row)
+                        if entry.get("thumb_jpeg") is not None:
+                            entry["thumb_jpeg"] = base64.b64encode(entry["thumb_jpeg"]).decode("ascii")
+                        sessions.append(entry)
                 if body.delete_gallery:
-                    db.execute("DELETE FROM gallery_sessions WHERE booth_id=?", (booth_id,))
-                db.execute("""INSERT INTO booth_data_purges
-                  (id,booth_id,booth_name,actor,created_at,sessions_deleted,
-                   gallery_deleted,media_files_deleted,media_files_failed,export_file)
-                  VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                   (reference,booth_id,booth["name"],u["id"],unix(),
-                    len(sessions),len(gallery),len(moved),0,archive.name))
-                audit(db, u["id"], "admin.booth_data_purge", booth_id,
-                      "export=" + reference + "; sessions=" + str(len(sessions)) +
-                      "; gallery=" + str(len(gallery)))
-            except Exception:
-                archive_tmp.unlink(missing_ok=True)
-                # Move media back if ANY part of DB commit preparation fails.
-                rollback_errors = []
-                for original, staged in reversed(moved):
-                    try:
-                        os.replace(staged, original)
-                    except OSError as exc:
-                        rollback_errors.append(str(exc))
-                if rollback_errors:
+                    gallery = [dict(r) for r in db.execute(
+                        "SELECT * FROM gallery_sessions WHERE booth_id=?", (booth_id,))]
+                # Refuse a cleanup if there is insufficient room for a private
+                # recoverable export. Gallery media move on the same filesystem.
+                snapshot_size = sum(
+                    len(row.get("thumb_jpeg") or "") + 1024
+                    for row in sessions
+                ) + 4096 * len(gallery)
+                free_bytes = shutil.disk_usage(backups).free
+                if free_bytes < max(512 * 1024 * 1024, snapshot_size * 3):
                     raise HTTPException(
-                        500, "Pemulihan otomatis media gagal. Hubungi administrator; arsip "
-                             + reference + " disimpan untuk pemulihan manual.")
-                # Persist snapshot as recovery evidence; DB transaction will roll back.
-                raise
+                        507, "Ruang disk tidak cukup untuk arsip pemulihan. Pembersihan dibatalkan.")
+                reference = uuid.uuid4().hex
+                archive = backups / (reference + ".json")
+                archive_tmp = backups / (reference + ".tmp")
+                payload = {"id": reference, "booth": booth, "created_at": unix(),
+                           "sessions": sessions, "gallery_sessions": gallery}
+                # Verify every source path before touching database rows.
+                booth_directory = (media / booth_id).resolve()
+                expected_paths = []
+                if gallery:
+                    for row in gallery:
+                        for kind in GALLERY_FIELDS:
+                            name = row.get(kind + "_path")
+                            if not name:
+                                continue
+                            source = (media / name).resolve()
+                            if (source.parent != booth_directory or
+                                    not source.is_file() or source.is_symlink()):
+                                raise HTTPException(
+                                    409, "Referensi media hilang atau tidak aman. Tidak ada data yang dibersihkan.")
+                            expected_paths.append(source)
+                # Multiple records referencing the same file are processed once.
+                expected_paths = list(dict.fromkeys(expected_paths))
+                recovery_media = (backups / (reference + "-media")).resolve()
+                moved = []
+                try:
+                    with archive_tmp.open("x", encoding="utf-8") as out:
+                        os.chmod(archive_tmp, 0o600)
+                        json.dump(payload, out, ensure_ascii=False)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    os.replace(archive_tmp, archive)
+                    if expected_paths:
+                        recovery_media.mkdir(mode=0o700, exist_ok=False)
+                        os.chmod(recovery_media, 0o700)
+                    for source in expected_paths:
+                        target = recovery_media / source.name
+                        if target.exists():
+                            raise HTTPException(409, "Nama file arsip bertabrakan.")
+                        os.replace(source, target)
+                        moved.append((source, target))
+                    # Only delete DB records after ALL media are safely quarantined.
+                    if body.delete_sessions:
+                        db.execute("DELETE FROM sessions WHERE booth_id=?", (booth_id,))
+                    if body.delete_gallery:
+                        db.execute("DELETE FROM gallery_sessions WHERE booth_id=?", (booth_id,))
+                    db.execute("""INSERT INTO booth_data_purges
+                      (id,booth_id,booth_name,actor,created_at,sessions_deleted,
+                       gallery_deleted,media_files_deleted,media_files_failed,export_file)
+                      VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                       (reference,booth_id,booth["name"],u["id"],unix(),
+                        len(sessions),len(gallery),len(moved),0,archive.name))
+                    audit(db, u["id"], "admin.booth_data_purge", booth_id,
+                          "export=" + reference + "; sessions=" + str(len(sessions)) +
+                          "; gallery=" + str(len(gallery)))
+                except Exception:
+                    archive_tmp.unlink(missing_ok=True)
+                    raise
+        except Exception:
+            # Also covers SQLite COMMIT errors thrown while leaving the
+            # transaction context, not only failures inside its body.
+            rollback_errors = []
+            for original, staged in reversed(moved):
+                try:
+                    os.replace(staged, original)
+                except OSError as exc:
+                    rollback_errors.append(str(exc))
+            if rollback_errors:
+                raise HTTPException(
+                    500, "Pemulihan otomatis media gagal. Arsip " +
+                         str(reference) + " tersimpan untuk penanganan manual.")
+            raise
         return {"ok": True, "export_id": reference, "sessions_deleted": len(sessions),
                 "gallery_deleted": len(gallery), "media_files_deleted": len(moved),
                 "media_files_failed": 0,
