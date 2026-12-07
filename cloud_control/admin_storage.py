@@ -9,6 +9,7 @@ import json
 import os
 import uuid
 import re
+import shutil
 from pathlib import Path
 
 from fastapi import Depends, HTTPException
@@ -18,7 +19,8 @@ GALLERY_FIELDS = ("preview", "archive", "video")
 QUOTA = 2 * 1024 * 1024 * 1024
 # This cleanup feature must never become writable merely from deploying new code.
 # Explicit server-operator opt-in requires backup verification and a maintenance window.
-PURGE_ENABLED = os.getenv("KACA_CLOUD_ENABLE_ADMIN_PURGE", "0").strip() == "1"
+PURGE_ENABLED = (os.getenv("KACA_CLOUD_ENABLE_ADMIN_PURGE", "0").strip() == "1"
+                 and os.getenv("KACA_CLOUD_ADMIN_PURGE_BACKUP_VERIFIED", "0").strip() == "1")
 
 
 class PurgeRequest(BaseModel):
@@ -124,6 +126,16 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
             if body.delete_gallery:
                 gallery = [dict(r) for r in db.execute(
                     "SELECT * FROM gallery_sessions WHERE booth_id=?", (booth_id,))]
+            # Refuse a cleanup if there is insufficient room for a private
+            # recoverable export. Gallery media move on the same filesystem.
+            snapshot_size = sum(
+                len(row.get("thumb_jpeg") or "") + 1024
+                for row in sessions
+            ) + 4096 * len(gallery)
+            free_bytes = shutil.disk_usage(backups).free
+            if free_bytes < max(512 * 1024 * 1024, snapshot_size * 3):
+                raise HTTPException(
+                    507, "Ruang disk tidak cukup untuk arsip pemulihan. Pembersihan dibatalkan.")
             reference = uuid.uuid4().hex
             archive = backups / (reference + ".json")
             archive_tmp = backups / (reference + ".tmp")
