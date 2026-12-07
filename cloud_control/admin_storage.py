@@ -141,6 +141,25 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
             archive_tmp = backups / (reference + ".tmp")
             payload = {"id": reference, "booth": booth, "created_at": unix(),
                        "sessions": sessions, "gallery_sessions": gallery}
+            # Verify every source path before touching database rows.
+            booth_directory = (media / booth_id).resolve()
+            expected_paths = []
+            if gallery:
+                for row in gallery:
+                    for kind in GALLERY_FIELDS:
+                        name = row.get(kind + "_path")
+                        if not name:
+                            continue
+                        source = (media / name).resolve()
+                        if (source.parent != booth_directory or
+                                not source.is_file() or source.is_symlink()):
+                            raise HTTPException(
+                                409, "Referensi media hilang atau tidak aman. Tidak ada data yang dibersihkan.")
+                        expected_paths.append(source)
+            # Multiple records referencing the same file are processed once.
+            expected_paths = list(dict.fromkeys(expected_paths))
+            recovery_media = (backups / (reference + "-media")).resolve()
+            moved = []
             try:
                 with archive_tmp.open("x", encoding="utf-8") as out:
                     os.chmod(archive_tmp, 0o600)
@@ -148,54 +167,46 @@ def attach_admin_storage(app, *, data, transaction, closing_sql, admin_auth, aud
                     out.flush()
                     os.fsync(out.fileno())
                 os.replace(archive_tmp, archive)
+                if expected_paths:
+                    recovery_media.mkdir(mode=0o700, exist_ok=False)
+                    os.chmod(recovery_media, 0o700)
+                for source in expected_paths:
+                    target = recovery_media / source.name
+                    if target.exists():
+                        raise HTTPException(409, "Nama file arsip bertabrakan.")
+                    os.replace(source, target)
+                    moved.append((source, target))
+                # Only delete DB records after ALL media are safely quarantined.
                 if body.delete_sessions:
                     db.execute("DELETE FROM sessions WHERE booth_id=?", (booth_id,))
                 if body.delete_gallery:
                     db.execute("DELETE FROM gallery_sessions WHERE booth_id=?", (booth_id,))
                 db.execute("""INSERT INTO booth_data_purges
                   (id,booth_id,booth_name,actor,created_at,sessions_deleted,
-                   gallery_deleted,export_file) VALUES(?,?,?,?,?,?,?,?)""",
+                   gallery_deleted,media_files_deleted,media_files_failed,export_file)
+                  VALUES(?,?,?,?,?,?,?,?,?,?)""",
                    (reference,booth_id,booth["name"],u["id"],unix(),
-                    len(sessions),len(gallery),archive.name))
+                    len(sessions),len(gallery),len(moved),0,archive.name))
                 audit(db, u["id"], "admin.booth_data_purge", booth_id,
                       "export=" + reference + "; sessions=" + str(len(sessions)) +
                       "; gallery=" + str(len(gallery)))
             except Exception:
                 archive_tmp.unlink(missing_ok=True)
-                # Database rollback is automatic; leave any exported snapshot as recovery evidence.
+                # Move media back if ANY part of DB commit preparation fails.
+                rollback_errors = []
+                for original, staged in reversed(moved):
+                    try:
+                        os.replace(staged, original)
+                    except OSError as exc:
+                        rollback_errors.append(str(exc))
+                if rollback_errors:
+                    raise HTTPException(
+                        500, "Pemulihan otomatis media gagal. Hubungi administrator; arsip "
+                             + reference + " disimpan untuk pemulihan manual.")
+                # Persist snapshot as recovery evidence; DB transaction will roll back.
                 raise
-
-        # Files are unlinked only after database commit and only from their booth directory.
-        booth_directory = (media / booth_id).resolve()
-        removed, failed = 0, 0
-        recovery_media = (backups / (reference + "-media")).resolve()
-        if gallery:
-            recovery_media.mkdir(mode=0o700, exist_ok=False)
-            os.chmod(recovery_media, 0o700)
-        for row in gallery:
-            for kind in GALLERY_FIELDS:
-                name = row.get(kind + "_path")
-                if not name:
-                    continue
-                candidate = (media / name).resolve()
-                if candidate.parent != booth_directory or not candidate.is_file():
-                    failed += 1
-                    continue
-                try:
-                    # Keep complete media in a private quarantine, not public gallery.
-                    # Preserving the original filename makes manual recovery possible.
-                    destination = recovery_media / candidate.name
-                    if destination.exists():
-                        failed += 1
-                        continue
-                    os.replace(candidate, destination)
-                    removed += 1
-                except OSError:
-                    failed += 1
-        with transaction() as db:
-            db.execute("""UPDATE booth_data_purges SET media_files_deleted=?,
-                          media_files_failed=? WHERE id=?""",(removed,failed,reference))
         return {"ok": True, "export_id": reference, "sessions_deleted": len(sessions),
-                "gallery_deleted": len(gallery), "media_files_deleted": removed,
-                "media_files_failed": failed,
-                "note": "Data sesi dicadangkan dalam JSON privat dan media dipindahkan ke karantina pemulihan privat, tidak langsung dimusnahkan. Akun, lisensi, booth, konfigurasi dan audit tetap utuh."}
+                "gallery_deleted": len(gallery), "media_files_deleted": len(moved),
+                "media_files_failed": 0,
+                "note": "Media dipindahkan ke karantina privat sebelum penghapusan metadata. "
+                        "Akun, lisensi, booth dan audit tetap utuh."}
