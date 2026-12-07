@@ -49,7 +49,11 @@ def main():
     result = result.replace("</body>", SCRIPT + "\n</body>")
     if MARKER not in JS.read_text(encoding="utf-8"):
         raise SystemExit("RELEASE BLOCKED: JS marker not found")
-    backup = TARGET.with_name(TARGET.name + ".before-studio-" +
+    # Keep backup OUTSIDE /static so the former dashboard HTML is not public.
+    private_backups = ROOT.parent / ".studio-backups"
+    private_backups.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(private_backups, 0o700)
+    backup = private_backups / (TARGET.name + ".before-studio-" +
         datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + ".bak")
     shutil.copy2(TARGET, backup)
     fd, temp_name = tempfile.mkstemp(prefix=".cloud-studio-", dir=ROOT)
