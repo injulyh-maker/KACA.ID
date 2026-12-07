@@ -296,7 +296,7 @@ async function api(path,options={}){const headers={Accept:'application/json',...
 // KACA.ID v0.9.83 — group existing settings without recreating controls or losing handlers.
 function mountGeneralSettingsSubmenus(onCameraOpen){
  const content=$('#content');if(!content)return;
- const labels={storage:'Umum',sharing:'Share File',camera:'Kamera & Video',audio:'Suara',logs:'App Logs'};
+ const labels={storage:'Umum',sharing:'Share File',camera:'Kamera & Video',devices:'Perangkat',audio:'Suara',logs:'App Logs'};
  const sections={
   'Lokasi Penyimpanan Lokal':'storage',
   'Penyimpanan & Berbagi Otomatis Google Drive':'storage',
@@ -335,6 +335,13 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
      part.appendChild(child);
    }
  }
+ // Perangkat now lives inside Pengaturan Umum instead of a sidebar menu.
+ const devicePanel=document.createElement('section');
+ devicePanel.className='panel';devicePanel.dataset.settingsGroup='devices';
+ devicePanel.hidden=true;
+ content.append(devicePanel);
+ panels.push(devicePanel);
+ let devicePanelInitialized=false;
  const nav=document.createElement('nav');nav.className='kaca-general-tabs';nav.setAttribute('aria-label','Submenu Pengaturan Umum');
  nav.innerHTML=Object.entries(labels).map(([key,title])=>`<button type="button" data-settings-tab="${key}" class="btn secondary" aria-pressed="false">${title}</button>`).join('');
  content.prepend(nav);
@@ -345,6 +352,8 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
      if(groups.length){let visible=0;groups.forEach(group=>{group.hidden=group.dataset.settingsGroup!==key;if(!group.hidden)visible++;});panel.hidden=visible===0;}
      else panel.hidden=panel.dataset.settingsGroup!==key;
    }
+   if(key==='devices'&&!devicePanelInitialized){devicePanelInitialized=true;renderDevices(devicePanel);}
+   if(key!=='devices'&&typeof window.kacaDeviceMonitorStop==='function')window.kacaDeviceMonitorStop();
    if(key==='camera')try{await onCameraOpen?.();}catch(e){console.warn('[CAMERA_AUTO_PREVIEW]',e);}
    else if(typeof window.kacaCameraPreviewStop==='function')window.kacaCameraPreviewStop();
  };
@@ -732,11 +741,12 @@ async function renderGeneralSettings(){
 
 }
 
-async function renderDevices(){
- $('#content').innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / PYTHON CAMERA ENGINE</div><h3>Perangkat Kamera</h3><p style="color:#999;font-size:11px">Daftar perangkat menggabungkan webcam OpenCV/DirectShow dan Canon EDSDK. Pilih Canon untuk membuka Live View langsung melalui EDSDK; shutter jarak jauh tersedia saat sesi pemotretan.</p><div class="actions"><button class="btn" id="scan">Deteksi Semua Kamera</button><button class="btn secondary" id="detectCanon">Deteksi Canon EDSDK</button><button class="btn secondary" id="open">Aktifkan Preview</button><button class="btn secondary" id="canonShutter">Uji Shutter Canon</button><button class="btn secondary" id="snapshot">Uji 1 Frame</button><button class="btn secondary" id="jpegCheck">Periksa JPEG</button><button class="btn secondary" id="videoTest">Uji Rekam Video (5 detik)</button><button class="btn secondary" id="close">Matikan Kamera</button></div><div class="field" style="max-width:520px;margin-top:18px"><label>Daftar Perangkat Kamera</label><select id="cameras"><option value="">Tekan Deteksi Semua Kamera</option></select><small class="field-help">Pilih Canon EOS 1300D lalu tekan Aktifkan Preview. Live View menggunakan koneksi EDSDK terpisah dari OpenCV.</small></div><div id="canonStatus" class="notice" style="margin-top:8px">Status Canon EDSDK belum diperiksa.</div><div id="camStatus" class="notice">Memeriksa koneksi backend kamera lokal…</div><div id="frameStatus" class="notice" style="margin-top:8px">Belum ada frame yang diterima.</div><video id="videoTestPreview" controls playsinline style="display:none;width:100%;max-height:300px;margin-top:10px;background:#050506;border-radius:10px"></video><div class="camera-preview"><img id="cameraStream" alt="Preview kamera KACA.ID" style="width:100%;max-height:440px;object-fit:contain;display:none"><div id="previewEmpty" style="color:#777;font-size:12px;padding:35px">Preview kamera belum aktif</div></div><div class="panel" style="margin-top:10px"><div style="font-size:11px;color:#aaa;margin-bottom:6px">HASIL UJI SNAPSHOT (terpisah dari live preview)</div><img id="snapshotResult" alt="Hasil uji snapshot" style="display:none;max-width:100%;max-height:260px;object-fit:contain;background:#050506"><div id="snapshotInfo" style="font-size:11px;color:#aaa">Belum ada snapshot.</div></div><details style="margin-top:14px;color:#aaa" open><summary>Log diagnostik</summary><pre id="camLog" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px"></pre></details></div><div class="panel"><h3>Informasi Engine</h3><div class="notice">Jika lampu kamera hanya berkedip saat deteksi, itu adalah tes singkat pembukaan perangkat. Saat preview aktif, status frame harus terus bertambah dan lampu kamera biasanya tetap menyala.</div></div>`;
+async function renderDevices(target=$('#content')){
+ target.innerHTML=`<div class="panel"><div class="eyebrow2">KACA.ID / PYTHON CAMERA ENGINE</div><h3>Perangkat Kamera</h3><p style="color:#999;font-size:11px">Daftar perangkat menggabungkan webcam OpenCV/DirectShow dan Canon EDSDK. Pilih Canon untuk membuka Live View langsung melalui EDSDK; shutter jarak jauh tersedia saat sesi pemotretan.</p><div class="actions"><button class="btn" id="scan">Deteksi Semua Kamera</button><button class="btn secondary" id="detectCanon">Deteksi Canon EDSDK</button><button class="btn secondary" id="open">Aktifkan Preview</button><button class="btn secondary" id="canonShutter">Uji Shutter Canon</button><button class="btn secondary" id="snapshot">Uji 1 Frame</button><button class="btn secondary" id="jpegCheck">Periksa JPEG</button><button class="btn secondary" id="videoTest">Uji Rekam Video (5 detik)</button><button class="btn secondary" id="close">Matikan Kamera</button></div><div class="field" style="max-width:520px;margin-top:18px"><label>Daftar Perangkat Kamera</label><select id="cameras"><option value="">Tekan Deteksi Semua Kamera</option></select><small class="field-help">Pilih Canon EOS 1300D lalu tekan Aktifkan Preview. Live View menggunakan koneksi EDSDK terpisah dari OpenCV.</small></div><div id="canonStatus" class="notice" style="margin-top:8px">Status Canon EDSDK belum diperiksa.</div><div id="camStatus" class="notice">Memeriksa koneksi backend kamera lokal…</div><div id="frameStatus" class="notice" style="margin-top:8px">Belum ada frame yang diterima.</div><video id="videoTestPreview" controls playsinline style="display:none;width:100%;max-height:300px;margin-top:10px;background:#050506;border-radius:10px"></video><div class="camera-preview"><img id="cameraStream" alt="Preview kamera KACA.ID" style="width:100%;max-height:440px;object-fit:contain;display:none"><div id="previewEmpty" style="color:#777;font-size:12px;padding:35px">Preview kamera belum aktif</div></div><div class="panel" style="margin-top:10px"><div style="font-size:11px;color:#aaa;margin-bottom:6px">HASIL UJI SNAPSHOT (terpisah dari live preview)</div><img id="snapshotResult" alt="Hasil uji snapshot" style="display:none;max-width:100%;max-height:260px;object-fit:contain;background:#050506"><div id="snapshotInfo" style="font-size:11px;color:#aaa">Belum ada snapshot.</div></div><details style="margin-top:14px;color:#aaa" open><summary>Log diagnostik</summary><pre id="camLog" style="white-space:pre-wrap;max-height:260px;overflow:auto;font-size:11px"></pre></details></div><div class="panel"><h3>Informasi Engine</h3><div class="notice">Jika lampu kamera hanya berkedip saat deteksi, itu adalah tes singkat pembukaan perangkat. Saat preview aktif, status frame harus terus bertambah dan lampu kamera biasanya tetap menyala.</div></div>`;
  const status=$('#camStatus'), frameStatus=$('#frameStatus'), list=$('#cameras'), logEl=$('#camLog'), img=$('#cameraStream'), empty=$('#previewEmpty'), snapImg=$('#snapshotResult'), snapInfo=$('#snapshotInfo');let scanPoll=null, monitor=null, lastFrames=-1;
  const log=(m)=>{const line=new Date().toLocaleTimeString()+' '+m;logEl.textContent+=line+'\n';logEl.scrollTop=logEl.scrollHeight;};
  const stopMonitor=()=>{if(monitor){clearInterval(monitor);monitor=null;}};
+ window.kacaDeviceMonitorStop=stopMonitor;
  img.onload=()=>{empty.style.display='none';img.style.display='block';log('Elemen preview menerima gambar.');};
  img.onerror=()=>{frameStatus.textContent='Gambar preview gagal dimuat dari backend. Periksa status frame dan endpoint stream.';log('IMG ERROR: browser gagal memuat stream MJPEG.');};
  try{const h=await api('/health');status.textContent=`Backend aktif. OpenCV ${h.opencv||'belum terdeteksi'}. Tekan Deteksi Webcam.`;log('Backend terhubung; OpenCV '+h.opencv);}
