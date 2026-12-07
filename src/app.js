@@ -2942,7 +2942,7 @@ function kacaWatchMenu(page,request,autoRecovered){
 }
 // Prepare dashboard behind an overlay so leaving a result or settings never
 // flashes a half-populated dashboard. No fixed delay is imposed.
-let kacaDashboardTransition=null;
+let kacaDashboardTransition=null,kacaDashboardTransitionTimer=null;
 function kacaDashboardTransitionStart(){
  if(kacaDashboardTransition)return kacaDashboardTransition;
  const el=document.createElement('div');
@@ -2951,9 +2951,20 @@ function kacaDashboardTransitionStart(){
  el.style.cssText='position:fixed;inset:0;z-index:320000;background:#090911;color:#f6f0de;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font:600 20px Segoe UI,Arial,sans-serif;text-align:center';
  el.innerHTML='<div style="height:36px;width:36px;border:4px solid #454550;border-top-color:#d8b56a;border-radius:50%;animation:kacaDashboardSpin .9s linear infinite"></div><div>Menyiapkan Dasbor…</div><small style="font-size:13px;font-weight:400;color:#bbb">Memuat kembali tampilan dan kontrol operator</small>';
  if(!document.getElementById('kacaDashboardSpinnerStyle')){const css=document.createElement('style');css.id='kacaDashboardSpinnerStyle';css.textContent='@keyframes kacaDashboardSpin{to{transform:rotate(360deg)}}';document.head.appendChild(css);}
- document.body.appendChild(el);kacaDashboardTransition=el;return el;
+ document.body.appendChild(el);kacaDashboardTransition=el;
+ kacaDashboardTransitionTimer=setTimeout(()=>{
+  if(kacaDashboardTransition!==el)return;
+  console.warn('[KACA_DASHBOARD_TRANSITION_TIMEOUT]');
+  try{window.kaca?.reportRendererError?.({level:'dashboard-transition-timeout',message:'Overlay exceeded 8 seconds'});}catch{}
+  kacaDashboardTransitionFinish();
+  if(!document.body.classList.contains('photo-session-mode')&&!kacaDashboardPrepared()){
+   kacaShowMenuRecovery('dashboard','Dasbor belum siap. Gunakan Coba Muat Ulang untuk memulihkan tampilan.');
+  }
+ },8000);
+ return el;
 }
 function kacaDashboardTransitionFinish(){
+ if(kacaDashboardTransitionTimer){clearTimeout(kacaDashboardTransitionTimer);kacaDashboardTransitionTimer=null;}
  const overlay=kacaDashboardTransition;kacaDashboardTransition=null;
  if(overlay)overlay.remove();
 }
@@ -3001,10 +3012,16 @@ async function go(page,{autoRecovered=false}={}){
   if(request!==kacaMenuRequest)return false;
   try{
     if(kacaMenuInFlight?.page===page && !kacaMenuInFlight.settled){
-      kacaShowMenuRecovery(page,'Pemuatan sebelumnya masih berlangsung. Tidak menjalankan permintaan duplikat.');
-      if(page==='dashboard')kacaDashboardTransitionFinish();
-      return false;
-    }
+       // Rendering dashboard is synchronous. Let operator navigation replace a
+       // stale dashboard request instead of returning to a permanently blank UI.
+       if(page==='dashboard'){
+        console.warn('[KACA_DASHBOARD_STALE_INFLIGHT]');
+        kacaMenuInFlight=null;
+       }else{
+        kacaShowMenuRecovery(page,'Pemuatan sebelumnya masih berlangsung. Tidak menjalankan permintaan duplikat.');
+        return false;
+       }
+     }
     const work={page,settled:false};
     kacaMenuInFlight=work;
     const renderPromise=renderKacaMenuOnce(page).then(
@@ -3103,6 +3120,23 @@ setInterval(()=>{
   }
  }
 },2500);
+// Dashboard-only integrity monitor; never touch active capture/video sessions.
+let kacaDashboardBlankChecks=0,kacaDashboardRepairBusy=false,kacaDashboardLastRepair=0;
+setInterval(async()=>{
+ if(document.body.classList.contains('kaca-booting')||
+    document.body.classList.contains('photo-session-mode')||
+    window.kacaCurrentMenu!=='dashboard'||kacaDashboardRepairBusy)return;
+ if(kacaDashboardPrepared()){kacaDashboardBlankChecks=0;return;}
+ if(++kacaDashboardBlankChecks<2||Date.now()-kacaDashboardLastRepair<15000)return;
+ kacaDashboardRepairBusy=true;kacaDashboardLastRepair=Date.now();
+ try{
+  console.warn('[KACA_DASHBOARD_BLANK_RECOVERY]');
+  try{window.kaca?.reportRendererError?.({level:'dashboard-blank',message:'Dashboard root or operator controls missing; attempting local re-render'});}catch{}
+  const recovered=await go('dashboard',{autoRecovered:true});
+  if(!recovered||!kacaDashboardPrepared())kacaShowMenuRecovery('dashboard','Dasbor belum berhasil dirender. Gunakan Reload Tampilan Penuh jika diperlukan.');
+ }catch(err){console.error('[KACA_DASHBOARD_RECOVERY_ERROR]',err);}
+ finally{kacaDashboardRepairBusy=false;kacaDashboardBlankChecks=0;kacaDashboardTransitionFinish();}
+},2500);
 // Passive heartbeat only: never restart backend or interrupt an active session.
 // Three consecutive failures provide useful diagnostics without false alarms.
 let kacaHeartbeatFailures=0,kacaHeartbeatBusy=false;
@@ -3175,8 +3209,8 @@ const waitDashboardMedia=async()=>{
 let startupBusy=false;
 const showDashboardFromStartup=async(offline=false)=>{
  startupStatus('Menyiapkan tampilan Dashboard utama…',89);
- await go('dashboard');
- if(!$('.studio-dashboard'))throw new Error('Dashboard belum berhasil ditampilkan.');
+ const rendered=await go('dashboard');
+  if(!rendered||!kacaDashboardPrepared())throw new Error('Dashboard belum berhasil ditampilkan.');
  await waitDashboardMedia();
  startupStatus(offline?'Dashboard terbuka (kamera dapat dihubungkan dari Pengaturan Perangkat).':'Dashboard siap digunakan.',100);
  document.body.classList.remove('kaca-booting');
@@ -3195,14 +3229,23 @@ const bootKaca=async(offline=false)=>{
   if(!Array.isArray(eventStore.events))eventStore={activeEventId:null,events:[]};
   settings=effectiveSettings();applyAppTheme();
   $('#version').textContent='v'+await window.kaca.version();
-  if(!offline)await waitForCameraService();
-  await showDashboardFromStartup(offline);
+  // Dashboard must remain available even when camera startup is slow.
+   await showDashboardFromStartup(true);
+   if(!offline){
+    void waitForCameraService().then(()=>{
+     console.info('[KACA_BOOT_BACKEND_READY]');
+    }).catch(err=>{
+     console.warn('[KACA_BOOT_BACKEND_DEGRADED]',err?.message||String(err));
+     try{window.kaca?.reportRendererError?.({level:'backend-startup-degraded',message:err?.message||String(err)});}catch{}
+    });
+   }
  }catch(err){
   console.error('[KACA_BOOT_FAILED]',err);
   startupStatus('Inisialisasi belum berhasil.',65);
   if($('#kacaStartupError'))$('#kacaStartupError').textContent=err?.message||String(err);
   if(startupRecovery)startupRecovery.hidden=false;
- }finally{startupBusy=false;}
+  kacaDashboardTransitionFinish();
+  }finally{startupBusy=false;}
 };
 if($('#kacaStartupRetry'))$('#kacaStartupRetry').onclick=()=>bootKaca();
 if($('#kacaStartupOffline'))$('#kacaStartupOffline').onclick=()=>bootKaca(true);
