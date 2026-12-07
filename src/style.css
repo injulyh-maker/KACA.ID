@@ -1297,9 +1297,17 @@ body.photo-session-mode #content[data-flow-step="5"] #finishedResult .result-wor
   body.photo-session-mode #flowFilterPanel .filter-review-layout{height:87vh!important}
   body.photo-session-mode #flowTransactionPanel{gap:clamp(18px,5vh,46px)!important}
 }
-.qris-online-card{width:min(740px,96vw);max-height:93vh;overflow:auto;text-align:center}
-.qris-online-card iframe{display:block;width:100%;height:min(57vh,560px);min-height:320px;background:#fff;border:1px solid #746342;border-radius:12px;margin:14px auto}
-.qris-online-card .actions{justify-content:center;flex-wrap:wrap}
+/* Hosted QRIS is third-party content: the iframe cannot be scrolled or
+   inspected across origins. Give it nearly the entire screen instead of
+   clipping the real provider QR below a 560px-tall iframe. */
+.session-pin-overlay:has(.qris-online-card){padding:6px}
+.qris-online-card{width:min(1060px,99vw);height:calc(100vh - 12px);max-height:calc(100vh - 12px);overflow:hidden;text-align:center;display:flex;flex-direction:column;gap:4px;padding:12px 16px}
+.qris-online-card h3{font-size:clamp(19px,2.5vw,28px);margin:3px auto;flex-shrink:0}
+.qris-online-card p{margin:2px 0;flex-shrink:0}
+.qris-online-card iframe{display:block;flex:1 1 auto;width:100%;height:auto;min-height:0;max-height:none;background:#fff;border:1px solid #746342;border-radius:12px;margin:3px auto}
+.qris-online-card .notice{flex-shrink:0;padding:7px}
+.qris-online-card .actions{justify-content:center;flex-wrap:wrap;flex-shrink:0;margin:3px 0}
+@media(max-height:650px){.qris-online-card{padding:6px 10px;gap:1px}.qris-online-card h3{font-size:19px}.qris-online-card p{font-size:11px}.qris-online-card .actions .btn{padding:7px 11px}}
 /* Match specificity of legacy #content selectors, including hidden panels. */
 body.photo-session-mode #content.photo-session-content[data-flow-step="1"] #flowTransactionPanel{display:flex!important}
 body.photo-session-mode #content.photo-session-content[data-flow-step="2"] #flowFramePanel{display:flex!important}

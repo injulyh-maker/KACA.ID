@@ -4,7 +4,7 @@ const html=fs.readFileSync('src/index.html','utf8');
 const ui=fs.readFileSync('src/app.js','utf8');
 const backend=fs.readFileSync('backend/camera_server.py','utf8');
 const manifest=require('../package.json');
-assert.strictEqual(manifest.version,'0.9.107');
+assert.strictEqual(manifest.version,'0.9.108');
 for(const label of ['QRIS','Harga','Analisa']){
   assert(html.includes('<span>'+label+'</span>'),label);
 }
