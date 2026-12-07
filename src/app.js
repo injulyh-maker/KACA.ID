@@ -2078,34 +2078,73 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID di latar belakang.';
    }
  }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
- const makePrintRequest=async(copies,automatic=false)=>{
+ const makePrintRequest=async(copies,automatic=false,extraPayment=null)=>{
    const input={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',
       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
       copies:Math.max(1,Math.min(20,Number(copies)||1)),dpi:Number(settings.printDpi||300),
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
-      auto_print:!!automatic};
+      auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
    return api(`/api/session/${sid}/${automatic?'print-queue':'print'}`,{method:'POST',body:JSON.stringify(input)});
  };
  const printButton=$cap('#printSession');
- if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
- else if(settings.additionalPrintEnabled)printButton.textContent='Tambah Cetak';
+ if(settings.additionalPrintEnabled){printButton.disabled=false;printButton.textContent='Tambah Cetak';}
+ else if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
  printButton.onclick=async()=>{
-   if(settings.autoPrintEnabled)return;
+   if(settings.autoPrintEnabled&&!settings.additionalPrintEnabled)return;
    const btn=$cap('#printSession'),notice=$cap('#shareNotice');
    let copies=Number(settings.printCopies||1);
+   let extraPayment=null;
+   if(resultCountdownStarted)resultDeadline=Math.max(resultDeadline,Date.now()+300000);
    if(settings.additionalPrintEnabled){
      const max=Math.max(1,Math.min(20,Number(settings.additionalPrintMaxCopies||5)));
-     copies=await new Promise(resolve=>{
+     const priceInfo=await api('/api/extra-print/config');
+     const each=Math.max(0,Number(priceInfo.price_per_copy)||0);
+     const choice=await new Promise(resolve=>{
        const overlay=document.createElement('div');overlay.className='session-pin-overlay';
-       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah salinan yang ingin dicetak.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><div class="actions"><button type="button" class="btn" data-print-confirm>Cetak Sekarang</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
+       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah dan pembayaran tambahan. Harga per lembar: <b>Rp ${each.toLocaleString('id-ID')}</b>.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><p id="printTotal">Total: Rp ${each.toLocaleString('id-ID')}</p><div class="field" id="printMethodWrap"><label>Metode Pembayaran</label><select id="printPaymentMethod">${each===0?'<option value="free">Gratis</option>':'<option value="cash" '+(priceInfo.cash_pin_configured?'':'disabled')+'>Cash (PIN operator)</option><option value="qris">QRIS (verifikasi otomatis)</option>'}</select></div><div class="field" id="printPinWrap" ${each===0?'hidden':''}><label>PIN Operator (Cash)</label><input type="password" id="printOperatorPin" inputmode="numeric" maxlength="8" autocomplete="off"></div><div class="actions"><button type="button" class="btn" data-print-confirm>Konfirmasi Pembayaran</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
        document.body.appendChild(overlay);
-       overlay.querySelector('[data-print-confirm]').onclick=()=>{const value=Number(overlay.querySelector('#customerPrintCopies').value);overlay.remove();resolve(value);};
+       const count=overlay.querySelector('#customerPrintCopies'),method=overlay.querySelector('#printPaymentMethod');
+       const update=()=>{overlay.querySelector('#printTotal').textContent='Total: Rp '+(each*Number(count.value)).toLocaleString('id-ID');overlay.querySelector('#printPinWrap').hidden=method.value!=='cash';};
+       if(each>0&&!priceInfo.cash_pin_configured)method.value='qris';
+       count.onchange=update;method.onchange=update;update();
+       overlay.querySelector('[data-print-confirm]').onclick=()=>{const result={copies:Number(count.value),method:method.value,pin:overlay.querySelector('#printOperatorPin').value,total:each*Number(count.value)};overlay.remove();resolve(result);};
        overlay.querySelector('[data-print-cancel]').onclick=()=>{overlay.remove();resolve(null);};
      });
-     if(copies==null)return;
+     if(!choice)return;
+     copies=choice.copies;
+     if(choice.method==='cash'&&!choice.pin){notice.textContent='Masukkan PIN operator untuk konfirmasi pembayaran Cash.';return;}
+     extraPayment={method:choice.method,pin:choice.pin||'',invoice:'',amount:choice.total};
+     if(choice.method==='qris'){
+       let checkout;
+       try{checkout=await api('/api/extra-print/checkout/create',{method:'POST',body:JSON.stringify({session_id:sid,copies})});}
+       catch(e){notice.textContent='QRIS tambah cetak belum siap: '+e.message;return;}
+       const paid=await new Promise(resolve=>{
+         const overlay=document.createElement('div');overlay.className='session-pin-overlay';
+         overlay.innerHTML=`<div class="session-pin-card qris-online-card"><h3>QRIS Tambah Cetak — Rp ${Number(checkout.amount).toLocaleString('id-ID')}</h3><p>Pembayaran harus dikonfirmasi oleh server gateway sebelum mencetak.</p><div id="extraQrisState" class="notice">Menunggu pembayaran…</div><div class="actions"><button type="button" class="btn" id="openExtraQris">Buka Pembayaran QRIS</button><button type="button" class="btn secondary" id="cancelExtraQris">Batal</button></div></div>`;
+         document.body.append(overlay);
+         let closed=false,checking=false;
+         const finish=ok=>{if(closed)return;closed=true;clearInterval(timer);overlay.remove();resolve(ok);};
+         overlay.querySelector('#openExtraQris').onclick=()=>window.kaca.openQrisCheckout(checkout.checkout_url).catch(e=>{overlay.querySelector('#extraQrisState').textContent=e.message;});
+         overlay.querySelector('#cancelExtraQris').onclick=()=>{window.kaca.closeQrisCheckout?.().catch(()=>{});finish(false);};
+         const check=async()=>{if(closed||checking)return;checking=true;try{
+           const response=await api('/api/qris/checkout/status?invoice='+encodeURIComponent(checkout.invoice));
+           if(response.status==='paid'){finish(true);return;}
+           if(['expired','failed'].includes(response.status)){overlay.querySelector('#extraQrisState').textContent='Pembayaran '+response.status+'. Batalkan dan coba lagi.';return;}
+           overlay.querySelector('#extraQrisState').textContent='Menunggu verifikasi pembayaran gateway…';
+         }catch(e){if(!closed)overlay.querySelector('#extraQrisState').textContent='Status QRIS: '+e.message;}finally{checking=false;}};
+         const timer=setInterval(check,checkout.provider==='midtrans'?5000:10000);
+         void check();
+       });
+       if(!paid){notice.textContent='Pembayaran QRIS dibatalkan. Tidak ada cetak tambahan.';return;}
+       extraPayment.invoice=checkout.invoice;
+     }
    }
-   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies);
+   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies,false,extraPayment);
      notice.textContent=pr.message||`${copies} salinan dikirim ke antrean printer.`;
+     if(extraPayment&&pr.ok){
+       try{await window.kaca.recordExtraPrint({session_id:sid,method:extraPayment.method==='free'?'free':extraPayment.method,copies,amount:extraPayment.amount,payment_id:extraPayment.invoice||''});}
+       catch(err){console.warn('[KACA_EXTRA_PRINT_LEDGER]',err);}
+     }
    }catch(e){notice.textContent='Gagal mencetak: '+e.message;}
    finally{btn.disabled=false;btn.textContent=settings.additionalPrintEnabled?'Tambah Cetak':'Cetak Hasil';}
  };
@@ -2120,7 +2159,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const pr=await makePrintRequest(settings.printCopies||1,true);
      resultAutoPrintSent=true;
      if(notice)notice.textContent=pr.message||'Cetak otomatis telah dikirim ke printer.';
-     if(printButton){printButton.disabled=true;printButton.textContent='Masuk Antrean Cetak ✓';}
+     if(printButton&&!settings.additionalPrintEnabled){printButton.disabled=true;printButton.textContent='Masuk Antrean Cetak ✓';}
    }catch(e){
      if(notice)notice.textContent='Cetak otomatis: '+e.message;
      // Retry while render/QR folder is pending. For permanent printer errors
@@ -2129,7 +2168,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    }finally{resultAutoPrintBusy=false;}
  };
  const updateAutoPrintQueueStatus=async()=>{
-   if(!settings.autoPrintEnabled||resultLeaving||!printButton)return;
+   if(!settings.autoPrintEnabled||settings.additionalPrintEnabled||resultLeaving||!printButton)return;
    try{
      const response=await api('/api/print-queue');
      const job=(response.jobs||[]).find(item=>item.session_id===sid&&item.kind==='auto');
