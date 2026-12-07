@@ -2000,6 +2000,19 @@ body.photo-session-mode #flowFilterPanel .filter-picked-slot{
  padding:6px 10px!important;
 }
 
+
+/* Windows v0.9.97: KACA brand, accessible analytics, and consolidated settings. */
+.sidebar .brand-mark{width:54px;height:54px;border:0;background:transparent;overflow:hidden;display:grid;place-items:center;border-radius:12px;flex-shrink:0}
+.sidebar .brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.kaca-analytics-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:18px 0}
+.kaca-analytics-metrics>.panel{padding:15px;margin:0;min-width:0}
+.kaca-analytics-metrics small{display:block;color:#aeb6c8;font-size:12px}
+.kaca-analytics-metrics h3{font-size:22px;margin:10px 0 0;overflow-wrap:anywhere}
+#analyticsRows td,#analyticsRows th{padding:10px 12px;white-space:nowrap}
+.kaca-general-tabs [data-settings-tab="devices"]{flex:1 1 160px}
+#customerPrintCopies,#printPaymentMethod,#printOperatorPin{width:100%;min-height:42px;border-radius:8px}
+#kacaStartupScreen .kaca-startup-logo{object-fit:contain}
+
 /* KACA 0.9.98: use the operator-supplied transparent mirror artwork at readable size. */
 body.photo-session-mode #content[data-flow-step="3"] #mirrorButton.preview-mirror-button{opacity:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
 body.photo-session-mode #content[data-flow-step="3"] #mirrorButton .preview-icon-asset{width:64px!important;height:64px!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;opacity:1!important}
