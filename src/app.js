@@ -1,3 +1,8 @@
+// Print queue is runtime-only. Completed/failed jobs are removed immediately;
+ // the actual Windows spooler is managed by Windows and is not modified here.
+const kacaActivePrintJobs=new Map();
+window.kacaActivePrintJobs=kacaActivePrintJobs;
+window.addEventListener('beforeunload',()=>kacaActivePrintJobs.clear());
 const fullscreenButton=document.getElementById('fullscreenToggle');
 function updateFullscreenButton(active){if(!fullscreenButton)return;fullscreenButton.classList.toggle('active',Boolean(active));fullscreenButton.setAttribute('aria-label',active?'Keluar dari layar penuh':'Masuk mode layar penuh');fullscreenButton.title=active?'Keluar dari layar penuh (Esc)':'Layar penuh (F11)';const label=fullscreenButton.querySelector('.fullscreen-label');if(label)label.textContent=active?'Keluar layar penuh':'Layar penuh';}
 if(fullscreenButton){fullscreenButton.addEventListener('click',async()=>{try{const active=await window.kaca.toggleFullscreen();updateFullscreenButton(active);}catch(e){console.error('Gagal mengubah mode layar penuh:',e);}});window.kaca.isFullscreen().then(updateFullscreenButton).catch(()=>{});window.kaca.onFullscreenChange(updateFullscreenButton);}
@@ -789,7 +794,7 @@ async function renderPriceSettings(){
   root.replaceChildren(pricing);
   const panel=document.createElement('section');
   panel.className='panel';
-  panel.innerHTML='<div class="eyebrow2">KACA.ID / TAMBAH CETAK</div><h3>Harga Tambah Cetak</h3><p class="muted">Tarif berlaku per lembar tambahan, terpisah dari harga sesi dan diskon. Untuk tambah cetak berbayar, operator dapat memverifikasi Cash dengan PIN atau pelanggan membayar QRIS dinamis yang harus dikonfirmasi gateway.</p><div class="form-grid"><div class="field"><label>Harga per lembar (Rp)</label><input id="additionalPrintPrice" type="number" min="0" max="50000000" step="1"></div></div><div class="actions"><button type="button" class="btn" id="saveAdditionalPrintPrice">Simpan Harga Tambah Cetak</button></div><div class="notice" id="additionalPrintPriceNotice">Harga Rp0 berarti tambah cetak gratis.</div>';
+  panel.innerHTML='<div class="eyebrow2">KACA.ID / TAMBAH CETAK</div><h3>Harga Tambah Cetak</h3><p class="muted">Tarif berlaku per lembar tambahan, terpisah dari harga sesi dan diskon. Untuk tambah cetak berbayar, operator dapat memverifikasi Cash dengan PIN atau pelanggan membayar QRIS dinamis yang harus dikonfirmasi gateway.</p><div class="form-grid"><div class="field"><label>Harga per lembar (Rp)</label><input id="additionalPrintPrice" type="number" min="0" max="50000000" step="1"></div><div class="field"><label>PIN Operator Cash (4–8 digit)</label><input id="additionalPrintOperatorPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" placeholder="Isi untuk mengatur atau memperbarui PIN"></div></div><div class="actions"><button type="button" class="btn" id="saveAdditionalPrintPrice">Simpan Harga Tambah Cetak</button></div><div class="notice" id="additionalPrintPriceNotice">Harga Rp0 berarti tambah cetak gratis.</div>';
   root.append(panel);
   const input=panel.querySelector('#additionalPrintPrice');
   input.value=String(Math.max(0,Number(settings.additionalPrintPrice)||0));
@@ -802,7 +807,7 @@ async function renderPriceSettings(){
     settings.additionalPrintPrice=amount;
     try{
       await saveScopedSettings();
-      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount,operator_pin:settings.adminPin||''})});
+      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount,operator_pin:panel.querySelector('#additionalPrintOperatorPin').value.trim()||settings.adminPin||''})});
       if(!response.ok)throw Error('Konfigurasi backend tidak tersimpan.');
       panel.querySelector('#additionalPrintPriceNotice').textContent='Harga per lembar tersimpan: Rp '+amount.toLocaleString('id-ID')+(response.cash_pin_configured?' · Cash dengan PIN aktif.':' · Atur PIN operator 4–8 digit untuk Cash.');
     }catch(err){
@@ -1678,7 +1683,11 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       copies:Math.max(1,Math.min(20,Number(copies)||1)),dpi:Number(settings.printDpi||300),
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
       auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
-   return api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});
+   const printId=sid+':'+Date.now()+':'+Math.random().toString(16).slice(2);
+   kacaActivePrintJobs.set(printId,{session_id:sid,copies:input.copies,started_at:Date.now()});
+   try{return await api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});}
+   finally{kacaActivePrintJobs.delete(printId);}
+
  };
  const printButton=$cap('#printSession');
  if(settings.additionalPrintEnabled){printButton.disabled=false;printButton.textContent='Tambah Cetak';}
@@ -1688,16 +1697,18 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const btn=$cap('#printSession'),notice=$cap('#shareNotice');
    let copies=Number(settings.printCopies||1);
    let extraPayment=null;
+   if(resultCountdownStarted)resultDeadline=Math.max(resultDeadline,Date.now()+300000);
    if(settings.additionalPrintEnabled){
      const max=Math.max(1,Math.min(20,Number(settings.additionalPrintMaxCopies||5)));
      const priceInfo=await api('/api/extra-print/config');
      const each=Math.max(0,Number(priceInfo.price_per_copy)||0);
      const choice=await new Promise(resolve=>{
        const overlay=document.createElement('div');overlay.className='session-pin-overlay';
-       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah dan pembayaran tambahan. Harga per lembar: <b>Rp ${each.toLocaleString('id-ID')}</b>.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><p id="printTotal">Total: Rp ${each.toLocaleString('id-ID')}</p><div class="field" id="printMethodWrap"><label>Metode Pembayaran</label><select id="printPaymentMethod">${each===0?'<option value="free">Gratis</option>':'<option value="cash">Cash (konfirmasi PIN operator)</option><option value="qris">QRIS (verifikasi otomatis)</option>'}</select></div><div class="field" id="printPinWrap" ${each===0?'hidden':''}><label>PIN Operator (Cash)</label><input type="password" id="printOperatorPin" inputmode="numeric" maxlength="8" autocomplete="off"></div><div class="actions"><button type="button" class="btn" data-print-confirm>Konfirmasi Pembayaran</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
+       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah dan pembayaran tambahan. Harga per lembar: <b>Rp ${each.toLocaleString('id-ID')}</b>.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><p id="printTotal">Total: Rp ${each.toLocaleString('id-ID')}</p><div class="field" id="printMethodWrap"><label>Metode Pembayaran</label><select id="printPaymentMethod">${each===0?'<option value="free">Gratis</option>':'<option value="cash" '+(priceInfo.cash_pin_configured?'':'disabled')+'>Cash (PIN operator)</option><option value="qris">QRIS (verifikasi otomatis)</option>'}</select></div><div class="field" id="printPinWrap" ${each===0?'hidden':''}><label>PIN Operator (Cash)</label><input type="password" id="printOperatorPin" inputmode="numeric" maxlength="8" autocomplete="off"></div><div class="actions"><button type="button" class="btn" data-print-confirm>Konfirmasi Pembayaran</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
        document.body.appendChild(overlay);
        const count=overlay.querySelector('#customerPrintCopies'),method=overlay.querySelector('#printPaymentMethod');
        const update=()=>{overlay.querySelector('#printTotal').textContent='Total: Rp '+(each*Number(count.value)).toLocaleString('id-ID');overlay.querySelector('#printPinWrap').hidden=method.value!=='cash';};
+       if(each>0&&!priceInfo.cash_pin_configured)method.value='qris';
        count.onchange=update;method.onchange=update;update();
        overlay.querySelector('[data-print-confirm]').onclick=()=>{const result={copies:Number(count.value),method:method.value,pin:overlay.querySelector('#printOperatorPin').value,total:each*Number(count.value)};overlay.remove();resolve(result);};
        overlay.querySelector('[data-print-cancel]').onclick=()=>{overlay.remove();resolve(null);};
