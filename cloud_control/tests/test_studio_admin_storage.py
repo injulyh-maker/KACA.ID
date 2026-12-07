@@ -60,6 +60,40 @@ class AdminStorageTests(unittest.TestCase):
         self.assertEqual(self.client.get(query.replace("2026-12-07","2027-12-07"),headers=self.owner).status_code,400)
         self.assertEqual(self.client.get("/api/admin/booth-storage",headers=self.owner).status_code,403)
 
+    def test_015_missing_media_blocks_delete_without_partial_changes(self):
+        from cloud_control import admin_storage
+        original=admin_storage.PURGE_ENABLED
+        admin_storage.PURGE_ENABLED=True
+        try:
+            with self.server.transaction() as con:
+                con.execute("UPDATE gallery_sessions SET preview_path=? WHERE booth_id=?",
+                            (self.booth+"/nonexistent-preview.jpg",self.booth))
+            response=self.client.post(
+                "/api/admin/booth-storage/"+self.booth+"/purge",
+                headers=self.admin,
+                json={"confirm_name":"Studio Poso","delete_gallery":True})
+            self.assertEqual(response.status_code,409,response.text)
+            with self.server.closing_sql() as con:
+                self.assertEqual(con.execute(
+                    "SELECT COUNT(*) FROM gallery_sessions WHERE booth_id=?",
+                    (self.booth,)).fetchone()[0],1)
+                con.execute("UPDATE gallery_sessions SET preview_path=NULL WHERE booth_id=?",
+                            (self.booth,))
+                con.commit()
+        finally:
+            admin_storage.PURGE_ENABLED=original
+
+    def test_016_prepare_real_media_for_quarantine(self):
+        from cloud_control import server
+        media=Path(self.temporary.name)/"gallery-media"/self.booth
+        media.mkdir(parents=True,exist_ok=True)
+        (media/"gallery-a-preview.jpg").write_bytes(b"valid-test-image")
+        with server.transaction() as con:
+            con.execute(
+                "UPDATE gallery_sessions SET preview_path=?,preview_bytes=? WHERE booth_id=?",
+                (self.booth+"/gallery-a-preview.jpg",16,self.booth))
+        self.assertTrue((media/"gallery-a-preview.jpg").is_file())
+
     def test_02_safe_purge_requires_name_and_preserves_core(self):
         url="/api/admin/booth-storage/"+self.booth+"/purge"
         from cloud_control import admin_storage
@@ -80,8 +114,12 @@ class AdminStorageTests(unittest.TestCase):
         body=response.json()
         self.assertEqual(body["sessions_deleted"],2)
         self.assertEqual(body["gallery_deleted"],1)
+        self.assertEqual(body["media_files_deleted"],1)
+        self.assertEqual(body["media_files_failed"],0)
         backup=Path(self.temporary.name)/"admin-data-exports"/(body["export_id"]+".json")
         self.assertTrue(backup.is_file())
+        self.assertTrue((Path(self.temporary.name)/"admin-data-exports"/(body["export_id"]+"-media")/"gallery-a-preview.jpg").is_file())
+        self.assertFalse((Path(self.temporary.name)/"gallery-media"/self.booth/"gallery-a-preview.jpg").exists())
         self.assertNotIn("password_hash",backup.read_text("utf-8"))
         with self.server.closing_sql() as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM sessions WHERE booth_id=?",(self.booth,)).fetchone()[0],0)

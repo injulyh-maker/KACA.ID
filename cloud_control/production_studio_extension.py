@@ -54,10 +54,39 @@ def attach(app, *, closing_sql, user_auth, admin_auth, scope_booth,
     @app.get("/api/production/studio/daily")
     def studio_daily(booth_id: str = Query(min_length=1, max_length=128),
                      date_from: str = "", date_to: str = "",
+                     scope: str = Query(default="range", pattern="^(range|all)$"),
                      user=Depends(user_auth)):
-        start, end = parse_dates(date_from, date_to)
+        """Isolated booth summary. scope=all aggregates the full history.
+
+        In all mode, daily[] is intentionally empty: we do not misrepresent
+        the last 93 days as an all-time daily breakdown.
+        """
+        if scope == "all":
+            if date_from or date_to:
+                raise HTTPException(400, "Mode akumulatif tidak menerima filter tanggal.")
+            start = end = None
+        else:
+            start, end = parse_dates(date_from, date_to)
         with closing_sql() as con:
             booth = scope_booth(con, user, booth_id)
+            if scope == "all":
+                counts = con.execute("""
+                    SELECT COUNT(*) AS sessions,
+                           COALESCE(SUM(CASE WHEN verified_paid=1 THEN amount_idr ELSE 0 END),0)
+                             AS verified_revenue_idr,
+                           COALESCE(SUM(CASE WHEN verified_paid=0 AND amount_idr>0 THEN amount_idr ELSE 0 END),0)
+                             AS estimated_idr
+                    FROM sessions WHERE booth_id=?
+                """, (booth_id,)).fetchone()
+                return {
+                    "booth_id": booth_id, "booth_name": booth["name"],
+                    "scope": "all", "date_from": None, "date_to": None, "daily": [],
+                    "totals": {
+                        "visitors": counts["sessions"],
+                        "revenue_idr": counts["verified_revenue_idr"],
+                        "unverified_estimate_idr": counts["estimated_idr"],
+                    }
+                }
             rows = query_all(con, """
                 SELECT substr(finished_at, 1, 10) AS day,
                        COUNT(*) AS sessions,
@@ -80,7 +109,7 @@ def attach(app, *, closing_sql, user_auth, admin_auth, scope_booth,
                           "estimated_idr": record.get("estimated_idr", 0)})
         return {
             "booth_id": booth_id,
-            "booth_name": booth["name"],
+            "booth_name": booth["name"], "scope": "range",
             "date_from": start.isoformat(),
             "date_to": end.isoformat(),
             "daily": daily,
