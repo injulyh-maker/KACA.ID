@@ -163,6 +163,13 @@
     status.textContent='Memuat kapasitas booth...';
     try {
       const data=await request('/production/admin/booth-storage');
+      // The destructive API is installed independently and opt-in only.
+      // A missing or unavailable API never enables the cleanup controls.
+      let purgeAllowed=false;
+      try {
+        const audit=await request('/admin/booth-storage');
+        purgeAllowed=audit.purge_enabled===true;
+      } catch (_) { purgeAllowed=false; }
       const tbody=id('kaca-prod-storage').querySelector('tbody');tbody.replaceChildren();
       data.booths.forEach(booth => {
         const tr=elt('tr');
@@ -174,11 +181,58 @@
         const button=elt('button','Lihat 100 data terakhir','btn alt sm');
         button.type='button';
         button.addEventListener('click',()=>void loadRecords(booth.id));
-        td.append(button);tr.append(td);tbody.append(tr);
+        td.append(button);
+        const purgeButton=elt('button',purgeAllowed?'Bersihkan data':'Hapus nonaktif','btn alt sm');
+        purgeButton.type='button';
+        purgeButton.disabled=!purgeAllowed;
+        purgeButton.title=purgeAllowed?
+          'Pembersihan arsip dengan konfirmasi nama dan backup privat':
+          'Super Admin harus memverifikasi backup dan mengaktifkan pemulihan di VPS.';
+        purgeButton.style.marginLeft='8px';
+        if(purgeAllowed) purgeButton.addEventListener('click',()=>void purgeBooth(booth));
+        td.append(purgeButton);
+        tr.append(td);tbody.append(tr);
       });
-      status.textContent=data.booths.length+' booth ditemukan. Mode hanya baca — penghapusan nonaktif.';
+      status.textContent=data.booths.length+' booth ditemukan. '+(purgeAllowed?
+        'Pembersihan tersedia hanya untuk booth offline dan disertai arsip pemulihan.':
+        'Mode hanya baca — penghapusan nonaktif sampai backup diverifikasi.');
     } catch(error) {
       status.textContent='Gagal memuat: '+error.message;
+    }
+  }
+  async function purgeBooth(booth) {
+    const choice=(prompt('Pembersihan '+booth.name+'\\nKetik GALERI, SESI, atau KEDUANYA:')||'').trim().toUpperCase();
+    if(!choice) return;
+    if(!['GALERI','SESI','KEDUANYA'].includes(choice)) {
+      alert('Pilihan tidak valid. Tidak ada data yang diubah.');
+      return;
+    }
+    const typed=prompt('Ketik nama booth dengan PERSIS untuk konfirmasi: '+booth.name);
+    if(typed!==booth.name) { alert('Nama booth berbeda. Dibatalkan.'); return; }
+    if(!confirm('Bersihkan '+choice+' dari '+booth.name+'? Tautan galeri yang dihapus tidak dapat dipakai lagi. Booth wajib offline. Arsip pemulihan privat akan dibuat.')) return;
+    try {
+      const token=sessionStorage.getItem('kaca_cloud_token');
+      if(!token) throw Error('Silakan login ulang.');
+      const response=await fetch('/api/admin/booth-storage/'+encodeURIComponent(booth.id)+'/purge',{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({
+          confirm_name:typed,
+          delete_sessions:choice==='SESI'||choice==='KEDUANYA',
+          delete_gallery:choice==='GALERI'||choice==='KEDUANYA'
+        }),
+        cache:'no-store'
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw Error(typeof result.detail==='string' ? result.detail : 'HTTP '+response.status);
+      alert('Pembersihan selesai. Arsip pemulihan: '+result.export_id+
+        '\\nSesi: '+result.sessions_deleted+', Galeri: '+result.gallery_deleted+
+        ', Berkas dikarantina: '+result.media_files_deleted+
+        ', Gagal dipindahkan: '+result.media_files_failed);
+      await reloadAdmin();
+    } catch(error) {
+      alert('Pembersihan dibatalkan / gagal: '+error.message);
     }
   }
   async function loadRecords(boothId) {

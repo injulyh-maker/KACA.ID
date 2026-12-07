@@ -61,5 +61,42 @@ jobs:
               assert len(list((root/'cloud_control'/'.studio-backups').glob('*.bak')))==1
               print('Dashboard patch idempotency OK')
           PY
+      - name: Verify production cleanup patch and two-gate security
+        run: |
+          python -m py_compile deploy/patch-production-superadmin-cleanup.py
+          python - <<'PY'
+          import os, subprocess, sys
+          script = 'from cloud_control import admin_storage; print(int(admin_storage.PURGE_ENABLED))'
+          for enable, backup, expected in [
+              ('0','0','0'), ('1','0','0'), ('0','1','0'), ('1','1','1')
+          ]:
+              env={**os.environ,'KACA_CLOUD_ENABLE_ADMIN_PURGE':enable,
+                   'KACA_CLOUD_ADMIN_PURGE_BACKUP_VERIFIED':backup}
+              result=subprocess.run([sys.executable,'-c',script],env=env,
+                                    text=True,capture_output=True,check=True)
+              assert result.stdout.strip()==expected,(enable,backup,result.stdout)
+          print('Dual backup-verification gate OK')
+          PY
+          python - <<'PY'
+          import tempfile, subprocess, shutil, pathlib, sys
+          patcher=pathlib.Path('deploy/patch-production-superadmin-cleanup.py').resolve()
+          with tempfile.TemporaryDirectory() as tmp:
+              root=pathlib.Path(tmp)
+              cloud=root/'cloud_control'
+              cloud.mkdir(parents=True)
+              (cloud/'server.py').write_text(
+                'from . import security_auth as mfa_tools\n'
+                'from cloud_control.web_gallery import attach_gallery\n'
+                'KACA_STUDIO_PRODUCTION_EXTENSION_V1 = True\n')
+              shutil.copy2('cloud_control/admin_storage.py',cloud/'admin_storage.py')
+              for _ in range(2):
+                  run=subprocess.run([sys.executable,str(patcher)],cwd=root,
+                                     text=True,capture_output=True)
+                  assert run.returncode==0,(run.stdout,run.stderr)
+              result=(cloud/'server.py').read_text()
+              assert result.count('KACA_SUPERADMIN_CLEANUP_EXTENSION_V1')==1
+              assert len(list((cloud/'.studio-backups').glob('*.bak')))==1
+              print('Production cleanup patch idempotency OK')
+          PY
       - name: Existing cloud gallery regressions
         run: python -m unittest discover -s cloud_control/tests -p 'test_gallery_storage.py' -v
