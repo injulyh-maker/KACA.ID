@@ -78,7 +78,7 @@ jobs:
           print('Dual backup-verification gate OK')
           PY
           python - <<'PY'
-          import tempfile, subprocess, shutil, pathlib
+          import tempfile, subprocess, shutil, pathlib, sys
           patcher=pathlib.Path('deploy/patch-production-superadmin-cleanup.py').resolve()
           with tempfile.TemporaryDirectory() as tmp:
               root=pathlib.Path(tmp)
