@@ -15,6 +15,8 @@ class AdminStorageTests(unittest.TestCase):
         sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
         from cloud_control import server
         cls.server=server
+        server.mail_enabled=lambda: True
+        server.send_security_mail=lambda *args,**kwargs: None
         cls.client=TestClient(server.app)
         server.create_superadmin("admin-storage@kaca.test","Storage Admin","AdminSecurePassword123!")
         login=cls.client.post("/api/auth/login",json={"email":"admin-storage@kaca.test","password":"AdminSecurePassword123!"})
