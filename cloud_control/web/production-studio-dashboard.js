@@ -7,6 +7,7 @@
   const ID = 'kaca-production-studio-section';
   const ADMIN_ID = 'kaca-production-storage-section';
   let selected = '';
+  let reportScope = 'today';
   let loaded = false;
   let lastBooths = [];
   const rp = value => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
@@ -55,12 +56,19 @@
     root = elt('section', null, 'card section kaca-production-panel');
     root.id = ID;
     const title = elt('h2','Analitik Pendapatan per Studio','section-title');
-    const note = elt('p','Pilih studio untuk melihat jumlah sesi, pendapatan terverifikasi dan estimasi yang belum dibayar. Semua data difilter per studio dan tanggal.','muted');
+    const note = elt('p','Pilih Hari Ini untuk kondisi aktual, Rentang Tanggal untuk periode tertentu, atau Akumulatif untuk keseluruhan riwayat studio. Jumlah sesi bukan pengunjung unik.','muted');
     const controls = elt('div',null,'kaca-production-controls');
     const boothLabel = elt('label','Studio');
     const booth = elt('select'); booth.id='kaca-prod-booth';
     booth.setAttribute('aria-label','Pilih studio laporan');
     boothLabel.append(booth);
+    const scopeLabel=elt('label','Periode laporan');
+    const scopeSelect=elt('select');scopeSelect.id='kaca-prod-scope';
+    for(const [value,label] of [['today','Hari Ini'],['range','Rentang Tanggal'],['all','Akumulatif (Semua Waktu)']]){
+      const option=elt('option',label);option.value=value;scopeSelect.append(option);
+    }
+    scopeSelect.value=reportScope;
+    scopeLabel.append(scopeSelect);
     const startLabel = elt('label','Dari tanggal');
     const start = elt('input');start.type='date';start.id='kaca-prod-start';start.value=minusDays(localDay(),29);
     startLabel.append(start);
@@ -68,7 +76,19 @@
     const end = elt('input');end.type='date';end.id='kaca-prod-end';end.value=localDay();
     endLabel.append(end);
     const button = elt('button','Tampilkan','btn');button.type='button';button.id='kaca-prod-refresh';
-    controls.append(boothLabel,startLabel,endLabel,button);
+    controls.append(boothLabel,scopeLabel,startLabel,endLabel,button);
+    const showDateFields=()=>{
+      const visible=reportScope==='range';
+      startLabel.hidden=!visible;
+      endLabel.hidden=!visible;
+      start.disabled=!visible;end.disabled=!visible;
+    };
+    showDateFields();
+    scopeSelect.addEventListener('change',()=>{
+      reportScope=scopeSelect.value;
+      showDateFields();
+      void reloadDaily();
+    });
     const status = elt('p','Pilih studio untuk menampilkan laporan.','muted');status.id='kaca-prod-status';
     const summary = elt('div',null,'kaca-production-summary');summary.id='kaca-prod-summary';
     const tableWrap=elt('div',null,'tablewrap');
@@ -96,7 +116,14 @@
     const end=id('kaca-prod-end').value;
     status.textContent='Memuat data studio...';
     try {
-      const qs = new URLSearchParams({booth_id:selected,date_from:start,date_to:end});
+      const params = reportScope==='all'
+        ? {booth_id:selected,scope:'all'}
+        : {booth_id:selected,scope:'range',date_from:reportScope==='today'?localDay():start,
+           date_to:reportScope==='today'?localDay():end};
+      if(reportScope==='range' && (!start||!end||start>end)){
+        throw Error('Rentang tanggal tidak valid.');
+      }
+      const qs = new URLSearchParams(params);
       const d=await request('/production/studio/daily?'+qs.toString());
       const summary=id('kaca-prod-summary');
       summary.replaceChildren();
@@ -117,13 +144,21 @@
           .forEach(v=>cell(tr,v));
         tbody.append(tr);
       });
-      // Make the existing headline cards display the chosen booth, not mixed totals.
+      if (reportScope==='all') {
+        const tr=elt('tr');
+        const td=elt('td','Total sepanjang waktu tercantum di kartu ringkasan. Pilih Rentang Tanggal untuk rincian harian.');
+        td.colSpan=4;tr.append(td);tbody.append(tr);
+      }
+      // Make the existing headline cards display the chosen booth and selected report scope.
       const visitors=id('metricVisitors'),revenue=id('metricRevenue'),estimate=id('metricEstimate');
       if (visitors) visitors.textContent=amount(d.totals.visitors);
       if (revenue) revenue.textContent=rp(d.totals.revenue_idr);
       if (estimate) estimate.textContent=rp(d.totals.unverified_estimate_idr);
-      status.textContent='Studio: '+d.booth_name+' | '+d.date_from+' sampai '+d.date_to+
-        ' | Sesi dihitung, bukan pengunjung unik.';
+      const periodLabel=reportScope==='all'?'Akumulatif sepanjang waktu':
+        reportScope==='today'?'Hari Ini ('+localDay()+')':
+        d.date_from+' sampai '+d.date_to;
+      status.textContent='Studio: '+d.booth_name+' | '+periodLabel+
+        ' | Sesi dihitung, bukan pengunjung unik. Grafik di atas menggunakan filter periode tersendiri.';
       const trend=id('trendBooth');
       if (trend && [...trend.options].some(o=>o.value===selected)) {
         trend.value=selected;
