@@ -20,7 +20,7 @@ ANCHOR = "await loadTrend();break;"
 INSERT = "await loadTrend();if(window.KacaStudioProduction)await window.KacaStudioProduction.refresh(d,allBooths);break;"
 LINK = '<link rel="stylesheet" href="/static/production-studio-dashboard.css">'
 SCRIPT = '<script src="/static/production-studio-dashboard.js"></script>'
-MARKER = 'KACA_STUDIO_DASHBOARD_OVERLAY_V1'
+MARKER = 'KACA_ID_STUDIO_DASHBOARD_OVERLAY_V1'
 
 
 def main():
