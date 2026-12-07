@@ -757,7 +757,7 @@ async function renderSessionSettings(){
  document.querySelectorAll('input[name="sessionMode"]').forEach(r=>r.onchange=()=>{document.querySelectorAll('.mode-card').forEach(c=>c.classList.toggle('selected',c.querySelector('input').checked));$('#durationField').style.opacity=$('input[name="sessionMode"]:checked').value==='timed'?'1':'.45';});
  $('#durationField').style.opacity=mode==='timed'?'1':'.45';
  $('#saveSessionSettings').insertAdjacentHTML('beforebegin',`<div class="panel kaca-session-print-options"><h3>Opsi Tambah Cetak & Cetak Otomatis</h3><p class="muted">Tentukan apakah pelanggan boleh memilih tambahan salinan pada slide Hasil. Cetak otomatis mengunci tombol cetak untuk menghindari pengulangan tanpa sengaja.</p><label class="frame-enable-check"><input id="additionalPrintEnabled" type="checkbox" ${settings.additionalPrintEnabled?'checked':''}><span>Aktifkan tombol Tambah Cetak di hasil akhir</span></label><div class="field"><label>Maksimum jumlah salinan yang dapat dipilih pelanggan</label><select id="additionalPrintMaxCopies">${[1,2,3,4,5,6,7,8,9,10,15,20].map(n=>`<option value="${n}" ${Number(settings.additionalPrintMaxCopies||5)===n?'selected':''}>${n} lembar</option>`).join('')}</select></div><label class="frame-enable-check"><input id="autoPrintEnabled" type="checkbox" ${settings.autoPrintEnabled?'checked':''}><span>Cetak otomatis saat slide Hasil Akhir tampil</span></label><p class="muted">Pada cetak otomatis, file dengan QR (jika diaktifkan) akan disiapkan dahulu. Tombol Cetak Hasil akan terkunci. Pastikan printer dipilih pada menu Printer & Kertas.</p></div>`);
- $('#autoPrintEnabled').onchange=()=>{if($('#autoPrintEnabled').checked){$('#additionalPrintEnabled').checked=false;$('#additionalPrintEnabled').disabled=true;}else $('#additionalPrintEnabled').disabled=false;};
+ $('#autoPrintEnabled').onchange=()=>{$('#additionalPrintEnabled').disabled=false;};
  $('#autoPrintEnabled').onchange();
  $('#saveSessionSettings').onclick=async()=>{settings.retakeEnabled=$('#retakeEnabled').checked;settings.sessionMode=$('input[name="sessionMode"]:checked').value;settings.frameSlots=String(hasManualLayout?settings.layoutSlots.length:$('#settingFrameSlots').value);settings.sessionDurationMinutes=Math.max(1,Math.min(60,Number($('#settingDuration').value)||5));settings.resultReturnSeconds=Math.max(5,Math.min(600,Number($('#resultReturnSeconds').value)||30));settings.completionDelaySeconds=Math.max(0,Math.min(60,Number($('#completionDelaySeconds').value)||0));settings.livePhotoEnabled=$('#livePhotoToggle').checked;settings.livePhotoDuration=Math.max(5,Math.min(30,Number($('#livePhotoDuration').value)||5));settings.exitSessionPin=$('#exitSessionPin').value.trim();settings.additionalPrintEnabled=$('#additionalPrintEnabled').checked;settings.additionalPrintMaxCopies=Math.max(1,Math.min(20,Number($('#additionalPrintMaxCopies').value)||5));settings.autoPrintEnabled=$('#autoPrintEnabled').checked;await saveScopedSettings();$('#sessionSettingsNotice').textContent=`Tersimpan. Mode ${settings.sessionMode==='timed'?'Durasi':'Jumlah Foto'}, ${settings.frameSlots} slot frame${settings.sessionMode==='timed'?' · '+settings.sessionDurationMinutes+' menit':''}. Live Photo ${settings.livePhotoEnabled?'aktif · '+settings.livePhotoDuration+' detik':'nonaktif'}.`;};
 }
@@ -786,9 +786,9 @@ async function renderPriceSettings(){
     settings.additionalPrintPrice=amount;
     try{
       await saveScopedSettings();
-      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount})});
+      const response=await api('/api/extra-print/config',{method:'POST',body:JSON.stringify({price_per_copy:amount,operator_pin:settings.adminPin||''})});
       if(!response.ok)throw Error('Konfigurasi backend tidak tersimpan.');
-      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga per lembar tersimpan: Rp '+amount.toLocaleString('id-ID');
+      panel.querySelector('#additionalPrintPriceNotice').textContent='Harga per lembar tersimpan: Rp '+amount.toLocaleString('id-ID')+(response.cash_pin_configured?' · Cash dengan PIN aktif.':' · Atur PIN operator 4–8 digit untuk Cash.');
     }catch(err){
       panel.querySelector('#additionalPrintPriceNotice').textContent='Pengaturan lokal tersimpan, tetapi gateway cetak perlu disinkronkan: '+err.message;
     }
@@ -1656,34 +1656,71 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID. QR akan muncul setelah unggahan pertama selesai.';
    }
  }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
- const makePrintRequest=async(copies,automatic=false)=>{
+ const makePrintRequest=async(copies,automatic=false,extraPayment=null)=>{
    const input={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',
       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
       copies:Math.max(1,Math.min(20,Number(copies)||1)),dpi:Number(settings.printDpi||300),
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
-      auto_print:!!automatic};
+      auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
    return api(`/api/session/${sid}/print`,{method:'POST',body:JSON.stringify(input)});
  };
  const printButton=$cap('#printSession');
- if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
- else if(settings.additionalPrintEnabled)printButton.textContent='Tambah Cetak';
+ if(settings.additionalPrintEnabled){printButton.disabled=false;printButton.textContent='Tambah Cetak';}
+ else if(settings.autoPrintEnabled){printButton.disabled=true;printButton.textContent='Cetak Otomatis Aktif';}
  printButton.onclick=async()=>{
-   if(settings.autoPrintEnabled)return;
+   if(settings.autoPrintEnabled&&!settings.additionalPrintEnabled)return;
    const btn=$cap('#printSession'),notice=$cap('#shareNotice');
    let copies=Number(settings.printCopies||1);
+   let extraPayment=null;
    if(settings.additionalPrintEnabled){
      const max=Math.max(1,Math.min(20,Number(settings.additionalPrintMaxCopies||5)));
-     copies=await new Promise(resolve=>{
+     const priceInfo=await api('/api/extra-print/config');
+     const each=Math.max(0,Number(priceInfo.price_per_copy)||0);
+     const choice=await new Promise(resolve=>{
        const overlay=document.createElement('div');overlay.className='session-pin-overlay';
-       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah salinan yang ingin dicetak.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><div class="actions"><button type="button" class="btn" data-print-confirm>Cetak Sekarang</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
+       overlay.innerHTML=`<div class="session-pin-card"><h3>Tambah Cetak Hasil</h3><p>Pilih jumlah dan pembayaran tambahan. Harga per lembar: <b>Rp ${each.toLocaleString('id-ID')}</b>.</p><select id="customerPrintCopies">${Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1} lembar</option>`).join('')}</select><p id="printTotal">Total: Rp ${each.toLocaleString('id-ID')}</p><div class="field" id="printMethodWrap"><label>Metode Pembayaran</label><select id="printPaymentMethod">${each===0?'<option value="free">Gratis</option>':'<option value="cash">Cash (konfirmasi PIN operator)</option><option value="qris">QRIS (verifikasi otomatis)</option>'}</select></div><div class="field" id="printPinWrap" ${each===0?'hidden':''}><label>PIN Operator (Cash)</label><input type="password" id="printOperatorPin" inputmode="numeric" maxlength="8" autocomplete="off"></div><div class="actions"><button type="button" class="btn" data-print-confirm>Konfirmasi Pembayaran</button><button type="button" class="btn secondary" data-print-cancel>Batal</button></div></div>`;
        document.body.appendChild(overlay);
-       overlay.querySelector('[data-print-confirm]').onclick=()=>{const value=Number(overlay.querySelector('#customerPrintCopies').value);overlay.remove();resolve(value);};
+       const count=overlay.querySelector('#customerPrintCopies'),method=overlay.querySelector('#printPaymentMethod');
+       const update=()=>{overlay.querySelector('#printTotal').textContent='Total: Rp '+(each*Number(count.value)).toLocaleString('id-ID');overlay.querySelector('#printPinWrap').hidden=method.value!=='cash';};
+       count.onchange=update;method.onchange=update;update();
+       overlay.querySelector('[data-print-confirm]').onclick=()=>{const result={copies:Number(count.value),method:method.value,pin:overlay.querySelector('#printOperatorPin').value,total:each*Number(count.value)};overlay.remove();resolve(result);};
        overlay.querySelector('[data-print-cancel]').onclick=()=>{overlay.remove();resolve(null);};
      });
-     if(copies==null)return;
+     if(!choice)return;
+     copies=choice.copies;
+     if(choice.method==='cash'&&!choice.pin){notice.textContent='Masukkan PIN operator untuk konfirmasi pembayaran Cash.';return;}
+     extraPayment={method:choice.method,pin:choice.pin||'',invoice:'',amount:choice.total};
+     if(choice.method==='qris'){
+       let checkout;
+       try{checkout=await api('/api/extra-print/checkout/create',{method:'POST',body:JSON.stringify({session_id:sid,copies})});}
+       catch(e){notice.textContent='QRIS tambah cetak belum siap: '+e.message;return;}
+       const paid=await new Promise(resolve=>{
+         const overlay=document.createElement('div');overlay.className='session-pin-overlay';
+         overlay.innerHTML=`<div class="session-pin-card qris-online-card"><h3>QRIS Tambah Cetak — Rp ${Number(checkout.amount).toLocaleString('id-ID')}</h3><p>Pembayaran harus dikonfirmasi oleh server gateway sebelum mencetak.</p><div id="extraQrisState" class="notice">Menunggu pembayaran…</div><div class="actions"><button type="button" class="btn" id="openExtraQris">Buka Pembayaran QRIS</button><button type="button" class="btn secondary" id="cancelExtraQris">Batal</button></div></div>`;
+         document.body.append(overlay);
+         let closed=false,checking=false;
+         const finish=ok=>{if(closed)return;closed=true;clearInterval(timer);overlay.remove();resolve(ok);};
+         overlay.querySelector('#openExtraQris').onclick=()=>window.kaca.openQrisCheckout(checkout.checkout_url).catch(e=>{overlay.querySelector('#extraQrisState').textContent=e.message;});
+         overlay.querySelector('#cancelExtraQris').onclick=()=>{window.kaca.closeQrisCheckout?.().catch(()=>{});finish(false);};
+         const check=async()=>{if(closed||checking)return;checking=true;try{
+           const response=await api('/api/qris/checkout/status?invoice='+encodeURIComponent(checkout.invoice));
+           if(response.status==='paid'){finish(true);return;}
+           if(['expired','failed'].includes(response.status)){overlay.querySelector('#extraQrisState').textContent='Pembayaran '+response.status+'. Batalkan dan coba lagi.';return;}
+           overlay.querySelector('#extraQrisState').textContent='Menunggu verifikasi pembayaran gateway…';
+         }catch(e){if(!closed)overlay.querySelector('#extraQrisState').textContent='Status QRIS: '+e.message;}finally{checking=false;}};
+         const timer=setInterval(check,checkout.provider==='midtrans'?5000:10000);
+         void check();
+       });
+       if(!paid){notice.textContent='Pembayaran QRIS dibatalkan. Tidak ada cetak tambahan.';return;}
+       extraPayment.invoice=checkout.invoice;
+     }
    }
-   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies);
+   try{btn.disabled=true;btn.textContent='Mengirim ke printer…';const pr=await makePrintRequest(copies,false,extraPayment);
      notice.textContent=pr.message||`${copies} salinan dikirim ke antrean printer.`;
+     if(extraPayment&&pr.ok){
+       try{await window.kaca.recordExtraPrint({session_id:sid,method:extraPayment.method==='free'?'free':extraPayment.method,copies,amount:extraPayment.amount,payment_id:extraPayment.invoice||''});}
+       catch(err){console.warn('[KACA_EXTRA_PRINT_LEDGER]',err);}
+     }
    }catch(e){notice.textContent='Gagal mencetak: '+e.message;}
    finally{btn.disabled=false;btn.textContent=settings.additionalPrintEnabled?'Tambah Cetak':'Cetak Hasil';}
  };
