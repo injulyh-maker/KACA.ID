@@ -62,6 +62,13 @@ class AdminStorageTests(unittest.TestCase):
 
     def test_02_safe_purge_requires_name_and_preserves_core(self):
         url="/api/admin/booth-storage/"+self.booth+"/purge"
+        from cloud_control import admin_storage
+        self.assertFalse(admin_storage.PURGE_ENABLED, "Destructive cleanup must default to disabled")
+        self.assertFalse(self.client.get("/api/admin/booth-storage",headers=self.admin).json()["purge_enabled"])
+        self.assertEqual(self.client.post(url,headers=self.admin,json={
+            "confirm_name":"Studio Poso","delete_sessions":True}).status_code,503)
+        # CI is an isolated throwaway database; opt-in explicitly to exercise the purge flow.
+        admin_storage.PURGE_ENABLED=True
         self.assertEqual(self.client.post(url,headers=self.owner,json={
             "confirm_name":"Studio Poso","delete_sessions":True}).status_code,403)
         self.assertEqual(self.client.post(url,headers=self.admin,json={
@@ -84,6 +91,7 @@ class AdminStorageTests(unittest.TestCase):
             self.assertGreater(con.execute("SELECT COUNT(*) FROM audit WHERE booth_id=?",(self.booth,)).fetchone()[0],0)
         history=self.client.get("/api/admin/booth-storage/history",headers=self.admin).json()["items"]
         self.assertEqual(history[0]["id"],body["export_id"])
+        admin_storage.PURGE_ENABLED=False
 
 if __name__=="__main__":
     unittest.main()

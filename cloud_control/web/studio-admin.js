@@ -43,7 +43,9 @@ async function loadAdminStorage(){
     cell(tr,storageSize(b.gallery_bytes)+' / '+storageSize(b.gallery_quota_bytes));
     cell(tr,b.sessions+' sesi, '+storageSize(b.session_thumbnail_bytes));
     const actions=cell(tr,'');
-    const btn=node('button','Bersihkan Data','btn alt sm');btn.type='button';
+    const btn=node('button',report.purge_enabled?'Bersihkan Data':'Hapus dinonaktifkan','btn alt sm');btn.type='button';
+    btn.disabled=!report.purge_enabled;
+    if(!report.purge_enabled)btn.title='Hanya dapat diaktifkan administrator VPS setelah backup dan prosedur pemulihan diverifikasi.';
     btn.onclick=async()=>{
       const choice=(prompt('Booth '+b.name+': ketik GALERI, SESI, atau KEDUANYA.')||'').trim().toUpperCase();
       if(!choice)return;
