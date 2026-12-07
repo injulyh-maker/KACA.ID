@@ -937,7 +937,7 @@ async function renderPriceSettings(){
 
 async function renderWindowsAnalytics(){
   const root=$('#content');
-  root.innerHTML='<section class="panel"><div class="eyebrow2">KACA.ID / LAPORAN STUDIO</div><h3>Analisa Kunjungan & Transaksi</h3><p class="muted">Data bersumber dari hasil sesi lokal. Jumlah kunjungan berarti sesi selesai, bukan pengunjung unik. QRIS hanya dianggap diterima jika statusnya terverifikasi. Cetak tambahan dihitung terpisah.</p><div class="form-grid"><div class="field"><label>Periode</label><select id="analyticsPeriod"><option value="today">Hari Ini</option><option value="week">7 Hari</option><option value="month">30 Hari</option><option value="all">Akumulatif</option><option value="custom">Tanggal Pilihan</option></select></div><div class="field"><label>Dari Tanggal</label><input type="date" id="analyticsStart"></div><div class="field"><label>Sampai Tanggal</label><input type="date" id="analyticsEnd"></div></div><div class="actions"><button type="button" class="btn" id="analyticsRefresh">Tampilkan Rekap</button><button type="button" class="btn secondary" id="analyticsExportCsv" disabled>Unduh Excel CSV</button></div><div id="analyticsStatus" class="notice">Memuat data...</div><div id="analyticsMetrics" class="kaca-analytics-metrics"></div><div class="tablewrap" style="overflow:auto"><table class="table" style="width:100%"><thead><tr><th>Tanggal</th><th>Sesi</th><th>Voucher</th><th>QRIS terverifikasi</th><th>Cash tambah cetak</th><th>QRIS tambah cetak</th><th>Total tercatat</th></tr></thead><tbody id="analyticsRows"></tbody></table></div></section>';
+  root.innerHTML='<section class="panel"><div class="eyebrow2">KACA.ID / LAPORAN STUDIO</div><h3>Analisa Kunjungan & Transaksi</h3><p class="muted">Data bersumber dari hasil sesi lokal. Jumlah kunjungan berarti sesi selesai, bukan pengunjung unik. QRIS dihitung sebagai penerimaan hanya jika terverifikasi. Nilai voucher adalah nilai manfaat sesi non-tunai, bukan uang kas diterima. Voucher lama tanpa snapshot ditandai estimasi harga saat ini.</p><div class="form-grid"><div class="field"><label>Periode</label><select id="analyticsPeriod"><option value="today">Hari Ini</option><option value="week">7 Hari</option><option value="month">30 Hari</option><option value="all">Akumulatif</option><option value="custom">Tanggal Pilihan</option></select></div><div class="field"><label>Dari Tanggal</label><input type="date" id="analyticsStart"></div><div class="field"><label>Sampai Tanggal</label><input type="date" id="analyticsEnd"></div></div><div class="actions"><button type="button" class="btn" id="analyticsRefresh">Tampilkan Rekap</button><button type="button" class="btn secondary" id="analyticsExportCsv" disabled>Unduh Excel CSV</button></div><div id="analyticsStatus" class="notice">Memuat data...</div><div id="analyticsMetrics" class="kaca-analytics-metrics"></div><div class="tablewrap" style="overflow:auto"><table class="table" style="width:100%"><thead><tr><th>Tanggal</th><th>Sesi</th><th>Voucher</th><th>QRIS terverifikasi</th><th>Nilai sesi voucher</th><th>Diskon voucher</th><th>Cash tambah cetak</th><th>QRIS tambah cetak</th><th>Nilai sesi + cetak</th></tr></thead><tbody id="analyticsRows"></tbody></table></div></section>';
   const $a=id=>root.querySelector('#'+id);
   const current=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   $a('analyticsStart').value=current;
@@ -953,6 +953,8 @@ async function renderWindowsAnalytics(){
       const response=await api('/api/sessions');
       if(!response?.ok||!Array.isArray(response.sessions))throw Error('Daftar sesi lokal tidak tersedia.');
       const extra=await window.kaca.readExtraPrintRecords();
+      const currentPrice=await api('/api/qris/status').catch(()=>({amount:0}));
+      const legacyPrice=Math.max(0,Number(currentPrice.amount||0));
       const period=$a('analyticsPeriod').value;
       const end=current;
       const begin=period==='today'?end:period==='week'?new Date(Date.parse(end+'T00:00:00Z')-6*86400000).toISOString().slice(0,10):period==='month'?new Date(Date.parse(end+'T00:00:00Z')-29*86400000).toISOString().slice(0,10):'';
@@ -961,7 +963,7 @@ async function renderWindowsAnalytics(){
       if(period==='custom'&&(!from||!to||from>to))throw Error('Rentang tanggal tidak valid.');
       const rows=new Map();
       const row=day=>{
-        if(!rows.has(day))rows.set(day,{day,sessions:0,voucher:0,qris:0,cash:0,printQris:0,verifiedSession:0,estimates:0,printCopies:0});
+        if(!rows.has(day))rows.set(day,{day,sessions:0,voucher:0,qris:0,cash:0,printQris:0,verifiedSession:0,estimates:0,printCopies:0,voucherValue:0,voucherDiscount:0,legacyVoucherCount:0,legacyVoucherValue:0});
         return rows.get(day);
       };
       const include=day=>!!day&&(!from||day>=from)&&(!to||day<=to);
@@ -972,7 +974,17 @@ async function renderWindowsAnalytics(){
         const method=String(session.payment_method||'').toLowerCase();
         const verified=session.payment_verification==='success'||session.verified_paid===true||session.verified_paid===1;
         const total=Number(session.payment_amount_idr??session.amount_idr??0)||0;
-        if(method==='voucher'||session.voucher_code)r.voucher++;
+        if(method==='voucher'||session.voucher_code){
+          r.voucher++;
+          if(session.voucher_face_value_idr!==undefined&&session.voucher_face_value_idr!==null){
+            r.voucherValue+=Math.max(0,Number(session.voucher_face_value_idr)||0);
+            r.voucherDiscount+=Math.max(0,Number(session.voucher_discount_idr)||0);
+          }else{
+            r.legacyVoucherCount++;
+            r.legacyVoucherValue+=legacyPrice;
+            r.voucherValue+=legacyPrice;
+          }
+        }
         if(verified&&method.startsWith('qris')){r.qris++;r.verifiedSession+=Math.max(0,total);}
         else if(total>0&&!verified)r.estimates+=Math.max(0,total);
       }
@@ -985,19 +997,22 @@ async function renderWindowsAnalytics(){
       }
       report=[...rows.values()].sort((a,b)=>b.day.localeCompare(a.day));
       const totals=report.reduce((acc,r)=>{
-        for(const field of ['sessions','voucher','qris','cash','printQris','verifiedSession','estimates','printCopies'])acc[field]=(acc[field]||0)+r[field];
+        for(const field of ['sessions','voucher','qris','cash','printQris','verifiedSession','estimates','printCopies','voucherValue','voucherDiscount','legacyVoucherCount','legacyVoucherValue'])acc[field]=(acc[field]||0)+r[field];
         return acc;
       },{});
       $a('analyticsMetrics').innerHTML=[
         ['Sesi / Kunjungan',totals.sessions||0],
         ['Pembayaran QRIS sesi',totals.qris||0],
         ['Voucher digunakan',totals.voucher||0],
-        ['Pendapatan sesi terverifikasi',printMoney(totals.verifiedSession)],
+        ['Penerimaan QRIS sesi terverifikasi',printMoney(totals.verifiedSession)],
+        ['Nilai sesi voucher (non-tunai)',printMoney(totals.voucherValue)],
+        ['Diskon voucher',printMoney(totals.voucherDiscount)],
+        ['Nilai layanan sesi + cetak',printMoney((totals.verifiedSession||0)+(totals.voucherValue||0)+(totals.cash||0)+(totals.printQris||0))],
         ['Tambah cetak terlapor',printMoney((totals.cash||0)+(totals.printQris||0))],
         ['Estimasi belum terverifikasi',printMoney(totals.estimates)]
       ].map(([label,val])=>'<div class="panel"><small>'+esc(label)+'</small><h3>'+esc(val)+'</h3></div>').join('');
-      $a('analyticsRows').innerHTML=report.map(r=>'<tr><td>'+esc(r.day)+'</td><td>'+r.sessions+'</td><td>'+r.voucher+'</td><td>'+r.qris+'</td><td>'+printMoney(r.cash)+'</td><td>'+printMoney(r.printQris)+'</td><td>'+printMoney(r.verifiedSession+r.cash+r.printQris)+'</td></tr>').join('')||'<tr><td colspan="7">Belum ada data pada periode ini.</td></tr>';
-      $a('analyticsStatus').textContent='Rekap berdasarkan manifest sesi selesai dan catatan tambah cetak lokal. Periode: '+(from||'Awal')+' sampai '+(to||'Sekarang')+'. Pembayaran cash adalah konfirmasi operator; status dikirim ke printer bukan bukti cetak fisik selesai.';
+      $a('analyticsRows').innerHTML=report.map(r=>'<tr><td>'+esc(r.day)+'</td><td>'+r.sessions+'</td><td>'+r.voucher+'</td><td>'+r.qris+'</td><td>'+printMoney(r.voucherValue)+(r.legacyVoucherCount?' *':'')+'</td><td>'+printMoney(r.voucherDiscount)+'</td><td>'+printMoney(r.cash)+'</td><td>'+printMoney(r.printQris)+'</td><td>'+printMoney(r.verifiedSession+r.voucherValue+r.cash+r.printQris)+'</td></tr>').join('')||'<tr><td colspan="9">Belum ada data pada periode ini.</td></tr>';
+      $a('analyticsStatus').textContent='Rekap berdasarkan manifest sesi selesai dan catatan tambah cetak lokal. Periode: '+(from||'Awal')+' sampai '+(to||'Sekarang')+'. Nilai voucher bukan pembayaran QRIS/Cash. '+(totals.legacyVoucherCount?'Voucher historis tanpa snapshot: '+totals.legacyVoucherCount+' sesi; '+printMoney(totals.legacyVoucherValue)+' merupakan estimasi berdasarkan harga saat ini dan berubah jika harga diubah. ':'')+'Cash berdasarkan konfirmasi PIN operator; status terkirim tidak membuktikan cetak fisik selesai.';
       $a('analyticsExportCsv').disabled=false;
     }catch(e){$a('analyticsStatus').textContent='Gagal memuat rekap: '+e.message;$a('analyticsExportCsv').disabled=true;}
   };
@@ -1008,8 +1023,8 @@ async function renderWindowsAnalytics(){
     void refresh();
   };
   $a('analyticsExportCsv').onclick=()=>{
-    const columns=['tanggal','sesi','voucher','qris_sesi_terverifikasi','pendapatan_sesi_terverifikasi_rp','pendapatan_tambah_cetak_cash_rp','pendapatan_tambah_cetak_qris_rp','total_tercatat_rp','estimasi_belum_terverifikasi_rp','lembar_tambah_cetak'];
-    const rows=[columns,...report.map(r=>[r.day,r.sessions,r.voucher,r.qris,r.verifiedSession,r.cash,r.printQris,r.verifiedSession+r.cash+r.printQris,r.estimates,r.printCopies])];
+    const columns=['tanggal','sesi','voucher_digunakan','qris_sesi_terverifikasi','penerimaan_qris_terverifikasi_rp','nilai_sesi_voucher_non_tunai_rp','diskon_voucher_rp','voucher_lama_estimasi_rp','voucher_lama_jumlah','pendapatan_tambah_cetak_cash_rp','pendapatan_tambah_cetak_qris_rp','nilai_layanan_total_rp','estimasi_belum_terverifikasi_rp','lembar_tambah_cetak'];
+    const rows=[columns,...report.map(r=>[r.day,r.sessions,r.voucher,r.qris,r.verifiedSession,r.voucherValue,r.voucherDiscount,r.legacyVoucherValue,r.legacyVoucherCount,r.cash,r.printQris,r.verifiedSession+r.voucherValue+r.cash+r.printQris,r.estimates,r.printCopies])];
     const csv='\ufeff'+rows.map(cols=>cols.map(csvCell).join(';')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='KACA-ID-Analisa-'+current+'.csv';
