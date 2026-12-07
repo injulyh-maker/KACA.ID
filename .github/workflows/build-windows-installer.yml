@@ -106,6 +106,13 @@ jobs:
           node tests/windows_v097_features_test.js
           ./runtime/python/python.exe -I -m py_compile backend/extra_print.py backend/camera_server.py backend/print_queue.py
           ./runtime/python/python.exe -I backend/tests/test_extra_print_manager.py
+      - name: Verify v0.9.108 voucher discounts, QRIS display and revenue reporting
+        shell: pwsh
+        run: |
+          node --check src/app.js
+          node tests/windows_v09108_voucher_analytics_test.js
+          ./runtime/python/python.exe -I -m py_compile backend/voucher_pricing.py backend/camera_server.py
+          ./runtime/python/python.exe -I backend/tests/test_voucher_pricing.py
       - name: Test offline signed license
         shell: pwsh
         run: node tests/publish_license_offline_test.js
