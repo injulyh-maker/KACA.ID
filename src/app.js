@@ -3230,7 +3230,7 @@ const bootKaca=async(offline=false)=>{
   settings=effectiveSettings();applyAppTheme();
   $('#version').textContent='v'+await window.kaca.version();
   // Dashboard must remain available even when camera startup is slow.
-   await showDashboardFromStartup(true);
+   await showDashboardFromStartup(offline);
    if(!offline){
     void waitForCameraService().then(()=>{
      console.info('[KACA_BOOT_BACKEND_READY]');
