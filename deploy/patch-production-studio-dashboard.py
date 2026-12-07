@@ -19,7 +19,7 @@ CSS = ROOT / "production-studio-dashboard.css"
 ANCHOR = "await loadTrend();break;"
 INSERT = "await loadTrend();if(window.KacaStudioProduction)await window.KacaStudioProduction.refresh(d,allBooths);break;"
 LINK = '<link rel="stylesheet" href="/static/production-studio-dashboard.css">'
-SCRIPT = '<script src="/static/production-studio-dashboard.js" defer></script>'
+SCRIPT = '<script src="/static/production-studio-dashboard.js"></script>'
 MARKER = 'KACA_STUDIO_DASHBOARD_OVERLAY_V1'
 
 
@@ -45,11 +45,7 @@ def main():
         raise SystemExit("RELEASE BLOCKED: HTML closing tags ambiguous")
     result = original.replace(ANCHOR, INSERT)
     result = result.replace("</head>", LINK + "\n</head>")
-    # Do not defer: HTML's inline classic scripts are executed first; dashboard
-    # overlay is loaded at page tail. Login interactions occur later.
-    result = result.replace(SCRIPT, SCRIPT)
-    result = result.replace("</body>", SCRIPT.replace(' defer','') + "\n</body>")
-    if MARKER not in JS.read_text(encoding="utf-8"):
+    # Classic script loads after existing inline application logic.\n    result = result.replace("</body>", SCRIPT + "\\n</body>")\n    if MARKER not in JS.read_text(encoding="utf-8"):
         raise SystemExit("RELEASE BLOCKED: JS marker not found")
     backup = TARGET.with_name(TARGET.name + ".before-studio-" +
         datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + ".bak")
