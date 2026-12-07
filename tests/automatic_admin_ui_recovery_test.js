@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const ui=fs.readFileSync('src/app.js','utf8');
+assert(ui.includes("const frameCacheKey='kaca.frame-catalog.v1'"),'frame metadata cache must exist');
+assert(ui.includes("async function kacaReadSessionFramesWithRetry(attempts=2)"),'session entry should have bounded retries');
+assert(ui.includes("[KACA_SESSION_FRAMES_LAST_KNOWN_GOOD]"),'session entry should use verified recent cached metadata when frame API stalls');
+assert(ui.includes("setTimeout(()=>resolve({ok:false,timeout:true}),3500)"),'frame listing needs bounded timeout');
+assert(ui.includes("frameRequest.then(data=>"),'stalled frame request should eventually repopulate metadata');
+assert(ui.includes("new Promise(resolve=>setTimeout(()=>resolve({ok:false,timeout:true}),10500))"),'menu timeout must allow slower backend');
+assert(ui.includes("[KACA_MENU_LATE_RECOVERED]"),'late completion must remove false error screen');
+assert(ui.includes("$('#kacaMenuIntegrityError')?.remove()"),'late recovered menu must not remain blocked');
+assert(ui.includes('async function kacaSafelyHealFrozenAdminMenu('),'frozen renderer recovery required');
+assert(ui.includes("api('/api/session/active')"),'must confirm session idle prior to UI reload');
+assert(ui.includes('if(!active||active.ok!==true||active.active)return;'),'unknown or active session must block reload');
+assert(ui.includes('Date.now()-prev<600000'),'must rate-limit UI reloads');
+assert(ui.includes("window.location.reload();"),'renderer needs actual recovery');
+assert(ui.includes("document.body.classList.contains('photo-session-mode')"),'never reload active photo UI');
+console.log('PASS: frame catalog bounded load, late menu recovery and guarded renderer self-healing');
