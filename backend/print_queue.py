@@ -73,8 +73,10 @@ class PrintQueue:
                 'error': row['error'], 'created': row['created'], 'updated': row['updated']}
 
     def list(self, limit=100):
+        # Submitted jobs are retained as hidden deduplication tombstones: they
+        # must never reappear in the operator history or be replayed after exit.
         with self.lock, self._connect() as db:
-            rows = db.execute('SELECT * FROM print_jobs ORDER BY id DESC LIMIT ?', (max(1, min(500, int(limit))),)).fetchall()
+            rows = db.execute("SELECT * FROM print_jobs WHERE status != 'submitted' ORDER BY id DESC LIMIT ?", (max(1, min(500, int(limit))),)).fetchall()
             return [self._public(r) for r in rows]
 
     def claim(self):
