@@ -2,6 +2,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from cloud_control.release_version import (
     ReleaseVersionError, filename_version, read_installer_metadata,
 )
@@ -22,7 +23,8 @@ class ReleaseVersionTests(unittest.TestCase):
             path = Path(directory) / "staged_upload.tmp"
             data = b"MZ" + b"not-a-real-PE-fixture"
             path.write_bytes(data)
-            result = read_installer_metadata(path, "KACA-ID-Setup-0.9.109-build.435-x64.exe")
+            with patch("cloud_control.release_version._pe_product_version", return_value=None):
+                result = read_installer_metadata(path, "KACA-ID-Setup-0.9.109-build.435-x64.exe")
             self.assertEqual(result["version"], "0.9.109-build.435")
             self.assertEqual(result["sha256"], hashlib.sha256(data).hexdigest())
             self.assertEqual(result["size_bytes"], len(data))
