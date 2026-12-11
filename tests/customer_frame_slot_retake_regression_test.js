@@ -17,6 +17,15 @@ assert(app.includes('photoIndex:Number.isInteger(Number(v.photo_index))?Number(v
 assert(app.includes('photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i'), 'Printed composition must preserve configured duplicate sources');
 assert(app.includes('drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[]'), 'Repeatable QR positions must reach render payload');
 assert(app.includes('duplicateDriveQr'), 'QR duplication UI missing');
+assert(app.includes('id="contentConsentEnabled"'), 'Session settings must expose photo content consent option');
+assert(app.includes('data-content-consent="yes"') && app.includes('data-content-consent="no"'), 'Guest must be able to explicitly accept or reject content use');
+assert(app.includes('await requestContentConsent();'), 'Consent must be collected before photo session start');
+assert(app.includes('content_consent:settings.contentConsentEnabled===true?contentConsentDecision:null'), 'Consent must be included in session start request');
+assert(app.includes('data-content-permission='), 'Output & Cetak must show consent status');
+assert(server.includes("'content_consent_enabled':data.get('content_consent_enabled') is True"), 'Consent enabled flag must persist in session manifest');
+assert(server.includes("'content_consent':(data.get('content_consent') is True)"), 'Consent decision must persist in session manifest');
+assert(server.includes('google_drive.color_content_approved_session_folder'), 'Approved sessions must request blue Drive folders');
+
 assert(app.includes("'autoStartPhotoFrame'];"), 'Auto-start flag must be scoped to an event');
 assert(app.includes('id="evAutoPhotoFrame"'), 'Event editor must expose auto photo start option');
 assert(app.includes('c.autoStartPhotoFrame=el(\'evAutoPhotoFrame\').checked'), 'Event editor must save the auto-start flag');
