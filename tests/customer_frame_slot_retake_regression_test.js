@@ -17,6 +17,13 @@ assert(app.includes('photoIndex:Number.isInteger(Number(v.photo_index))?Number(v
 assert(app.includes('photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i'), 'Printed composition must preserve configured duplicate sources');
 assert(app.includes('drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[]'), 'Repeatable QR positions must reach render payload');
 assert(app.includes('duplicateDriveQr'), 'QR duplication UI missing');
+assert(app.includes("'autoStartPhotoFrame'];"), 'Auto-start flag must be scoped to an event');
+assert(app.includes('id="evAutoPhotoFrame"'), 'Event editor must expose auto photo start option');
+assert(app.includes('c.autoStartPhotoFrame=el(\'evAutoPhotoFrame\').checked'), 'Event editor must save the auto-start flag');
+assert(app.includes('if(autoStartPhotoFrame&&chosenFrameId){await beginConfiguredPhotoSession();}'), 'Event-only free session must bypass the frame chooser');
+assert(app.includes('await beginConfiguredPhotoSession();\n      return;'), 'Paid event must bypass chooser only after successful transaction');
+assert(app.includes('let chosenFrameId=autoStartPhotoFrame?(availableFrames.some'), 'Auto-start must require configured active event frame');
+
 assert(server.includes("layouts = session.get('drive_qr_positions')"), 'Backend must render multiple QR positions');
 assert(server.includes('for layout in layouts[:8]:'), 'Backend must paint every configured QR placement');
 assert(server.includes("'drive_qr_positions':data.get('drive_qr_positions')"), 'QR positions must persist when starting a session');
