@@ -7,7 +7,7 @@ const uiMarkers=[
   'id="testGoogleDrive"', 'Tes Koneksi Google Drive',
   'Perbaiki & Sinkronkan Arsip Lokal', 'waiting_folder',
   "fetch('http://127.0.0.1:8765/api/google-drive/test'",
-  "img.dataset.resultLoaded='1'; // Do not immediately overwrite",
+  "img.onload=()=>{img.hidden=false;img.dataset.resultLoaded='1';",
   'print_qr_ready', 'drive_share_warning'
 ];
 const backendMarkers=[
