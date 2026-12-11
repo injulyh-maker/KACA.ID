@@ -5532,6 +5532,8 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                         return self.send_json({'ok':False,'error':'Preview Kamera Angle 2 belum aktif atau belum mengirim frame. Aktifkan kamera kedua terlebih dahulu.'},409)
                 elif not state.get('camera_open') or latest_frame is None:
                     return self.send_json({'ok':False,'error':'Aktifkan preview kamera Angle 1 sebelum memulai sesi.'},409)
+                if data.get('content_consent_enabled') is True and type(data.get('content_consent')) is not bool:
+                    return self.send_json({'ok':False,'error':'Pengunjung harus memilih Boleh atau Tidak Boleh untuk penggunaan foto sebagai konten.'},400)
                 payment_method=str(data.get('payment_method') or '').strip().lower()
                 voucher_code=str(data.get('voucher_code') or '').strip().upper()
                 if payment_method == 'qris_manual' and qris_config.get('mode','static_manual')!='static_manual':
