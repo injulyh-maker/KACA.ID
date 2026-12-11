@@ -13,8 +13,10 @@ assert(app.includes("img.loading='eager'"), 'All thumbnail cards must finish loa
 assert(app.includes('if(img.complete&&img.naturalWidth>0){resolve(true);return;}'), 'Already-loaded thumbnails must be reused across flow steps');
 assert(app.includes('img.dataset.frameSource=url'), 'Failed cards must remain retryable');
 assert(app.includes("img.onload=()=>"), 'Card load readiness required');
-assert(app.includes('photoIndex:selectionMode?i:'), 'Timed preview must map each visual slot independently');
-assert(app.includes('photo_index:selectionMode?i:'), 'Printed composition must preserve per-slot selections');
+assert(app.includes('photoIndex:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i'), 'Visual duplicate slots must preserve configured photo sources');
+assert(app.includes('photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i'), 'Printed composition must preserve configured duplicate sources');
+assert(app.includes('drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[]'), 'Repeatable QR positions must reach render payload');
+assert(app.includes('duplicateDriveQr'), 'QR duplication UI missing');
 assert(app.includes('previewSlotRects.findIndex('), 'Canvas must allow direct slot clicks');
 assert(app.includes('/thumbnail.jpg'), 'Frame cards must use thumbnail endpoint');
 assert(server.includes('FRAME_THUMBNAIL_DECODE_LOCK'), 'Frame decode must be memory bounded');
