@@ -5823,7 +5823,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                             return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
-                if isinstance(data.get('drive_qr_positions'),list): active_session['drive_qr_positions']=data.get('drive_qr_positions')[:8]
+                    if isinstance(data.get('drive_qr_positions'),list): active_session['drive_qr_positions']=data.get('drive_qr_positions')[:8]
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)
                     sid=active_session['id']
                     active_session=None
