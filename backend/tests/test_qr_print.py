@@ -1,5 +1,5 @@
 """Isolated QR integration regression: uses the QR composite functions from camera_server source, without starting the server."""
-import ast, hashlib, json, os, re, shutil, tempfile, unittest
+import ast, hashlib, json, os, re, shutil, tempfile, unittest, threading
 from pathlib import Path
 import numpy as np
 import cv2
@@ -18,7 +18,9 @@ class QRTests(unittest.TestCase):
             assert cv2.imwrite(str(folder/'output.jpg'),source)
             archive=Path(tmp)/'customer';archive.mkdir()
             env={'__builtins__':__builtins__,'cv2':cv2,'os':os,'re':re,'json':json,
-                 'hashlib':hashlib,'shutil':shutil,'SESSIONS_DIR':str(sessions),'FRAMES_DIR':str(frames)}
+                 'hashlib':hashlib,'shutil':shutil,'SESSIONS_DIR':str(sessions),'FRAMES_DIR':str(frames),
+                 'print_qr_render_lock':threading.RLock(),
+                 '_preferred_share_url':lambda data:data.get('drive_url','')}
             exec(compile(ast.Module(body=functions,type_ignores=[]),str(SERVER),'exec'),env)
             manifest={'id':sid,'drive_qr_enabled':True,'drive_url':'https://drive.google.com/drive/folders/TEST012345',
                       'drive_qr_layout':{'x':.1,'y':.2,'w':.2,'h':.2},
