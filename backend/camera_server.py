@@ -1487,46 +1487,56 @@ def _layout_slots(session, count, W, H):
 
 
 def _blend_drive_qr(canvas, session):
-    """Burn the current session's Drive-folder QR into the printable frame."""
-    if not session.get('drive_qr_enabled') or not _preferred_share_url(session):
+    """Burn one or more copies of the same session QR into the printable frame."""
+    url = _preferred_share_url(session)
+    if not session.get('drive_qr_enabled') or not url:
         return canvas
-    layout = session.get('drive_qr_layout') or {}
+    layouts = session.get('drive_qr_positions') or [session.get('drive_qr_layout') or {}]
+    if not isinstance(layouts, list) or not layouts:
+        layouts = [session.get('drive_qr_layout') or {}]
     try:
-        x = max(0.0, min(.99, float(layout.get('x', .78))))
-        y = max(0.0, min(.99, float(layout.get('y', .78))))
-        w = max(.04, min(.5, float(layout.get('w', .16))))
-        h = max(.04, min(.5, float(layout.get('h', w))))
         frame_id = session.get('frame_id') or (session.get('settings') or {}).get('frame_id')
         ch, cw = canvas.shape[:2]
-        fit_x = fit_y = 0.0; fit_w = float(cw); fit_h = float(ch)
+        fit_x = fit_y = 0.0
+        fit_w, fit_h = float(cw), float(ch)
         if frame_id and re.match(r'^[a-f0-9]{12,32}$', str(frame_id)):
-            frame = cv2.imread(os.path.join(FRAMES_DIR, str(frame_id)+'.png'), cv2.IMREAD_UNCHANGED)
+            frame = _cached_frame_png(frame_id)
             if frame is not None and frame.shape[1] and frame.shape[0]:
                 fh, fw = frame.shape[:2]
                 scale = min(cw / float(fw), ch / float(fh))
                 fit_w, fit_h = fw * scale, fh * scale
                 fit_x, fit_y = (cw-fit_w)/2.0, (ch-fit_h)/2.0
-        size = max(1, int(round(min(w*fit_w, h*fit_h))))
-        # Respect exact QR bounds from the frame editor. The old 200px floor
-        # made small QR regions jump away from the operator's saved position.
-        if size < 64: raise ValueError('Area QR cetak terlalu kecil, perbesar pada pengaturan Frame & Layout.')
-        left = int(round(fit_x + x*fit_w + (w*fit_w-size)/2.0))
-        top = int(round(fit_y + y*fit_h + (h*fit_h-size)/2.0))
-        left = max(0, min(cw-size, left)); top = max(0, min(ch-size, top)); size = min(size, cw-left, ch-top)
         import qrcode
         qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=1, border=4)
-        qr.add_data(_preferred_share_url(session)); qr.make(fit=True)
+        qr.add_data(url)
+        qr.make(fit=True)
         matrix = __import__('numpy').asarray(qr.get_matrix(), dtype='uint8')
-        qr_img = cv2.resize((255 - matrix*255), (size, size), interpolation=cv2.INTER_NEAREST)
-        canvas[top:top+size, left:left+size] = cv2.cvtColor(qr_img, cv2.COLOR_GRAY2BGR)
-        session['drive_qr_embedded'] = True
+        count = 0
+        for layout in layouts[:8]:
+            if not isinstance(layout, dict):
+                raise ValueError('Posisi QR tidak valid.')
+            x = max(0.0, min(.99, float(layout.get('x', .78))))
+            y = max(0.0, min(.99, float(layout.get('y', .78))))
+            w = max(.04, min(.5, float(layout.get('w', .16))))
+            h = max(.04, min(.5, float(layout.get('h', w))))
+            size = max(1, int(round(min(w*fit_w, h*fit_h))))
+            if size < 64:
+                raise ValueError('Area QR cetak terlalu kecil, perbesar pada pengaturan Frame & Layout.')
+            left = int(round(fit_x + x*fit_w + (w*fit_w-size)/2.0))
+            top = int(round(fit_y + y*fit_h + (h*fit_h-size)/2.0))
+            left = max(0, min(cw-size, left))
+            top = max(0, min(ch-size, top))
+            size = min(size, cw-left, ch-top)
+            qr_img = cv2.resize(255 - matrix*255, (size, size), interpolation=cv2.INTER_NEAREST)
+            canvas[top:top+size, left:left+size] = cv2.cvtColor(qr_img, cv2.COLOR_GRAY2BGR)
+            count += 1
+        session['drive_qr_embedded'] = count > 0
         session.pop('drive_qr_embed_error', None)
     except Exception as exc:
         session['drive_qr_embedded'] = False
         session['drive_qr_embed_error'] = str(exc)
         print('[GOOGLE_DRIVE_FRAME_QR_ERROR]', repr(exc), flush=True)
     return canvas
-
 
 def _print_asset_requirements(session, session_dir):
     """Authoritative readiness for A/B/C/D/E; Live Photo never gates printing.
@@ -1590,7 +1600,7 @@ def _refresh_drive_qr_output_locked(session):
         return False
     try:
         # The result may be rerendered when the customer changes filters.
-        revision = (_preferred_share_url(session) + '|' + json.dumps(session.get('drive_qr_layout') or {},sort_keys=True)
+        revision = (_preferred_share_url(session) + '|' + json.dumps({'layout':session.get('drive_qr_layout'),'positions':session.get('drive_qr_positions')},sort_keys=True)
                     + '|render=' + str(session.get('render_revision') or 'preview'))
         stamp = os.path.join(folder, 'output_print_qr.meta.json')
         fingerprint = hashlib.sha256(revision.encode('utf-8')).hexdigest()
@@ -2796,7 +2806,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
         job=render_jobs.get(snapshot['id'])
         if job:
             current=job.get('session',{})
-            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('print_text')==snapshot.get('print_text'))
+            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('drive_qr_positions')==snapshot.get('drive_qr_positions') and current.get('print_text')==snapshot.get('print_text'))
             if same_request and job.get('still_ready'):
                 if finish_requested:
                     job['finish_requested']=True
@@ -5546,7 +5556,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 now = datetime.datetime.now().isoformat(timespec='seconds')
                 mode = data.get('session_mode', 'fixed_count')
                 frame_slots = max(1, min(8, int(data.get('frame_slots', 4))))
-                session = {'id':sid,'created_at':now,'status':'active','photos':[],'settings':data,'filter':data.get('filter','Natural'),'paper_size':data.get('paper_size','4R'),'print_dpi':int(data.get('print_dpi',300) or 300),'session_mode':mode,'frame_slots':frame_slots,'frame_id':data.get('frame_id'),'layout_slots':data.get('layout_slots') or [],'drive_qr_enabled':bool(data.get('drive_qr_enabled',False)),'drive_qr_layout':data.get('drive_qr_layout') or {'x':.78,'y':.78,'w':.16,'h':.16},'mirror':bool(data.get('mirror',False)),'multicam_enabled':bool(data.get('multicam_enabled',False)),'camera_angle':int(data.get('camera_angle',0) or 0),'camera_rotation':int(data.get('camera_rotation',0) or 0)%360,'camera_flip_horizontal':bool(data.get('camera_flip_horizontal',False)),'camera_flip_vertical':bool(data.get('camera_flip_vertical',False)),
+                session = {'id':sid,'created_at':now,'status':'active','photos':[],'settings':data,'filter':data.get('filter','Natural'),'paper_size':data.get('paper_size','4R'),'print_dpi':int(data.get('print_dpi',300) or 300),'session_mode':mode,'frame_slots':frame_slots,'frame_id':data.get('frame_id'),'layout_slots':data.get('layout_slots') or [],'drive_qr_enabled':bool(data.get('drive_qr_enabled',False)),'drive_qr_layout':data.get('drive_qr_layout') or {'x':.78,'y':.78,'w':.16,'h':.16},'drive_qr_positions':data.get('drive_qr_positions') if isinstance(data.get('drive_qr_positions'),list) else [],'mirror':bool(data.get('mirror',False)),'multicam_enabled':bool(data.get('multicam_enabled',False)),'camera_angle':int(data.get('camera_angle',0) or 0),'camera_rotation':int(data.get('camera_rotation',0) or 0)%360,'camera_flip_horizontal':bool(data.get('camera_flip_horizontal',False)),'camera_flip_vertical':bool(data.get('camera_flip_vertical',False)),
                 'camera_rotation2':int(data.get('camera_rotation2',0) or 0)%360,'camera_flip_horizontal2':bool(data.get('camera_flip_horizontal2',False)),'camera_flip_vertical2':bool(data.get('camera_flip_vertical2',False)),'event_id':_event_storage_key(data.get('event_id')),'event_name':str(data.get('event_name') or '')[:100],'payment_method':payment_method,'payment_amount_idr':verified_amount,
                 'session_price_idr':session_price_snapshot,
                 **(voucher_snapshot or {}),
@@ -5733,6 +5743,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                         return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
                 if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                 if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
+                if isinstance(data.get('drive_qr_positions'),list): active_session['drive_qr_positions']=data.get('drive_qr_positions')[:8]
                 if data.get('frame_slots') is not None: active_session['frame_slots']=max(1,min(8,int(data.get('frame_slots'))))
                 snapshot=queue_session_render(active_session,selected,data.get('filter'),False,data.get('frame_id'),data.get('layout_slots'),data.get('frame_slots'))
                 active_session['render_status']=snapshot.get('render_status','processing')
@@ -5812,6 +5823,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                             return self.send_json({'ok':False,'error':'Teks pada frame tidak valid. Periksa tulisan yang dimasukkan.'},400)
                     if 'drive_qr_enabled' in data: active_session['drive_qr_enabled']=bool(data.get('drive_qr_enabled'))
                     if isinstance(data.get('drive_qr_layout'),dict): active_session['drive_qr_layout']=data.get('drive_qr_layout')
+                if isinstance(data.get('drive_qr_positions'),list): active_session['drive_qr_positions']=data.get('drive_qr_positions')[:8]
                     snapshot=queue_session_render(active_session,selected,data.get('filter'),True,data.get('frame_id'),data.get('layout_slots'),slots)
                     sid=active_session['id']
                     active_session=None
