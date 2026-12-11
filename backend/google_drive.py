@@ -234,6 +234,16 @@ class GoogleDriveManager:
         events = self.ensure_folder('Events', root)
         return self.ensure_folder('Event_' + event_id, events)
 
+    def color_content_approved_session_folder(self, folder_id):
+        """Mark an opted-in session folder blue without altering access permissions."""
+        folder_id = str(folder_id or '')
+        if not re.fullmatch(r'[A-Za-z0-9_-]{8,200}', folder_id):
+            raise ValueError('ID folder sesi Google Drive tidak valid.')
+        # Google Drive's folderColorRgb is a writable folder metadata field.
+        return self._api('PATCH', '/files/' + folder_id,
+                         payload={'folderColorRgb': '#1a73e8'},
+                         params={'fields': 'id,folderColorRgb'})
+
     def create_session_folder(self, folder_name, event_id=None):
         """Provision an isolated customer folder and the standard child folders."""
         root = self.event_parent_folder(event_id)
