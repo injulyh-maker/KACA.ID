@@ -17,6 +17,10 @@ assert(app.includes('photoIndex:Number.isInteger(Number(v.photo_index))?Number(v
 assert(app.includes('photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i'), 'Printed composition must preserve configured duplicate sources');
 assert(app.includes('drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[]'), 'Repeatable QR positions must reach render payload');
 assert(app.includes('duplicateDriveQr'), 'QR duplication UI missing');
+assert(server.includes("layouts = session.get('drive_qr_positions')"), 'Backend must render multiple QR positions');
+assert(server.includes('for layout in layouts[:8]:'), 'Backend must paint every configured QR placement');
+assert(server.includes("'drive_qr_positions':data.get('drive_qr_positions')"), 'QR positions must persist when starting a session');
+assert(server.includes("active_session['drive_qr_positions']=data.get('drive_qr_positions')[:8]"), 'QR positions must survive prepare and finish');
 assert(app.includes('previewSlotRects.findIndex('), 'Canvas must allow direct slot clicks');
 assert(app.includes('/thumbnail.jpg'), 'Frame cards must use thumbnail endpoint');
 assert(server.includes('FRAME_THUMBNAIL_DECODE_LOCK'), 'Frame decode must be memory bounded');
