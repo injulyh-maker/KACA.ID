@@ -1037,6 +1037,14 @@ def _prepare_session_drive_folder(session_id):
     for attempt in range(1, 6):
         try:
             result = _provision_drive_session_folder(session, os.path.basename(session['local_archive_path']))
+            if session.get('content_consent_enabled') is True and session.get('content_consent') is True:
+                try:
+                    google_drive.color_content_approved_session_folder(result.get('folder_id'))
+                    session['content_drive_color_status']='blue'
+                except Exception as color_error:
+                    session['content_drive_color_status']='error'
+                    session['content_drive_color_error']=str(color_error)
+                    print('[GOOGLE_DRIVE_CONTENT_COLOR_WARNING]',session_id,repr(color_error),flush=True)
             session.update({'drive_folder_id':result.get('folder_id'), 'drive_url':result.get('url'),
                             'drive_folder_status':'ready', 'drive_status':'folder_ready',
                             'drive_share_warning':result.get('share_warning'), 'drive_error':None})
@@ -1056,7 +1064,7 @@ def _prepare_session_drive_folder(session_id):
         print('[GOOGLE_DRIVE_FOLDER_CREATE_ERROR]', repr(folder_error), flush=True)
     # Merge only Drive fields into the latest manifest so a fast-finishing session is never reverted.
     latest = read_manifest(session_id) or session
-    for key in ('drive_folder_id','drive_url','drive_folder_status','drive_share_warning','drive_error','drive_qr_path','drive_qr_error'):
+    for key in ('drive_folder_id','drive_url','drive_folder_status','drive_share_warning','drive_error','drive_qr_path','drive_qr_error','content_drive_color_status','content_drive_color_error'):
         if key in session: latest[key] = session[key]
     if latest.get('status') == 'active' or latest.get('drive_status') not in ('pending','uploading','ready'):
         latest['drive_status'] = session.get('drive_status', latest.get('drive_status'))
@@ -5559,6 +5567,9 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 session = {'id':sid,'created_at':now,'status':'active','photos':[],'settings':data,'filter':data.get('filter','Natural'),'paper_size':data.get('paper_size','4R'),'print_dpi':int(data.get('print_dpi',300) or 300),'session_mode':mode,'frame_slots':frame_slots,'frame_id':data.get('frame_id'),'layout_slots':data.get('layout_slots') or [],'drive_qr_enabled':bool(data.get('drive_qr_enabled',False)),'drive_qr_layout':data.get('drive_qr_layout') or {'x':.78,'y':.78,'w':.16,'h':.16},'drive_qr_positions':data.get('drive_qr_positions') if isinstance(data.get('drive_qr_positions'),list) else [],'mirror':bool(data.get('mirror',False)),'multicam_enabled':bool(data.get('multicam_enabled',False)),'camera_angle':int(data.get('camera_angle',0) or 0),'camera_rotation':int(data.get('camera_rotation',0) or 0)%360,'camera_flip_horizontal':bool(data.get('camera_flip_horizontal',False)),'camera_flip_vertical':bool(data.get('camera_flip_vertical',False)),
                 'camera_rotation2':int(data.get('camera_rotation2',0) or 0)%360,'camera_flip_horizontal2':bool(data.get('camera_flip_horizontal2',False)),'camera_flip_vertical2':bool(data.get('camera_flip_vertical2',False)),'event_id':_event_storage_key(data.get('event_id')),'event_name':str(data.get('event_name') or '')[:100],'payment_method':payment_method,'payment_amount_idr':verified_amount,
                 'session_price_idr':session_price_snapshot,
+                'content_consent_enabled':data.get('content_consent_enabled') is True,
+                'content_consent':(data.get('content_consent') is True) if data.get('content_consent_enabled') is True else None,
+                'content_consent_at':now if data.get('content_consent_enabled') is True else None,
                 **(voucher_snapshot or {}),
                 'payment_verification':'success' if payment_verified else 'unverified','payment_invoice':str(data.get('payment_invoice') or '') if payment_method in ('qris_doku','qris_midtrans') else None,'voucher_code':voucher_code if payment_method=='voucher' else None,'capture_open':True,'recording':False}
                 os.makedirs(os.path.join(SESSIONS_DIR,sid),exist_ok=True)
