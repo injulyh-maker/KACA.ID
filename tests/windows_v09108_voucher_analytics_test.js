@@ -4,7 +4,7 @@ const css=fs.readFileSync('src/style.css','utf8');
 const py=fs.readFileSync('backend/camera_server.py','utf8');
 const helper=fs.readFileSync('backend/voucher_pricing.py','utf8');
 const pkg=require('../package.json');
-assert.strictEqual(pkg.version,'0.9.108');
+assert.match(pkg.version,/^0\.9\.110(?:-build\.\d+)?$/);
 for(const item of ['voucherDiscountType','voucherDiscountValue','discount_type:','discount_value:','discount_type,discount_value','Nilai sesi voucher','voucher_face_value_idr','voucher_discount_idr','legacyVoucherCount','voucher_lama_estimasi_rp']){
  assert(ui.includes(item),'Missing voucher/analytics feature: '+item);
 }
