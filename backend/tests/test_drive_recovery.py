@@ -1,5 +1,6 @@
 """Regression tests for local Drive recovery and token diagnostics without network access."""
 import ast
+import hashlib
 import datetime
 import os
 import queue
@@ -14,7 +15,7 @@ sys.path.insert(0, str(SERVER.parent))
 from google_drive import GoogleDriveManager
 
 tree = ast.parse(SERVER.read_text(encoding='utf-8'), str(SERVER))
-wanted = {'enqueue_drive_asset_job', '_resume_folder_assets'}
+wanted = {'enqueue_drive_asset_job', '_resume_folder_assets', '_drive_asset_signature'}
 defs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
 assert len(defs) == len(wanted), 'Missing Drive job queue functions'
 
@@ -34,7 +35,7 @@ class DriveQueueTests(unittest.TestCase):
             jobs = {}
             pending = queue.Queue()
             state = {
-                '__builtins__':__builtins__,'os':os,'datetime':datetime,
+                '__builtins__':__builtins__,'os':os,'datetime':datetime,'hashlib':hashlib,
                 'threading':threading,'str':str,'drive_jobs_lock':threading.RLock(),
                 'drive_jobs':jobs,'drive_jobs_queue':pending,'google_drive':manager,
                 'read_manifest':lambda sid:manifest,'_save_drive_jobs':lambda:None
