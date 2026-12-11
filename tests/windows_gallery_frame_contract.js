@@ -28,5 +28,5 @@ assert(gallery.includes("def upload_gallery(session_id:str"));
 assert(web.includes('id="galleryGrid"'));
 assert(web.includes('id="galleryBrandForm"'));
 assert(web.includes('data-page="webshare"'));
-assert(web.includes('<option value="1">1 hari</option>'));
+assert(web.includes('<option value="1" label="1 hari">'), 'One-day license duration preset must exist');
 console.log('PASS: Cloud gallery/Web QR/1-day license/video frame separation contracts');
