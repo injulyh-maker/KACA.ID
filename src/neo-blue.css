@@ -1,0 +1,178 @@
+/* KACA.ID Neo Blue Futuristic — presentation layer only.
+   No display:none rules for live/session elements; no DOM rewrites.
+   Keep native app handlers, IDs, input names, API calls and print geometry intact. */
+body.kaca-neo-blue{
+  --bg:#eaf2ff;--panel:#ffffff;--panel2:#f3f7ff;--line:#ccddf4;
+  --gold:#1677f8;--gold2:#50b8ff;--muted:#5a708d;--text:#122d54;
+  --neo-navy:#081e48;--neo-blue:#116afa;--neo-glow:#35bafc;
+  background:linear-gradient(145deg,#edf5ff,#e5efff 65%,#eef7ff);
+  color:var(--text);
+}
+body.kaca-neo-blue .app{background:transparent}
+body.kaca-neo-blue .sidebar{
+  background:linear-gradient(168deg,#071c43 0%,#0c2b64 58%,#082048 100%);
+  border-right:1px solid #2966b2;color:#eaf5ff;
+  box-shadow:8px 0 30px rgba(8,35,80,.10)
+}
+body.kaca-neo-blue .sidebar .brand b{color:#fff}
+body.kaca-neo-blue .sidebar .brand small{color:#75c5ff}
+body.kaca-neo-blue .sidebar .nav-label{color:#8bb5e5}
+body.kaca-neo-blue .nav-item{
+  color:#d5e7ff;background:transparent;border:1px solid transparent;
+  border-radius:12px;transition:background .2s ease,border-color .2s ease,
+  box-shadow .2s ease,transform .2s ease,color .2s ease
+}
+body.kaca-neo-blue .nav-item:hover{
+  color:#fff;background:rgba(47,132,245,.23);border-color:rgba(109,193,255,.28);
+  transform:translateX(3px)
+}
+body.kaca-neo-blue .nav-item.active{
+  color:#fff;background:linear-gradient(105deg,#0d5edf,#258ffc);
+  border-color:rgba(152,224,255,.6);
+  box-shadow:0 8px 22px rgba(0,87,220,.30),inset 0 1px rgba(255,255,255,.25)
+}
+body.kaca-neo-blue .sidebar-bottom{color:#c5dffb}
+body.kaca-neo-blue .main{background:transparent;color:var(--text)}
+body.kaca-neo-blue .main>header{
+  background:rgba(255,255,255,.7);border-bottom:1px solid #c9ddf7;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+body.kaca-neo-blue .main header h1,
+body.kaca-neo-blue .panel h2,body.kaca-neo-blue .panel h3,
+body.kaca-neo-blue .panel h4{color:#0b2c62}
+body.kaca-neo-blue .eyebrow,body.kaca-neo-blue .eyebrow2{color:#2872c4}
+body.kaca-neo-blue .main footer{color:#66819e;border-color:#cbdff7}
+body.kaca-neo-blue .panel,body.kaca-neo-blue .module-card,
+body.kaca-neo-blue .stat,body.kaca-neo-blue .event-row,
+body.kaca-neo-blue .output-session-row{
+  background:linear-gradient(152deg,rgba(255,255,255,.98),rgba(244,249,255,.97));
+  color:#17345b;border:1px solid #c9daf3;border-radius:18px;
+  box-shadow:0 10px 28px rgba(26,70,131,.075),inset 0 1px rgba(255,255,255,.9)
+}
+body.kaca-neo-blue .panel .muted,
+body.kaca-neo-blue .field-help,
+body.kaca-neo-blue .notice{color:#577293}
+body.kaca-neo-blue .panel .notice,
+body.kaca-neo-blue .notice:not(.pin-error){
+  background:#f0f7ff;border-color:#c8dcf6;border-radius:11px
+}
+body.kaca-neo-blue .btn,
+body.kaca-neo-blue button.btn{
+  border-radius:12px!important;
+  background:linear-gradient(110deg,#064ac7 0%,#1375f5 62%,#27a9ff 100%)!important;
+  border:1px solid #389bff!important;color:#fff!important;
+  box-shadow:0 5px 16px rgba(20,102,218,.23),inset 0 1px rgba(255,255,255,.18)!important;
+  cursor:pointer;transition:box-shadow .19s ease,filter .19s ease,
+  background .19s ease,opacity .19s ease!important;
+  position:relative!important;overflow:hidden
+}
+body.kaca-neo-blue .btn.secondary,body.kaca-neo-blue button.btn.secondary{
+  color:#123a72!important;background:linear-gradient(155deg,#fff,#e8f2ff)!important;
+  border-color:#bdd7f8!important;box-shadow:0 3px 10px rgba(24,76,155,.07)!important
+}
+body.kaca-neo-blue .btn:hover:not(:disabled){
+  filter:brightness(1.07);box-shadow:0 7px 23px rgba(21,103,236,.35),0 0 0 2px rgba(66,190,255,.18)!important
+}
+body.kaca-neo-blue .btn:active:not(:disabled){filter:brightness(.92)}
+body.kaca-neo-blue .btn:focus-visible,body.kaca-neo-blue .nav-item:focus-visible,
+body.kaca-neo-blue input:focus-visible,body.kaca-neo-blue select:focus-visible,
+body.kaca-neo-blue textarea:focus-visible{
+  outline:3px solid #3bc0ff!important;outline-offset:2px!important
+}
+body.kaca-neo-blue button:disabled{cursor:not-allowed;opacity:.56}
+body.kaca-neo-blue .field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+body.kaca-neo-blue .field select,body.kaca-neo-blue .field textarea,
+body.kaca-neo-blue input[type="text"],body.kaca-neo-blue input[type="number"],
+body.kaca-neo-blue input[type="password"],body.kaca-neo-blue select,
+body.kaca-neo-blue textarea{
+  background:#fff;color:#122f58;border:1px solid #bfd3f1;border-radius:11px;
+  box-shadow:inset 0 1px 3px rgba(19,67,128,.04);
+  transition:border-color .18s ease,box-shadow .18s ease
+}
+body.kaca-neo-blue input:focus,body.kaca-neo-blue select:focus,
+body.kaca-neo-blue textarea:focus{border-color:#258ffb;box-shadow:0 0 0 3px rgba(36,137,247,.12)}
+body.kaca-neo-blue input[type="checkbox"],body.kaca-neo-blue input[type="radio"],
+body.kaca-neo-blue input[type="range"]{accent-color:#1174ed}
+body.kaca-neo-blue .frame-enable-check,
+body.kaca-neo-blue .mode-card,body.kaca-neo-blue .event-features>label{
+  border-radius:13px;background:#f4f8ff;border:1px solid #ccddf5;
+  color:#1a3966;transition:background .2s ease,box-shadow .2s ease
+}
+body.kaca-neo-blue .frame-enable-check:hover,
+body.kaca-neo-blue .mode-card:hover{background:#eaf4ff;box-shadow:0 4px 14px rgba(21,100,217,.09)}
+body.kaca-neo-blue .mode-card.selected{
+  background:#e8f3ff;border-color:#398ff5;box-shadow:0 0 0 2px #b7dcff
+}
+body.kaca-neo-blue .session-list,body.kaca-neo-blue .form-grid{color:#16365e}
+body.kaca-neo-blue .output-session-info b{color:#0b3569}
+body.kaca-neo-blue .output-status{color:#426a9f}
+body.kaca-neo-blue .output-status[data-content-permission="allowed"]{color:#095cce;font-weight:750}
+body.kaca-neo-blue .output-status[data-content-permission="denied"]{color:#a44345;font-weight:750}
+/* Voucher + QRIS choice cards preserve click/purchase logic. */
+body.kaca-neo-blue .transaction-method-panel,
+body.kaca-neo-blue .flow-frame-panel,
+body.kaca-neo-blue .filter-review-panel{
+  background:linear-gradient(145deg,#f5faff,#eaf3ff)!important;
+  border:1px solid #c6daf6!important;border-radius:20px!important;color:#16335e
+}
+body.kaca-neo-blue .flow-frame-heading h3,
+body.kaca-neo-blue .filter-review-head h3{color:#10386e!important;font-family:Inter,Segoe UI,sans-serif!important}
+body.kaca-neo-blue .transaction-method-choice,
+body.kaca-neo-blue .flow-frame-choice{
+  border:1px solid #bad3f4;border-radius:16px;
+  background:linear-gradient(145deg,#fff,#eff6ff);
+  color:#102f5b;box-shadow:0 8px 20px rgba(20,72,155,.10);
+  transition:box-shadow .2s ease,border-color .2s ease,filter .2s ease
+}
+body.kaca-neo-blue .transaction-method-choice:hover,
+body.kaca-neo-blue .flow-frame-choice:hover{
+  border-color:#3499fb;box-shadow:0 7px 26px rgba(21,124,242,.22);
+  filter:brightness(1.03)
+}
+body.kaca-neo-blue .transaction-method-choice.selected,
+body.kaca-neo-blue .flow-frame-choice.chosen{
+  border-color:#1785ff;box-shadow:0 0 0 3px rgba(16,126,255,.22),0 10px 24px rgba(14,116,235,.16)
+}
+body.kaca-neo-blue .flow-frame-status{color:#41658b}
+body.kaca-neo-blue .photo-flow-head h2{color:#0a2e65}
+body.kaca-neo-blue .flow-step.active{background:#1467dd;color:#fff;border-color:#50baff}
+body.kaca-neo-blue .flow-step.done{color:#0957ba;border-color:#a5caff}
+/* Capture preview's aspect ratio, stream sizing, crop and pointer handling remain unchanged. */
+body.kaca-neo-blue .preview-icon-button:hover,
+body.kaca-neo-blue .preview-tool-button:hover,
+body.kaca-neo-blue .preview-capture-start:hover{
+  filter:brightness(1.12);box-shadow:0 0 20px rgba(50,172,255,.33)
+}
+body.kaca-neo-blue .result-card,
+body.kaca-neo-blue .result-card-final{
+  background:linear-gradient(150deg,#f9fcff,#e9f3ff);
+  border:1px solid #bfd8f5;border-radius:20px;color:#143460
+}
+body.kaca-neo-blue .result-card b,body.kaca-neo-blue .result-card h3{color:#0b3065}
+body.kaca-neo-blue .drive-qr-card,
+body.kaca-neo-blue .result-files-column{
+  background:rgba(255,255,255,.82);border-color:#cbdef6;border-radius:15px
+}
+body.kaca-neo-blue .session-pin-card,
+body.kaca-neo-blue .kaca-word-modal-card,
+body.kaca-neo-blue .session-detail-modal{
+  background:linear-gradient(145deg,#fff,#eff6ff);color:#10315f;
+  border:1px solid #b9d7fa;border-radius:19px;
+  box-shadow:0 22px 70px rgba(2,25,71,.25)
+}
+body.kaca-neo-blue .session-pin-card h3,
+body.kaca-neo-blue .kaca-word-modal-card h3{color:#103269}
+body.kaca-neo-blue .kaca-word-keyboard-row button{
+  background:#1b559f;color:white;border-radius:9px;
+  transition:background .18s ease,filter .18s ease
+}
+body.kaca-neo-blue .kaca-word-keyboard-row button:hover{filter:brightness(1.16)}
+/* Preserve safety-critical operator exit and fullscreen opacity rules from main CSS. */
+body.kaca-neo-blue .fullscreen-toggle:not([hidden]){
+  border-color:#7bb6ff;color:#fff;background:#073872
+}
+@media(prefers-reduced-motion:reduce){
+ body.kaca-neo-blue .btn,body.kaca-neo-blue .nav-item,
+ body.kaca-neo-blue .transaction-method-choice,
+ body.kaca-neo-blue .flow-frame-choice{transition:none!important}
+}
