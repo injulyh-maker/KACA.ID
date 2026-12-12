@@ -1831,18 +1831,42 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   }
  }
+ // Keep the photo list and real session buttons visible even when frame JPEG/PNG
+ // endpoints are slow or temporarily unavailable. Never gate the UI on image loads.
+ const renderPhotoPicker=()=>{
+  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?'<div class="filter-photo-picker-title neo-photo-list-title"><span>Foto Hasil Sesi</span><strong id="neoSelectedSlotIndicator">Slot ${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>':`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
+   picker.querySelectorAll('[data-choose-slot]').forEach(btn=>btn.onclick=()=>{activeSlotIndex=Number(btn.dataset.chooseSlot);drawFilterReview();});
+   picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
+  }
+ };
  const drawFilterReview=async()=>{
+  renderPhotoPicker();
+  const galleryStatus=$('#flowFilterNote');
+  if(galleryStatus&&photos.length===0)galleryStatus.textContent='Belum ada foto hasil sesi. Kembali ke kamera untuk mengambil foto.';
   const revision=++filterPreviewRevision;
   const canvas=$('#filterPreviewCanvas');if(!canvas)return;
   const ctx=canvas.getContext('2d');
   const list=selectionMode?selectedNumbers.map(n=>n?photos.find(p=>Number(p.number)===n)||null:null):photos.slice(0,target());
   const frameUrl=settings.frameId?`http://127.0.0.1:8765/api/frames/${settings.frameId}.png`:'';
-  const loadImage=url=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=url;});
-  const framePromise=frameUrl?loadImage(frameUrl):Promise.resolve(null);
+  const loadImage=url=>new Promise(resolve=>{
+   if(!url){resolve(null);return;}
+   const img=new Image();let complete=false;
+   const done=value=>{if(complete)return;complete=true;clearTimeout(watchdog);img.onload=null;img.onerror=null;resolve(value);};
+   const watchdog=setTimeout(()=>done(null),6000);
+   img.onload=()=>done(img);img.onerror=()=>done(null);img.src=url;
+  });
+  const framePromise=frameUrl?loadImage(frameUrl).then(async img=>{
+   if(img)return img;
+   // Frame catalog already displayed this same image on the chooser screen.
+   // A direct frame endpoint can be unavailable during cloud-frame sync.
+   const candidate=$('#flowFramePreviewImage');
+   const fallback=candidate?.currentSrc||candidate?.src||'';
+   return fallback?await loadImage(fallback):null;
+  }):Promise.resolve(null);
   const ratioFallback=String(settings.paperSize||'4R').includes('2R')?1/3:(settings.paperSize==='Custom'?(Number(settings.customWidth||4)/Number(settings.customHeight||6)):((settings.orientation||'landscape')==='portrait'?2/3:3/2));
   const [frameImg,images]=await Promise.all([
    framePromise,
-   Promise.all(list.map(photo=>photo?loadImage((selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`):Promise.resolve(null)))
+   Promise.all(list.map(async photo=>{if(!photo)return null;const endpoint=(selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`;return (await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
   const ratio=frameImg?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
@@ -1878,10 +1902,6 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   }
   $('#filterPreviewEmpty').hidden=!!list.length;
   const previewCanvas=$('#filterPreviewCanvas');if(previewCanvas)previewCanvas.hidden=false;
-  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?'<div class="filter-photo-picker-title neo-photo-list-title"><span>Foto Hasil Sesi</span><strong id="neoSelectedSlotIndicator">Slot ${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>':`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
-   picker.querySelectorAll('[data-choose-slot]').forEach(btn=>btn.onclick=()=>{activeSlotIndex=Number(btn.dataset.chooseSlot);drawFilterReview();});
-   picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
-  }
   hideFlowSlideLoading();
  };
  // Siapkan hasil foto dan Live Photo ketika pelanggan masih berada di slide Filter.
