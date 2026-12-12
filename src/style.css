@@ -2113,3 +2113,31 @@ body.photo-session-mode #kacaTextSaveStatus{margin:9px 0;font-weight:600}
 }
 .photo-session-content > .kaca-operator-session-exit svg,
 .video-session-content > .kaca-operator-session-exit svg{display:block;pointer-events:none}
+
+
+/* Capture countdown: the shutter's numeral is centered on the live preview.
+   #previewTimer remains the independent session-duration clock at top left.
+   The timer's show/hide logic is unchanged and honors [hidden]. */
+body.photo-session-mode #content.photo-session-content[data-flow-step="3"]
+ .capture-preview #countOverlay.countdown-center:not([hidden]){
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;
+  display:grid!important;place-items:center!important;
+  padding:0!important;margin:0!important;
+  border:0!important;border-radius:0!important;
+  background:transparent!important;
+  color:#fff!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  font:900 clamp(92px,16vw,238px)/1 "Segoe UI Variable","Segoe UI",Arial,sans-serif!important;
+  letter-spacing:-.065em!important;
+  text-align:center!important;
+  text-shadow:0 4px 19px #00152bc4,0 0 38px #0766d779!important;
+  z-index:55!important;pointer-events:none!important;
+}
+body.photo-session-mode #content.photo-session-content[data-flow-step="3"]
+ .capture-preview #countOverlay.countdown-center[hidden]{
+  display:none!important;
+}
