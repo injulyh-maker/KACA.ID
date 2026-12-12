@@ -90,6 +90,7 @@ jobs:
           node tests/saved_camera_autoreconnect_voucher_contract_test.js
           node tests/customer_frame_slot_retake_regression_test.js
           node tests/modern_theme_v09111_test.js
+          node tests/modern_uploaded_template_ui_test.js
           node tests/filter_text_print_pipeline_test.js
           node tests/stability_self_recovery_contract_test.js
           node tests/operator_ui_features_regression_test.js
