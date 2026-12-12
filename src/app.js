@@ -1841,6 +1841,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  };
  const drawFilterReview=async()=>{
   renderPhotoPicker();
+  // Do not hold the entire filter screen behind an async preview request.
+  hideFlowSlideLoading();
   const galleryStatus=$('#flowFilterNote');
   if(galleryStatus&&photos.length===0)galleryStatus.textContent='Belum ada foto hasil sesi. Kembali ke kamera untuk mengambil foto.';
   const revision=++filterPreviewRevision;
@@ -1855,14 +1857,21 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const watchdog=setTimeout(()=>done(null),6000);
    img.onload=()=>done(img);img.onerror=()=>done(null);img.src=url;
   });
-  const framePromise=frameUrl?loadImage(frameUrl).then(async img=>{
-   if(img)return img;
-   // Frame catalog already displayed this same image on the chooser screen.
-   // A direct frame endpoint can be unavailable during cloud-frame sync.
+  const framePromise=(async()=>{
+   // The selected frame was already rendered in the frame-chooser. Use its
+   // decoded image directly, rather than forcing another request first.
    const candidate=$('#flowFramePreviewImage');
-   const fallback=candidate?.currentSrc||candidate?.src||'';
-   return fallback?await loadImage(fallback):null;
-  }):Promise.resolve(null);
+   if(candidate?.complete&&candidate.naturalWidth>0&&
+      String(settings.frameId||'')===String(chosenFrameId||''))return candidate;
+   const selected=await loadImage(frameUrl);
+   if(selected)return selected;
+   // Alternate selected thumbnail is a visual fallback; original PNG remains
+   // the authoritative print source in the existing backend.
+   const thumb=frameGrid?.querySelector('.flow-frame-choice.chosen img');
+   if(thumb?.complete&&thumb.naturalWidth>0)return thumb;
+   const fallback=thumb?.currentSrc||thumb?.src||candidate?.currentSrc||candidate?.src||'';
+   return fallback?loadImage(fallback):null;
+  })();
   const ratioFallback=String(settings.paperSize||'4R').includes('2R')?1/3:(settings.paperSize==='Custom'?(Number(settings.customWidth||4)/Number(settings.customHeight||6)):((settings.orientation||'landscape')==='portrait'?2/3:3/2));
   const [frameImg,images]=await Promise.all([
    framePromise,
