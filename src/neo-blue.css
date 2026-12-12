@@ -519,6 +519,19 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transactio
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice:is(:hover,:focus-visible){
   box-shadow:0 12px 34px #168bff69,0 0 0 3px #6ed2ff60!important;
 }
+/* Two content descriptors from the supplied payment-card visual reference.
+   Generated text is decorative; real payment validation and PIN remain unchanged. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice::after{
+  display:block;white-space:normal;max-width:260px;text-align:center;
+  color:#7184a4;font:500 clamp(11px,1.1vw,13px)/1.45 "Segoe UI",sans-serif;
+  pointer-events:none;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice[data-transaction-method="voucher"]::after{
+  content:"Masukkan kode voucher Anda untuk melanjutkan sesi foto.";
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice[data-transaction-method="qris"]::after{
+  content:"Bayar aman dengan QRIS dan lanjutkan setelah transaksi diverifikasi.";
+}
 /* Frame screen adapts actual API-supplied thumbnails and click handlers. */
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-panel{
   border-radius:25px!important;
