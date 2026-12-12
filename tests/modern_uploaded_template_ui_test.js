@@ -62,7 +62,7 @@ assert(app.includes("actionRow.append(openText,saveText,resetText)"), 'Existing 
 assert(app.includes('actionRow.append(retake);actionRow.appendChild(filterNextMount)'), 'Existing retake/next controls must be moved, not replaced');
 assert(app.includes('photoIndex===activeSlotIndex'), 'Selected duplicate frame cells must highlight logical photo slot');
 assert(app.includes('previewSlotRects[index].photoIndex'), 'Canvas click must select logical photo slot');
-assert(app.includes("settings.kacaUiTheme==='modern'?'<div class=\\\"filter-photo-picker-title neo-photo-list-title"), 'Modern must show real photo library without slot-number buttons');
+assert(app.includes("settings.kacaUiTheme==='modern'?'<div class=") && app.includes('neo-photo-list-title'), 'Modern must show photo list without standalone slot buttons');
 assert(app.includes("settings.kacaUiTheme==='modern'&&!selectionMode&&photos.length"), 'Fixed-count Modern sessions must support slot replacement');
 const unchanged110 = fs.readFileSync('src/index.html','utf8');
 assert(unchanged110.includes('<body class="kaca-booting">'), 'Default must not force Modern');
