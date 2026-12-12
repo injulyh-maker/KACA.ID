@@ -76,4 +76,16 @@ assert(css.includes('display:flex!important;flex-direction:row!important;flex-wr
 assert(css.includes('.transaction-voucher-mark{'), 'Voucher decoration reset missing');
 assert(css.includes('body.photo-session-mode #flowFilterPanel #kacaPrintTextTools'), 'Text input hit target styling missing');
 assert(workflow.includes('camera_recovery_customer_flow_test.js'));
+// Theme picker is visual-only: existing default remains in place until user opts in.
+const page=fs.readFileSync('src/index.html','utf8');
+const modernCss=fs.readFileSync('src/neo-blue.css','utf8');
+assert(page.includes('<link rel="stylesheet" href="neo-blue.css">'), 'Optional theme CSS must be bundled');
+assert(page.includes('<body class="kaca-booting">'), 'Default must be active at first installation');
+assert(!page.includes('<body class="kaca-booting kaca-neo-blue">'), 'Do not force modern on startup');
+assert(app.includes('Ubah Tema Aplikasi'), 'Appearance menu must expose theme picker');
+assert(app.includes('name="kacaUiTheme" value="default"'), 'Default choice missing');
+assert(app.includes('name="kacaUiTheme" value="modern"'), 'Modern choice missing');
+assert(app.includes("settings.kacaUiTheme=document.querySelector("), 'Theme choice must be saved through existing settings');
+assert(app.includes("document.body.classList.toggle('kaca-neo-blue',settings.kacaUiTheme==='modern')"), 'Apply theme only when selected');
+assert(modernCss.includes('body.kaca-neo-blue'), 'Modern visuals must remain scoped to selected theme');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
