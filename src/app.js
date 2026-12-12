@@ -1709,6 +1709,59 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     finally{textSaveBusy=false;btn.disabled=false;btn.textContent='Simpan Text';}
   };
   const c=$('#filterPreviewCanvas');let dragging=false;let previewSlotRects=[];
+  // Modern: each real frame cell gets its own HTML click target, accurately
+  // positioned over the displayed canvas (including its scaled/letterboxed bounds).
+  // Default retains the original canvas interactions.
+  const syncModernSlotTargets=(rects,canvas)=>{
+    const stage=canvas?.closest('.filter-preview-frame');
+    if(!stage||settings.kacaUiTheme!=='modern')return;
+    let layer=stage.querySelector('#neoModernSlotTargets');
+    if(!selectionMode||!rects.length){
+      if(layer)layer.remove();
+      return;
+    }
+    if(!layer){
+      layer=document.createElement('div');
+      layer.id='neoModernSlotTargets';
+      layer.className='neo-modern-slot-targets';
+      stage.appendChild(layer);
+    }
+    const frameRect=stage.getBoundingClientRect(),canvasRect=canvas.getBoundingClientRect();
+    const left=canvasRect.left-frameRect.left+stage.scrollLeft,top=canvasRect.top-frameRect.top+stage.scrollTop;
+    layer.style.left=left+'px';layer.style.top=top+'px';
+    layer.style.width=canvasRect.width+'px';layer.style.height=canvasRect.height+'px';
+    layer.replaceChildren();
+    rects.forEach((rect,visualIndex)=>{
+      if(![rect.x,rect.y,rect.w,rect.h].every(Number.isFinite)||rect.w<=0||rect.h<=0)return;
+      const logicalSlot=Math.max(0,Math.min(target()-1,rect.photoIndex));
+      const cell=document.createElement('button');
+      cell.type='button';
+      cell.className='neo-modern-slot-target'+(logicalSlot===activeSlotIndex?' active':'');
+      cell.dataset.slotIndex=String(logicalSlot);
+      cell.dataset.visualCell=String(visualIndex);
+      cell.style.left=Math.max(0,rect.x*100)+'%';
+      cell.style.top=Math.max(0,rect.y*100)+'%';
+      cell.style.width=Math.min(100,rect.w*100)+'%';
+      cell.style.height=Math.min(100,rect.h*100)+'%';
+      cell.setAttribute('aria-label','Pilih slot foto '+(logicalSlot+1));
+      cell.setAttribute('aria-pressed',String(logicalSlot===activeSlotIndex));
+      cell.title='Pilih Slot '+(logicalSlot+1)+' lalu tekan foto hasil sesi';
+      cell.onclick=()=>{
+        activeSlotIndex=logicalSlot;
+        layer.querySelectorAll('.neo-modern-slot-target').forEach(el=>{
+          const chosen=Number(el.dataset.slotIndex)===logicalSlot;
+          el.classList.toggle('active',chosen);
+          el.setAttribute('aria-pressed',String(chosen));
+        });
+        const note=$('#flowFilterNote');
+        if(note)note.textContent='Slot '+(logicalSlot+1)+' aktif. Pilih foto hasil sesi untuk mengganti slot ini.';
+        const label=$('#neoSelectedSlotIndicator');
+        if(label)label.textContent='Slot '+(logicalSlot+1)+' terpilih — pilih foto di bawah';
+        void drawFilterReview();
+      };
+      layer.appendChild(cell);
+    });
+  };
   if(c){
    const move=e=>{const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      printText.x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width));
@@ -1760,6 +1813,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const fitW=frameImg?frameImg.naturalWidth*frameScale:baseW,fitH=frameImg?frameImg.naturalHeight*frameScale:baseH,offX=(baseW-fitW)/2,offY=(baseH-fitH)/2;
   const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
   previewSlotRects=renderSlots;
+  syncModernSlotTargets(renderSlots,canvas);
   for(let i=0;i<renderSlots.length;i++){
    const v=renderSlots[i],im=images[v.photoIndex];if(!im)continue;
    const x=Math.round(v.x*baseW),y=Math.round(v.y*baseH),w=Math.max(1,Math.round(v.w*baseW)),h=Math.max(1,Math.round(v.h*baseH));
@@ -1783,7 +1837,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   }
   $('#filterPreviewEmpty').hidden=!!list.length;
   const previewCanvas=$('#filterPreviewCanvas');if(previewCanvas)previewCanvas.hidden=false;
-  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?'<div class="filter-photo-picker-title neo-photo-list-title">Foto Hasil Sesi · Sentuh slot pada frame kiri, lalu pilih foto di bawah.</div>':`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
+  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?'<div class="filter-photo-picker-title neo-photo-list-title"><span>Foto Hasil Sesi</span><strong id="neoSelectedSlotIndicator">Slot ${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>':`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
    picker.querySelectorAll('[data-choose-slot]').forEach(btn=>btn.onclick=()=>{activeSlotIndex=Number(btn.dataset.chooseSlot);drawFilterReview();});
    picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
   }
@@ -1887,7 +1941,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    if(!selectionMode)return;
    const at=Math.max(0,Math.min(target()-1,activeSlotIndex));
    selectedNumbers[at]=Number(n);
-   activeSlotIndex=selectedNumbers.findIndex(v=>!v);if(activeSlotIndex<0)activeSlotIndex=Math.min(target()-1,at);
+   if(settings.kacaUiTheme==='modern'){activeSlotIndex=at;}else{activeSlotIndex=selectedNumbers.findIndex(v=>!v);if(activeSlotIndex<0)activeSlotIndex=Math.min(target()-1,at);}
    draw();if(flowStep===4){drawFilterReview();scheduleBackgroundRender();}
    status.textContent='Slot '+(at+1)+' menggunakan foto '+n+'. Sentuh slot untuk menggantinya.';
  };
