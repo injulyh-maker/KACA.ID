@@ -1747,7 +1747,36 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       cell.setAttribute('aria-label','Pilih slot foto '+(logicalSlot+1));
       cell.setAttribute('aria-pressed',String(logicalSlot===activeSlotIndex));
       cell.title='Pilih Slot '+(logicalSlot+1)+' lalu tekan foto hasil sesi';
+      // Keep draggable print text operational if its anchor overlaps a slot target.
+      // A drag started on the existing text is handled by the same printText
+      // state; ordinary touches still select the visual photo slot.
+      let movingTextFromHotspot=false;
+      cell.addEventListener('pointerdown',event=>{
+        if(settings.customerPrintTextEnabled!==true||!printText.text)return;
+        const cb=canvas.getBoundingClientRect();
+        if(!cb.width||!cb.height)return;
+        const x=(event.clientX-cb.left)/cb.width,y=(event.clientY-cb.top)/cb.height;
+        if(Math.abs(x-printText.x)>=.10||Math.abs(y-printText.y)>=.055)return;
+        movingTextFromHotspot=true;
+        event.preventDefault();
+        event.stopPropagation();
+        const moveText=ev=>{
+          printText.x=Math.max(0,Math.min(1,(ev.clientX-cb.left)/cb.width));
+          printText.y=Math.max(0,Math.min(1,(ev.clientY-cb.top)/cb.height));
+          markDirty();
+          void drawFilterReview();
+        };
+        const endText=()=>{
+          window.removeEventListener('pointermove',moveText);
+          window.removeEventListener('pointerup',endText);
+          window.removeEventListener('pointercancel',endText);
+        };
+        window.addEventListener('pointermove',moveText);
+        window.addEventListener('pointerup',endText,{once:true});
+        window.addEventListener('pointercancel',endText,{once:true});
+      });
       cell.onclick=()=>{
+        if(movingTextFromHotspot)return;
         activeSlotIndex=logicalSlot;
         layer.querySelectorAll('.neo-modern-slot-target').forEach(el=>{
           const chosen=Number(el.dataset.slotIndex)===logicalSlot;
