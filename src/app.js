@@ -1291,7 +1291,22 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaSaveText" class="btn" type="button">Simpan Text</button><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
 </div><div id="filterNextMount" class="filter-next-footer"></div><div class="filter-selected-note" id="flowFilterNote">Filter diterapkan ke foto hasil. Foto original tetap tersimpan tanpa perubahan.</div></div></div></section>`);
  root.insertAdjacentHTML('beforeend',`<div class="kaca-word-modal" id="kacaWordModal" hidden role="dialog" aria-modal="true" aria-label="Masukan Kata"><div class="kaca-word-modal-card"><h3>Masukan Kata</h3><p>Ketik tulisan untuk hasil foto.</p><textarea id="kacaWordModalInput" rows="3" maxlength="100" placeholder="Nama atau ucapan…" autocomplete="off"></textarea><div class="kaca-word-keyboard" id="kacaWordKeypad" aria-label="Keyboard virtual tulisan"><div class="kaca-word-keyboard-rows"><div class="kaca-word-keyboard-row" data-word-row="digits"></div><div class="kaca-word-keyboard-row" data-word-row="top"></div><div class="kaca-word-keyboard-row" data-word-row="middle"></div><div class="kaca-word-keyboard-row" data-word-row="bottom"></div><div class="kaca-word-keyboard-row" data-word-row="symbols"></div><div class="kaca-word-keyboard-row" data-word-row="controls"></div></div></div><div class="actions wrap"><button class="btn" type="button" id="kacaWordApply">Gunakan Kata</button><button class="btn secondary" type="button" id="kacaWordCancel">Batal</button></div></div></div>`);
- const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext')); $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
+ const filterNextMount=$('#filterNextMount');if(filterNextMount)filterNextMount.appendChild($('#flowFilterNext'));
+ // Modern layout only: the real retake and next buttons live beneath the actual photo list.
+ // Moving existing DOM nodes preserves every original onClick handler and disabled/hidden state.
+ if(settings.kacaUiTheme==='modern'){
+  const photoCol=$('#flowFilterPanel .filter-photo-column'),retake=$('#filterRetake');
+  if(photoCol&&filterNextMount&&retake){
+   const actionRow=document.createElement('div');actionRow.className='neo-photo-action-row';
+   photoCol.appendChild(actionRow);actionRow.appendChild(retake);actionRow.appendChild(filterNextMount);
+  }
+  const tools=$('#kacaPrintTextTools'),openText=$('#kacaMasukanKata'),saveText=$('#kacaSaveText'),resetText=$('#kacaPrintReset');
+  if(tools&&openText&&saveText&&resetText){
+   const actionRow=document.createElement('div');actionRow.className='neo-text-action-row';
+   openText.parentNode.insertBefore(actionRow,openText);
+   actionRow.append(openText,saveText,resetText);
+  }
+ } $('#flowFilterNext').classList.add('filter-next-inline');const frameNextMount=$('#flowFrameNextMount');if(frameNextMount)frameNextMount.appendChild($('#flowFrameNext'));
  let flowStep=0,flowSlideLoadingTimer=null;const showFlowSlideLoading=(n)=>{
   const loader=$('#flowSlideLoading'),label=$('#flowSlideLoadingText');if(!loader)return;
   if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}
@@ -1302,7 +1317,15 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
   if(n===4)flowSlideLoadingTimer=setTimeout(()=>{loader.hidden=true;},15000);
 };
 const hideFlowSlideLoading=()=>{const loader=$('#flowSlideLoading');if(loader)loader.hidden=true;if(flowSlideLoadingTimer){clearTimeout(flowSlideLoadingTimer);flowSlideLoadingTimer=null;}};
-const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){renderFilterChoices();drawFilterReview();scheduleBackgroundRender();}};
+const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){
+  // Fixed-count sessions normally prefill each slot in photo order. Modern adds
+  // manual slot replacement without discarding this existing assignment.
+  if(settings.kacaUiTheme==='modern'&&!selectionMode&&photos.length){
+   selectedNumbers=Array.from({length:target()},(_,i)=>photos[i]?.number??null);
+   activeSlotIndex=0;selectionMode=true;
+  }
+  renderFilterChoices();drawFilterReview();scheduleBackgroundRender();
+ }};
  root.dataset.flowStep='0';showFlowSlideLoading(0);
 let selectedTransactionMethod='',redeemedVoucherCode='',paidQrisInvoice='',captureUiReady=false;const transactionPanel=$('#flowTransactionPanel');transactionPanel.hidden=true;transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>{const enabled=btn.dataset.transactionMethod==='voucher'?settings.enableVoucherPayment!==false:settings.enableQrisPayment!==false;btn.hidden=!enabled;btn.disabled=true;btn.setAttribute('aria-disabled','true');});transactionPanel.querySelectorAll('[data-transaction-method]').forEach(btn=>btn.onclick=async()=>{if(!captureUiReady){status.textContent='Menyiapkan kamera dan sesi. Tunggu sebentar lalu coba kembali.';return;}const method=btn.dataset.transactionMethod;try{if(method==='voucher'){const code=await requestVoucherCode();if(code===null)return;const result=await api('/api/vouchers/validate',{method:'POST',body:JSON.stringify({code})});if(!result.ok)throw new Error(result.error||'Voucher tidak valid.');redeemedVoucherCode=result.voucher.code;selectedTransactionMethod='voucher';console.info('[KACA_VOUCHER_ACCEPTED]',result.voucher.code);}else{const q=await api('/api/qris/status');if(!q.configured)throw new Error('QRIS belum dikonfigurasi admin. Buka menu Pembayaran.');
  if(q.mode==='static_manual' && Number(q.amount)===0){
@@ -1700,7 +1723,13 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(nearText){dragging=true;c.setPointerCapture?.(e.pointerId);move(e);return;}
      if(selectionMode){
        const index=previewSlotRects.findIndex(rect=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h);
-       if(index>=0){activeSlotIndex=index;drawFilterReview();const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(index+1)+' dipilih. Sekarang sentuh foto untuk mengisi atau menggantinya.';}
+       if(index>=0){
+         // Multiple decorative frame cells can point to one photo_index.
+         // Select the underlying logical photo slot, not its visual cell index.
+         activeSlotIndex=Math.max(0,Math.min(target()-1,previewSlotRects[index].photoIndex));
+         drawFilterReview();
+         const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(activeSlotIndex+1)+' dipilih. Sekarang sentuh foto untuk mengisi atau menggantinya.';
+       }
      }
    });
    c.addEventListener('pointermove',e=>{if(dragging)move(e);});
@@ -1754,7 +1783,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   }
   $('#filterPreviewEmpty').hidden=!!list.length;
   const previewCanvas=$('#filterPreviewCanvas');if(previewCanvas)previewCanvas.hidden=false;
-  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div><div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
+  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?'<div class="filter-photo-picker-title neo-photo-list-title">Foto Hasil Sesi · Sentuh slot pada frame kiri, lalu pilih foto di bawah.</div>':`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" src="http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
    picker.querySelectorAll('[data-choose-slot]').forEach(btn=>btn.onclick=()=>{activeSlotIndex=Number(btn.dataset.chooseSlot);drawFilterReview();});
    picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
   }
