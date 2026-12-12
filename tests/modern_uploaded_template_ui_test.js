@@ -77,4 +77,17 @@ assert(app.includes('id="neoSelectedSlotIndicator"'), 'Photo library should show
 assert(css.includes('grid-template-rows:minmax(0,1fr) minmax(0,1fr)'), 'Reduce editor height to expand photo library');
 assert(css.includes('.neo-modern-slot-targets'), 'Modern canvas slot overlay CSS required');
 assert(css.includes('.neo-photo-action-row'), 'Continue and retake buttons must stay under gallery');
+// Regression after build.497 screenshot: image failures may NOT hide gallery,
+// Retake/Continue buttons, or leave the preview waiting indefinitely.
+assert(!css.includes('.filter-photo-column:not(:has(.filter-photo-picker:not([hidden])))'), 'Do not collapse the photo panel while remote images load');
+assert(!css.includes('.filter-review-layout:not(:has(.filter-photo-picker:not([hidden])))'), 'Keep the full gallery grid while images load');
+assert(app.includes('const renderPhotoPicker=()=>'), 'Gallery must have independent, synchronous render');
+assert(app.indexOf('renderPhotoPicker();',app.indexOf('const drawFilterReview=async')) <
+       app.indexOf('await Promise.all([',app.indexOf('const drawFilterReview=async')),
+       'Render real photo list before awaiting frame or filtered photo images');
+assert(app.includes('hideFlowSlideLoading();\n  const galleryStatus='), 'Release loading screen after showing controls');
+assert(app.includes('setTimeout(()=>done(null),6000)'), 'Unresponsive local image endpoint must not block indefinitely');
+assert(app.includes("candidate?.complete&&candidate.naturalWidth>0"), 'Reuse the predecoded selected frame image');
+assert(app.includes('thumb?.complete&&thumb.naturalWidth>0'), 'Frame thumbnail can rescue customer preview');
+assert(css.includes('.neo-photo-action-row'), 'Real Retake and Continue controls must remain visible beneath photo list');
 console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
