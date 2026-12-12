@@ -66,4 +66,15 @@ assert(app.includes("settings.kacaUiTheme==='modern'?'<div class=") && app.inclu
 assert(app.includes("settings.kacaUiTheme==='modern'&&!selectionMode&&photos.length"), 'Fixed-count Modern sessions must support slot replacement');
 const unchanged110 = fs.readFileSync('src/index.html','utf8');
 assert(unchanged110.includes('<body class="kaca-booting">'), 'Default must not force Modern');
+// Modern-only customer screenshot regression: interactive per-slot targets and larger library.
+assert(app.includes("const syncModernSlotTargets=(rects,canvas)=>"), 'Modern requires independent hit targets per visual slot');
+assert(app.includes("cell.dataset.visualCell=String(visualIndex)"), 'Click areas must cover individual frame cells');
+assert(app.includes("cell.dataset.slotIndex=String(logicalSlot)"), 'Slot hit area must remember logical slot');
+assert(app.includes("activeSlotIndex=logicalSlot"), 'Directly clicking slot must set active logical photo slot');
+assert(app.includes("syncModernSlotTargets(renderSlots,canvas)"), 'Slot hit areas must be refreshed with canvas frame geometry');
+assert(app.includes("if(settings.kacaUiTheme==='modern'){activeSlotIndex=at;}"), 'Modern replacement must keep selected slot, not jump to slot one');
+assert(app.includes('id="neoSelectedSlotIndicator"'), 'Photo library should show current target slot');
+assert(css.includes('grid-template-rows:minmax(0,50%) minmax(0,50%)'), 'Reduce editor height to expand photo library');
+assert(css.includes('.neo-modern-slot-targets'), 'Modern canvas slot overlay CSS required');
+assert(css.includes('.neo-photo-action-row'), 'Continue and retake buttons must stay under gallery');
 console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
