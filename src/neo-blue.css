@@ -1728,7 +1728,7 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   box-shadow:inset 0 0 0 1px #fff9!important;
 }
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target.active::before{
-  content:"SLOT " attr(data-slot-index);
+  content:"SLOT " attr(data-slot-number);
   position:absolute;
   top:-2px;left:-2px;
   padding:4px 8px;
