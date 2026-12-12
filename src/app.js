@@ -1588,7 +1588,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const filterDefs=[{id:'original',name:'Original Kamera',desc:'Warna asli tanpa filter',css:'none',icon:'O'},{id:'sepia',name:'Sepia',desc:'Klasik · cokelat antik',css:'sepia(100%)',icon:'S'},{id:'chrome',name:'Chrome / Vivid',desc:'Warna tajam · kontras tinggi',css:'saturate(160%) contrast(120%) brightness(100%)',icon:'C'},{id:'vintage',name:'Vintage',desc:'Nostalgia · nuansa hangat',css:'sepia(40%) saturate(120%) contrast(90%) hue-rotate(-10deg)',icon:'V'},{id:'mono',name:'Hitam Putih',desc:'Monokrom · kontras tegas',css:'grayscale(100%) contrast(120%)',icon:'M'},{id:'cool',name:'Cool / Cinematic',desc:'Nuansa biru · sinematik',css:'hue-rotate(15deg) saturate(85%) contrast(105%)',icon:'✦'},{id:'pencil',name:'Sketsa Pensil',desc:'Arsiran pensil hitam putih',css:'none',icon:'✎'},{id:'cartoon',name:'Kartun / Ilustrasi',desc:'Warna halus dengan garis tegas',css:'none',icon:'▣'}];
  let selectedFilter=filterDefs.some(f=>f.id===settings.defaultFilter)?settings.defaultFilter:'original';
  const activeFilter=()=>filterDefs.find(f=>f.id===selectedFilter)||filterDefs[0];
- let filterPreviewRevision=0;
+ let filterPreviewRevision=0,filterPreviewFailureRetries=0;
  let printText={text:'',font:'sans',color:'#ffffff',size:.05,x:.5,y:.88};
  let textDirty=false,savedTextSignature=null,textSaveBusy=false;
  const textControls=$('#kacaPrintTextTools');
@@ -1909,7 +1909,24 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillStyle=printText.color;ctx.fillText(printText.text,printText.x*baseW,printText.y*baseH);ctx.restore();
   }
-  $('#filterPreviewEmpty').hidden=!!list.length;
+  const previewHasImage=Boolean(frameImg||images.some(Boolean));
+  const emptyPreview=$('#filterPreviewEmpty');
+  if(emptyPreview){
+    emptyPreview.hidden=previewHasImage;
+    if(!previewHasImage)emptyPreview.textContent=list.length
+      ?'Preview frame belum dapat dimuat. Mencoba memulihkan foto tanpa menghapus hasil sesi…'
+      :'Belum ada foto untuk ditampilkan.';
+  }
+  if((!frameImg&&frameUrl)||(!images.some(Boolean)&&list.some(Boolean))){
+    if(filterPreviewFailureRetries<2){
+      filterPreviewFailureRetries++;
+      setTimeout(()=>{
+        if(flowStep===4&&canvas.isConnected&&revision===filterPreviewRevision)void drawFilterReview();
+      },1800);
+    }
+  }else{
+    filterPreviewFailureRetries=0;
+  }
   const previewCanvas=$('#filterPreviewCanvas');if(previewCanvas)previewCanvas.hidden=false;
   hideFlowSlideLoading();
  };
