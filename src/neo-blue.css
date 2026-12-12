@@ -1603,7 +1603,7 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 /* Modern v0.9.111: compact editor and expanded photo library.
    Reclaims the blank area visible below "Teks pada Frame" in booth screenshots. */
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
-  grid-template-rows:minmax(0,50%) minmax(0,50%)!important;
+  grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;
   row-gap:12px!important;
 }
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-picker-column{
@@ -1740,7 +1740,7 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 }
 @media(max-height:730px){
   body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
-    grid-template-rows:minmax(0,54%) minmax(0,46%)!important;
+    grid-template-rows:minmax(0,1.08fr) minmax(0,.92fr)!important;
   }
   body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-chip img{
     min-height:50px!important;
