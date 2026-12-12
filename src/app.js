@@ -1738,6 +1738,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       cell.type='button';
       cell.className='neo-modern-slot-target'+(logicalSlot===activeSlotIndex?' active':'');
       cell.dataset.slotIndex=String(logicalSlot);
+      cell.dataset.slotNumber=String(logicalSlot+1);
       cell.dataset.visualCell=String(visualIndex);
       cell.style.left=Math.max(0,rect.x*100)+'%';
       cell.style.top=Math.max(0,rect.y*100)+'%';
@@ -1762,6 +1763,17 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       layer.appendChild(cell);
     });
   };
+  // Recalculate hit targets after window resizing/full-screen changes.
+  if(c&&settings.kacaUiTheme==='modern'&&typeof ResizeObserver==='function'){
+    const stage=c.closest('.filter-preview-frame');
+    if(stage){
+      const slotResizeObserver=new ResizeObserver(()=>{
+        if(c.isConnected&&selectionMode&&previewSlotRects.length)syncModernSlotTargets(previewSlotRects,c);
+      });
+      slotResizeObserver.observe(stage);
+      slotResizeObserver.observe(c);
+    }
+  }
   if(c){
    const move=e=>{const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      printText.x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width));
