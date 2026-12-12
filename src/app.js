@@ -1768,7 +1768,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
   if(frameImg){const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight),fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);}
-  if(selectionMode){const v=renderSlots[activeSlotIndex];if(v){
+  if(selectionMode){const v=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);if(v){
     ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
     ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
     ctx.fillStyle='#075c9d';ctx.fillRect(v.x*baseW+3,v.y*baseH+3,Math.min(148,v.w*baseW-6),34);
