@@ -31,4 +31,22 @@ assert(!motion.includes('stopPropagation('),'Animation cannot stop production ha
 assert(!motion.includes('fetch('),'Motion layer cannot make backend calls');
 assert(app.includes("await api('/api/session/start'"));
 assert(app.includes("await api('/api/session/finish'"));
-console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
+// Structural parity with supplied index: two-panel editor, real filter thumbnail strip,
+ // split real JPG/Live Photo preview alongside an operator share card.
+ const baseCss=fs.readFileSync('src/style.css','utf8');
+ assert(css.includes('REFERENCE-EXACT MODERN SESSION LAYOUT'), 'Modern must match supplied screen layout');
+ assert(css.includes('grid-template-areas:"preview editor" "preview photos"'), 'Modern filter screen must have preview left and editor right');
+ assert(css.includes('grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr)'), 'Modern filter panel proportions must match reference');
+ assert(css.includes('#flowFilterChoices .neo-reference-filter-thumb'), 'Modern filter screen must use real photo filter thumbnails');
+ assert(css.includes('grid-template-columns:minmax(0,1fr) minmax(315px,1fr)'), 'Modern result must have photo-left/share-right cards');
+ assert(css.includes('.neo-reference-result-heading'), 'Modern result needs reference heading');
+ assert(app.includes('neo-reference-filter-thumb'), 'Actual captured photo must feed Modern filter preview tiles');
+ assert(app.includes('neo-reference-result-heading'), 'Production result must render Modern header');
+ assert(app.includes("overlay.classList.add('countdown-center')"), 'Shutter countdown must be centered');
+ assert(!app.includes("overlay.classList.add('countdown-corner')"), 'Shutter countdown must no longer use old corner');
+ assert(baseCss.includes('#countOverlay.countdown-center:not([hidden])'), 'Shutter number must be centered with transparent background');
+ assert(baseCss.includes('background:transparent!important'), 'No countdown background allowed');
+ assert(app.includes("$cap('#previewTimer').textContent=mm+':'+ss"), 'Separate session-duration clock must remain in top-left');
+ assert(app.includes("$cap('#previewTimer').hidden=false"), 'Session-duration clock remains functional');
+ assert(app.includes("await api('/api/session/finish'"), 'Original finalization remains intact');
+ console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
