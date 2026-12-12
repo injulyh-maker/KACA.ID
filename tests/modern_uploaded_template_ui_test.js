@@ -74,7 +74,7 @@ assert(app.includes("activeSlotIndex=logicalSlot"), 'Directly clicking slot must
 assert(app.includes("syncModernSlotTargets(renderSlots,canvas)"), 'Slot hit areas must be refreshed with canvas frame geometry');
 assert(app.includes("if(settings.kacaUiTheme==='modern'){activeSlotIndex=at;}"), 'Modern replacement must keep selected slot, not jump to slot one');
 assert(app.includes('id="neoSelectedSlotIndicator"'), 'Photo library should show current target slot');
-assert(css.includes('grid-template-rows:minmax(0,50%) minmax(0,50%)'), 'Reduce editor height to expand photo library');
+assert(css.includes('grid-template-rows:minmax(0,1fr) minmax(0,1fr)'), 'Reduce editor height to expand photo library');
 assert(css.includes('.neo-modern-slot-targets'), 'Modern canvas slot overlay CSS required');
 assert(css.includes('.neo-photo-action-row'), 'Continue and retake buttons must stay under gallery');
 console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
