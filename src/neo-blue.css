@@ -685,3 +685,688 @@ body.kaca-neo-blue .neo-modern-pressed:not(:disabled){
     width:100%;min-width:0;min-height:150px;padding:12px!important;
   }
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════
+   REFERENCE-EXACT MODERN SESSION LAYOUT — source template index.html.
+   Real controls, photo slots, Live Photo, final render and sharing preserved.
+   Existing Default mode remains completely outside these selectors.
+   ═════════════════════════════════════════════════════════════════════ */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel{
+  position:absolute!important;
+  inset:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  align-items:center!important;
+  gap:clamp(9px,1.6vh,20px)!important;
+  overflow:hidden!important;
+  background:linear-gradient(148deg,#f9fcff 0%,#edf5ff 58%,#f4f9ff 100%)!important;
+  border:1px solid #74b9ff!important;
+  border-radius:25px!important;
+  box-shadow:0 0 32px #1682ff4a!important;
+  padding:clamp(14px,2vw,30px)!important;
+  color:#102348!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel[hidden]{
+  display:none!important;
+}
+/* The prototype's centered screen heading, omitted by the old kiosk CSS. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-head{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  margin:0 auto 3px!important;
+  text-align:center!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-head::before{
+  content:"PHOTO PERSONALIZATION";
+  display:block;
+  font:800 10px/1.2 "Segoe UI",sans-serif;
+  letter-spacing:.24em;
+  color:#327ddb;
+  margin:0 0 4px;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-head h3{
+  font:800 clamp(24px,2.5vw,38px)/1.18 "Segoe UI Variable","Segoe UI",sans-serif!important;
+  letter-spacing:-.035em!important;
+  color:#0b1e48!important;
+  margin:0 0 4px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-head p{
+  display:block!important;
+  color:#7184a4!important;
+  font-size:clamp(11px,1vw,14px)!important;
+  margin:0!important;
+}
+/* Match the actual index prototype: portrait/photo stage left, editor card right.
+   In fixed or timed modes the existing photo picker occupies the lower-right
+   area, remaining accessible without covering the editor. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
+  display:grid!important;
+  grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr)!important;
+  grid-template-areas:"preview editor" "preview photos"!important;
+  grid-template-rows:minmax(0,1fr) auto!important;
+  gap:clamp(9px,1.5vw,22px)!important;
+  width:min(1160px,100%)!important;
+  height:min(76vh,735px)!important;
+  max-height:calc(100dvh - 135px)!important;
+  margin:0 auto!important;
+  min-height:0!important;
+  align-items:stretch!important;
+  overflow:visible!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-column{
+  grid-area:preview!important;
+  min-width:0!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  align-items:stretch!important;
+  border:1px solid #e3ecfa!important;
+  border-radius:24px!important;
+  padding:18px!important;
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  box-shadow:0 10px 35px #1556a212!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-frame{
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  display:grid!important;
+  place-items:center!important;
+  overflow:hidden!important;
+  padding:12px!important;
+  border:0!important;
+  border-radius:19px!important;
+  background:radial-gradient(ellipse at 40% 30%,#f9fcff,#e4efff)!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPreviewCanvas{
+  width:auto!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  border:0!important;
+  border-radius:12px!important;
+  object-fit:contain!important;
+  box-shadow:0 12px 30px #1876d033!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-caption{
+  display:block!important;
+  flex:0 0 auto!important;
+  margin-top:9px!important;
+  font-size:10px!important;
+  text-align:center!important;
+  letter-spacing:.08em!important;
+  color:#6682a7!important;
+}
+/* Editor panel contains real filter buttons, text input modal, Save Text and
+   finish button; nothing is removed even if the number of filters differs. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-picker-column{
+  grid-area:editor!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:none!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  border:1px solid #e3ecfa!important;
+  border-radius:24px!important;
+  padding:clamp(12px,1.5vw,22px)!important;
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  box-shadow:0 10px 35px #1556a212!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  color:#102348!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-picker-title{
+  display:block!important;
+  font:800 15px/1.4 "Segoe UI",sans-serif!important;
+  letter-spacing:0!important;
+  color:#123268!important;
+  margin:0 0 5px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-picker-scroll{
+  display:block!important;
+  order:1!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  scrollbar-width:thin;
+  padding:0 1px 4px!important;
+  border:0!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:stretch!important;
+  gap:9px!important;
+  width:max-content!important;
+  min-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  min-height:0!important;
+  overflow:visible!important;
+  padding:8px 2px 12px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice{
+  display:flex!important;
+  flex:0 0 92px!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  width:92px!important;
+  min-width:92px!important;
+  min-height:117px!important;
+  height:auto!important;
+  padding:5px!important;
+  margin:0!important;
+  border:2px solid transparent!important;
+  border-radius:13px!important;
+  background:#f1f6ff!important;
+  color:#153967!important;
+  box-shadow:0 2px 8px #1456a014!important;
+  text-align:center!important;
+  gap:5px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice.selected{
+  border-color:#2384fa!important;
+  box-shadow:0 0 15px #389aff50!important;
+  background:#eaf5ff!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .neo-reference-filter-thumb{
+  display:block!important;
+  width:80px!important;
+  height:69px!important;
+  flex:0 0 69px!important;
+  border-radius:8px!important;
+  overflow:hidden!important;
+  background:#dceafb!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .neo-reference-filter-thumb img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice-icon{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice:not(:has(.neo-reference-filter-thumb)) .filter-choice-icon{
+  display:grid!important;
+  width:78px!important;height:69px!important;flex:0 0 69px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice-copy{
+  width:100%!important;min-width:0!important;
+  text-align:center!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice-copy b{
+  display:block!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  color:#204976!important;
+  white-space:normal!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice-copy small{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterChoices .filter-choice-check{
+  position:absolute!important;
+  top:3px!important;
+  right:3px!important;
+  width:19px!important;height:19px!important;
+  border-radius:50%!important;
+  color:#fff!important;background:#1584f3!important;
+  font-size:12px!important;
+}
+/* Second section of template: text editing remains genuine and saves to print. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #kacaPrintTextTools{
+  position:relative!important;
+  z-index:22!important;
+  order:2!important;
+  flex:0 0 auto!important;
+  display:block;
+  max-height:clamp(165px,27vh,270px)!important;
+  overflow-y:auto!important;
+  background:#f8fbff!important;
+  border:1px solid #dbe6f9!important;
+  border-radius:15px!important;
+  padding:12px!important;
+  color:#102348!important;
+  pointer-events:auto!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #kacaPrintTextTools[hidden]{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #kacaPrintTextTools h4{
+  color:#123268!important;font-weight:800!important;
+  font-size:15px!important;
+  margin:0 0 9px!important;
+  border-bottom:1px solid #dbe6f9;
+  padding-bottom:9px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #kacaPrintTextTools :is(input,select){
+  color:#122f58!important;
+  background:#fff!important;
+  border-color:#c5dafa!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-actions-sticky{
+  order:3!important;
+  margin:0!important;
+  flex:0 0 auto!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-retake-button{
+  width:100%!important;
+  order:0!important;
+  border:1px solid #c9d9f4!important;
+  border-radius:12px!important;
+  background:linear-gradient(180deg,#fff,#e6f0ff)!important;
+  color:#224674!important;
+  box-shadow:0 7px 15px #6a9ddd28!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterNextMount.filter-next-footer{
+  order:4!important;
+  position:relative!important;
+  top:auto!important;bottom:auto!important;
+  display:flex!important;
+  justify-content:flex-end!important;
+  width:100%!important;
+  min-height:46px!important;
+  border-top:1px solid #dbe6f9!important;
+  background:transparent!important;
+  padding:9px 0 0!important;
+  margin-top:auto!important;
+  z-index:25!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #flowFilterNext{
+  order:unset!important;
+  width:auto!important;
+  min-width:155px!important;
+  min-height:45px!important;
+  max-width:100%!important;
+  font-size:13px!important;
+  padding:10px 20px!important;
+  border-radius:15px!important;
+  background:linear-gradient(115deg,#078eff,#123cf0 75%,#0b2daf)!important;
+  color:#fff!important;
+  box-shadow:0 9px 22px #195ee447!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-selected-note{
+  order:5!important;
+  display:block!important;
+  margin:0!important;
+  font-size:11px!important;
+  line-height:1.4!important;
+  color:#597ca8!important;
+  background:#edf7ff!important;
+  border-color:#d0e5fb!important;
+  padding:8px 10px!important;
+}
+/* Photo-picker must stay for timed/retake mode, but becomes a compact real
+   photo thumbnail tray below the right card. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-column{
+  grid-area:photos!important;
+  display:flex!important;
+  flex-direction:column!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:clamp(88px,15vh,160px)!important;
+  padding:9px!important;
+  border:1px solid #e3ecfa!important;
+  border-radius:18px!important;
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  box-shadow:0 6px 20px #1556a212!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-picker,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-picker-list{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  gap:8px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  width:100%!important;
+  max-height:100%!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-picker[hidden]{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-chip{
+  width:84px!important;
+  flex:0 0 84px!important;
+  border:2px solid #d9e7fb!important;
+  border-radius:10px!important;
+  overflow:hidden!important;
+  background:#fff!important;
+  padding:3px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-chip img{
+  width:100%!important;
+  height:clamp(52px,8vh,80px)!important;
+  object-fit:cover!important;
+  border-radius:7px!important;
+}
+/* If photo-picker is hidden in the original app (e.g., fixed photo mode),
+   the editor still uses the full two-column stage. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-column:not(:has(.filter-photo-picker:not([hidden]))){
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout:not(:has(.filter-photo-picker:not([hidden]))){
+  grid-template-areas:"preview editor"!important;
+  grid-template-rows:minmax(0,1fr)!important;
+}
+/* Result matches source's photo-left/share-right composition. Real Live Photo
+   remains beside the completed photo, inside left card (not removed). */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult{
+  display:flex!important;
+  justify-content:center!important;
+  align-items:center!important;
+  padding:clamp(12px,2vw,30px)!important;
+  background:transparent!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-card-final{
+  position:relative!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:flex-start!important;
+  gap:10px!important;
+  width:min(1240px,100%)!important;
+  height:min(93dvh,910px)!important;
+  max-height:calc(100dvh - 16px)!important;
+  padding:clamp(16px,2vw,28px)!important;
+  border-radius:25px!important;
+  background:linear-gradient(148deg,#f9fcff,#edf5ff 58%,#f4f9ff)!important;
+  border:1px solid #bfdfff!important;
+  box-shadow:0 0 33px #1281ff60,0 25px 60px #00174469!important;
+  overflow-y:auto!important;
+  color:#102348!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .neo-reference-result-heading{
+  display:block!important;
+  flex:0 0 auto!important;
+  text-align:center!important;
+  margin:0!important;
+  padding:0 10px 7px!important;
+  color:#102348!important;
+  border:0!important;
+  background:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .neo-reference-eyebrow{
+  display:block!important;
+  color:#327ddb!important;
+  font-size:10px!important;
+  font-weight:800!important;
+  letter-spacing:.24em!important;
+  line-height:1.2!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .neo-reference-result-heading h2{
+  font:800 clamp(25px,2.8vw,40px)/1.1 "Segoe UI Variable","Segoe UI",sans-serif!important;
+  letter-spacing:-.035em!important;
+  margin:4px 0!important;
+  color:#0b1e48!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .neo-reference-result-heading p{
+  font-size:clamp(11px,1vw,14px)!important;
+  margin:0!important;
+  color:#7184a4!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-topline{
+  display:flex!important;
+  justify-content:space-between!important;
+  align-items:center!important;
+  flex:0 0 auto!important;
+  min-height:23px!important;
+  margin:0!important;
+  padding:2px 4px!important;
+  background:none!important;
+  border:0!important;
+  color:#7184a4!important;
+  font-size:10px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-workspace-final{
+  display:grid!important;
+  flex:1 1 auto!important;
+  grid-template-columns:minmax(0,1fr) minmax(315px,1fr)!important;
+  align-items:stretch!important;
+  gap:clamp(12px,2vw,28px)!important;
+  width:min(1070px,100%)!important;
+  min-height:0!important;
+  margin:0 auto!important;
+  padding:0!important;
+  overflow:visible!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-column-final{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:14px!important;
+  border:1px solid #e3ecfa!important;
+  border-radius:24px!important;
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  box-shadow:0 10px 35px #1556a212!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-stage-split{
+  display:grid!important;
+  width:100%!important;
+  height:100%!important;
+  grid-template-columns:minmax(0,1.45fr) minmax(0,.75fr)!important;
+  align-items:stretch!important;
+  justify-content:center!important;
+  gap:7px!important;
+  min-height:0!important;
+  padding:8px!important;
+  border:0!important;
+  border-radius:18px!important;
+  background:#e9f3ff!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-media-pane{
+  min-width:0!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:14px!important;
+  background:#e3efff!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-media-pane-inner{
+  display:grid!important;
+  place-items:center!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+  height:auto!important;
+  max-height:none!important;
+  padding:4px!important;
+  background:transparent!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult :is(#resultFrameImage,#resultLiveVideo,#resultLivePlaceholder){
+  display:block;
+  max-width:100%!important;
+  max-height:100%!important;
+  width:auto!important;
+  height:auto!important;
+  object-fit:contain!important;
+  margin:auto!important;
+  border-radius:10px!important;
+  box-shadow:0 8px 27px #1652a235;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult :is(#resultFrameImage,#resultLiveVideo,#resultLivePlaceholder)[hidden]{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-media-caption{
+  flex:0 0 auto!important;
+  font-size:9px!important;
+  color:#35608e!important;
+  font-weight:800!important;
+  text-align:center!important;
+  padding:8px 4px!important;
+  letter-spacing:.06em!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-files-column-final{
+  min-width:0!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:12px!important;
+  padding:clamp(12px,1.8vw,24px)!important;
+  border:1px solid #e3ecfa!important;
+  border-radius:24px!important;
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  box-shadow:0 10px 35px #1556a212!important;
+  overflow-y:auto!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-card{
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:flex-start!important;
+  gap:16px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  background:none!important;
+  color:#102348!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-copy::before{
+  content:"Bagikan Secara Digital";
+  display:block;
+  font:800 clamp(18px,1.8vw,23px)/1.2 "Segoe UI Variable","Segoe UI",sans-serif;
+  color:#10356f;
+  margin:0 0 10px;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-copy b{
+  display:block!important;
+  font-size:11px!important;
+  letter-spacing:.06em!important;
+  font-weight:700!important;
+  color:#5881af!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-copy p{
+  color:#7188a6!important;
+  font-size:13px!important;
+  line-height:1.55!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-image{
+  display:block;
+  width:min(190px,55%)!important;
+  max-width:100%!important;
+  height:auto!important;
+  aspect-ratio:1!important;
+  flex:0 0 auto!important;
+  margin:0 auto!important;
+  object-fit:contain!important;
+  border:12px solid white!important;
+  border-radius:13px!important;
+  box-shadow:0 8px 26px #1c4a8530!important;
+  background:#fff!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-image[hidden]{
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls{
+  display:flex!important;
+  flex-direction:column!important;
+  flex:1 0 auto!important;
+  gap:9px!important;
+  padding:10px 0 0!important;
+  border:0!important;
+  background:transparent!important;
+  color:#193f72!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls .actions{
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:9px!important;
+  align-items:stretch!important;
+  margin:0!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult #printSession{
+  grid-column:1 / -1!important;
+  order:2!important;
+  min-height:46px!important;
+  background:linear-gradient(180deg,#fff,#e6f0ff)!important;
+  color:#224674!important;
+  border:1px solid #c9d9f4!important;
+  border-radius:15px!important;
+  box-shadow:0 7px 15px #6a9ddd28!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult :is(#shareWhatsApp,#shareEmail){
+  min-height:46px!important;
+  border-radius:15px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-return-bar{
+  display:flex!important;
+  flex:0 0 auto!important;
+  justify-content:space-between!important;
+  align-items:center!important;
+  width:min(1070px,100%)!important;
+  margin:0 auto!important;
+  padding:9px 2px!important;
+  border:0!important;
+  background:transparent!important;
+  color:#7184a4!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult #resultFinishNow{
+  min-width:155px!important;
+  min-height:46px!important;
+  border-radius:15px!important;
+}
+@media(max-width:1080px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
+    grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)!important;
+    gap:10px!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-workspace-final{
+    grid-template-columns:minmax(0,1.04fr) minmax(250px,.96fr)!important;
+  }
+}
+@media(max-width:760px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel{
+    overflow-y:auto!important;
+    justify-content:flex-start!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
+    display:flex!important;
+    flex-direction:column!important;
+    width:100%!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-column{
+    min-height:270px!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-picker-column{
+    min-height:290px!important;
+    overflow:visible!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-card-final{
+    height:auto!important;
+    max-height:calc(100dvh - 16px)!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-workspace-final{
+    display:flex!important;
+    flex-direction:column!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-column-final{
+    min-height:310px!important;
+  }
+}
