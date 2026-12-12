@@ -644,34 +644,26 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .result-return-bar{
   border-radius:17px;background:#e8f3ff;border:1px solid #cbdfff;color:#21466e;
 }
-/* Source button motion: animated light sweep and bounded touch ripple.
- Dynamic ripple node is visual-only and can't intercept pointer handlers. */
+/* Motion from source reference: safe visual feedback, no DOM positioning changes. */
 body.kaca-neo-blue .btn:not(:disabled),
 body.kaca-neo-blue.photo-session-mode :is(.transaction-method-choice,.flow-frame-choice,.filter-choice):not(:disabled){
-  isolation:isolate;position:relative;
-}
-body.kaca-neo-blue .btn:not(:disabled)::after{
-  content:"";position:absolute;pointer-events:none;z-index:1;
-  top:0;left:-135%;height:100%;width:65%;
-  background:linear-gradient(90deg,transparent,#ffffff80,transparent);
-  transform:skew(-20deg);transition:left .6s ease;
-}
-body.kaca-neo-blue .btn:not(:disabled):hover::after{left:145%}
-body.kaca-neo-blue .neo-modern-ripple{
-  position:absolute;pointer-events:none;z-index:5;display:block;
-  width:12px;height:12px;border-radius:50%;background:#76d5ff88;
-  transform:translate(-50%,-50%) scale(0);
-  animation:neoUserTemplateRipple .63s ease-out forwards;
+  transition:filter .2s ease,box-shadow .24s ease,border-color .24s ease!important;
 }
 body.kaca-neo-blue .btn:not(:disabled):hover,
-body.kaca-neo-blue.photo-session-mode :is(.transaction-method-choice,.flow-frame-choice,.filter-choice):hover{
+body.kaca-neo-blue.photo-session-mode :is(.transaction-method-choice,.flow-frame-choice,.filter-choice):not(:disabled):hover{
   filter:brightness(1.07);box-shadow:0 10px 29px #177fff57,0 0 25px #31b9ff60!important;
 }
 body.kaca-neo-blue .btn:not(:disabled):active{filter:brightness(.9)}
-@keyframes neoUserTemplateRipple{to{transform:translate(-50%,-50%) scale(27);opacity:0}}
+body.kaca-neo-blue .neo-modern-pressed:not(:disabled){
+  animation:neoUserTemplateTap .48s ease-out!important;
+}
+@keyframes neoUserTemplateTap{
+  0%{filter:brightness(1.1) saturate(1.4)}
+  35%{filter:brightness(.87) saturate(1.25)}
+  100%{filter:brightness(1) saturate(1)}
+}
 @media(prefers-reduced-motion:reduce){
-  body.kaca-neo-blue .btn:not(:disabled)::after{content:none!important}
-  body.kaca-neo-blue .neo-modern-ripple{animation:none!important;display:none!important}
+  body.kaca-neo-blue .neo-modern-pressed:not(:disabled){animation:none!important}
   body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] #takePhoto{animation:none!important}
 }
 @media(max-width:780px){
