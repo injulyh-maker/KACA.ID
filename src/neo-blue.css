@@ -1058,14 +1058,16 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   object-fit:cover!important;
   border-radius:7px!important;
 }
-/* If photo-picker is hidden in the original app (e.g., fixed photo mode),
-   the editor still uses the full two-column stage. */
-body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-column:not(:has(.filter-photo-picker:not([hidden]))){
-  display:none!important;
+/* Keep the photo library visible while images are loading or temporarily
+   unavailable. Previously :has([hidden]) collapsed the entire gallery and
+   swallowed the real Retake / Continue buttons during async previews. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-photo-column{
+  display:flex!important;
+  visibility:visible!important;
 }
-body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout:not(:has(.filter-photo-picker:not([hidden]))){
-  grid-template-areas:"preview editor"!important;
-  grid-template-rows:minmax(0,1fr)!important;
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-review-layout{
+  grid-template-areas:"preview editor" "preview photos"!important;
+  grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;
 }
 /* Result matches source's photo-left/share-right composition. Real Live Photo
    remains beside the completed photo, inside left card (not removed). */
