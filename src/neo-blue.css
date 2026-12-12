@@ -417,3 +417,266 @@ body.kaca-neo-blue :is(.transaction-method-choice,.flow-frame-choice,.filter-cho
     animation:none!important;
   }
 }
+
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ KACA.ID MODERN · USER-SUPPLIED NEO BLUE TEMPLATE · 2026-12-12
+ Adapted from the uploaded KACA-ID-Neo-Blue-UI-Prototype(1).zip:
+  #071a3b navy, #1364fa blue, #37c8ff cyan, #fff cards, #f0f6ff surface.
+ This is deliberately presentation-only. No photo/print/QR/payment geometry,
+ handlers, data-source substitution, or backend changes. Default unaffected.
+ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+body.kaca-neo-blue{
+  --neo-ref-navy:#071a3b;
+  --neo-ref-navy2:#092956;
+  --neo-ref-blue:#1364fa;
+  --neo-ref-cyan:#37c8ff;
+  --neo-ref-ink:#102348;
+  --neo-ref-muted:#7184a4;
+  --neo-ref-line:#dbe6f9;
+  --neo-ref-soft:#f0f6ff;
+  --neo-ref-surface:linear-gradient(148deg,#f9fcff 0%,#edf5ff 58%,#f4f9ff 100%);
+  --neo-ref-shadow:0 20px 54px #02112d42;
+  font-family:"Segoe UI Variable","Segoe UI",Arial,sans-serif;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content{
+  background:
+    radial-gradient(ellipse at 12% 8%,#123d80 0%,transparent 39%),
+    radial-gradient(ellipse at 90% 94%,#154d9a 0%,transparent 40%),
+    linear-gradient(145deg,#05112c,#081c42 54%,#04112b)!important;
+}
+/* Reference stage-shell glow: decorative only and never a click blocker. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content::before,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content::after{
+  content:"";pointer-events:none;position:fixed;z-index:0;
+  width:min(50vw,650px);height:38vh;opacity:.35;border-radius:50%;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content::before{
+  left:-18vw;top:1vh;border-top:3px solid #3c92ff;
+  transform:rotate(-25deg);box-shadow:0 -16px 65px #0d70ff55;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content::after{
+  right:-16vw;bottom:-12vh;border-top:3px solid #4cdaff;
+  transform:rotate(-15deg);box-shadow:0 -15px 80px #1889ff66;
+}
+/* Preserve original session children stacking and streaming elements. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(
+  .transaction-method-panel,.flow-frame-panel,.filter-review-panel,.result-card-final
+){
+  background:var(--neo-ref-surface)!important;
+  border:1px solid #dbe8fb!important;
+  border-radius:25px!important;
+  color:var(--neo-ref-ink)!important;
+  box-shadow:0 0 0 2px #71bcff17,0 0 32px #1682ff36,var(--neo-ref-shadow)!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(
+  .transaction-method-title,.flow-frame-heading h3,.filter-review-head h3
+){
+  color:#0b1e48!important;
+  font-family:"Segoe UI Variable","Segoe UI",sans-serif!important;
+  font-weight:800!important;letter-spacing:-.03em;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(
+  .flow-frame-heading p,.filter-review-head p
+){color:var(--neo-ref-muted)!important}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(
+  .transaction-method-choice,.flow-frame-choice,.filter-choice
+){
+  background:linear-gradient(150deg,#fff,#f1f6ff)!important;
+  border:1.5px solid #dae6fb!important;
+  border-radius:19px!important;color:#102f5b!important;
+  box-shadow:0 15px 30px #135fb014!important;
+  transition:border-color .24s ease,box-shadow .24s ease,filter .24s ease!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(
+  .transaction-method-choice,.flow-frame-choice,.filter-choice
+):is(:hover,:focus-visible,.selected,.chosen){
+  background:linear-gradient(150deg,#fff,#eaf4ff)!important;
+  border-color:#168cff!important;
+  box-shadow:0 6px 25px #358cff65,0 0 0 3px #3cc5ff20!important;
+}
+/* Voucher and QRIS are the two large symmetrical action cards in the source. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-panel{
+  width:min(1120px,calc(100% - 24px));
+  background:var(--neo-ref-surface)!important;
+  border-radius:29px!important;
+  padding:clamp(22px,3.5vw,48px)!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-title{
+  font-size:clamp(25px,3vw,43px)!important;
+  line-height:1.18;margin-bottom:clamp(23px,4vh,46px);
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-options{
+  gap:clamp(14px,3.2vw,38px)!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice{
+  width:min(37vw,380px);min-width:0;
+  min-height:clamp(180px,30vh,300px);
+  padding:clamp(20px,2.6vw,36px);
+  font-size:clamp(17px,1.8vw,25px)!important;
+  font-weight:800;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice:is(:hover,:focus-visible){
+  box-shadow:0 12px 34px #168bff69,0 0 0 3px #6ed2ff60!important;
+}
+/* Frame screen adapts actual API-supplied thumbnails and click handlers. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-panel{
+  border-radius:25px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(.flow-frame-list-wrap,.flow-frame-preview-wrap){
+  background:linear-gradient(150deg,#fff,#f1f7ff)!important;
+  border:1px solid var(--neo-ref-line)!important;
+  border-radius:24px!important;
+  box-shadow:0 10px 35px #1556a212!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-choice{
+  position:relative;
+  padding:10px!important;
+  border-radius:18px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-choice.chosen::after{
+  content:"✓";position:absolute;right:7px;top:7px;
+  width:25px;height:25px;border-radius:50%;display:grid;place-items:center;
+  background:#1077fa;color:white;font-weight:800;font-size:14px;
+  box-shadow:0 5px 14px #076cee75;pointer-events:none;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-choice img{
+  border-radius:12px!important;background:#eaf2ff!important;
+  border:1px solid #d8e7ff;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-preview-stage{
+  background:linear-gradient(140deg,#e5efff,#f8fbff);
+  border:1px solid #c9e0ff;border-radius:18px;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content .flow-frame-status{
+  background:#e7f4ff;border-color:#bbdfff;color:#265784;
+}
+/* Photobooth capture source has a navy live-view and bright cyan shutter.
+ Keep KACA's physical video sizing/fit, mirror, timer and hardware controls. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .capture-preview{
+  border:4px solid #9bdbff!important;
+  border-radius:24px!important;
+  box-shadow:0 0 0 2px #2e96fa3d,0 0 35px #198eff68!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .capture-preview::before,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .capture-preview::after{
+  content:"";pointer-events:none;position:absolute;z-index:3;
+  width:clamp(28px,4vw,48px);height:clamp(28px,4vw,48px);
+  border:4px solid #74c9ff;filter:drop-shadow(0 0 8px #42cfff);
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .capture-preview::before{
+  left:12px;top:12px;border-right:0;border-bottom:0;border-radius:11px 0 0 0;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .capture-preview::after{
+  right:12px;bottom:12px;border-left:0;border-top:0;border-radius:0 0 11px 0;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] #takePhoto:not(:disabled){
+  background:linear-gradient(130deg,#2bcbff,#134ef6)!important;
+  color:#fff!important;
+  border:2px solid #c5f4ff!important;
+  box-shadow:0 0 0 4px #b9eeff75,0 0 0 9px #7cd9ff30,0 0 27px #198effa5!important;
+  animation:neo111ShutterGlow 2.8s ease-in-out infinite;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] :is(
+  .preview-icon-button,.preview-angle-switch,.preview-tool-button,.preview-timer
+){border-color:#74c6ff!important;box-shadow:0 0 15px #198eff65!important}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] .shot-gallery img{
+  border:2px solid #b6eaff;border-radius:10px;
+}
+/* Editor source: white preview on left + elegant controls on right.
+ Keep the real canvas, text-save path, retake, keyboard and filter controls. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] .filter-review-panel{
+  background:var(--neo-ref-surface)!important;
+  border-radius:25px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] .filter-preview-frame{
+  background:radial-gradient(ellipse at 50% 35%,#fff,#dbe9ff 90%)!important;
+  border:1px solid #dbe6f9!important;border-radius:22px!important;
+  box-shadow:0 10px 35px #1556a212,inset 0 0 0 1px #fff9;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] .filter-choice{
+  border-radius:14px!important;
+  background:linear-gradient(150deg,#fff,#f2f7ff)!important;
+  padding:10px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] :is(.filter-picker-title,.filter-preview-caption){
+  font-weight:800;color:#3077d3!important;letter-spacing:.09em;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] :is(
+  .filter-picker-column,.filter-photo-column,.kaca-print-text-tools
+){background:#f9fcff;border:1px solid #e1ecfc;border-radius:20px;color:#102348}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] :is(
+  #kacaPrintFont,#kacaPrintColor,#kacaPrintSize
+){accent-color:#1364fa}
+/* Final session: preserve real dual JPG/Live Photo media and QR/print jobs.
+ Reference demo contains one fake photo + fake QR: NEVER use those instead. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .result-card-final{
+  background:var(--neo-ref-surface)!important;
+  border-radius:25px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] :is(
+  .result-preview-stage-split,.result-files-column-final,.result-share-controls
+){border-radius:19px}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .result-preview-stage-split{
+  border:1px solid #c5defc!important;
+  background:linear-gradient(160deg,#dfefff,#f7fbff)!important;
+  box-shadow:0 10px 35px #0b62d218;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] :is(
+  .result-media-pane,.result-media-pane-inner
+){background:#eaf3ff!important}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .result-photo-pane{
+  border-right-color:#d5e6fa!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .drive-qr-card{
+  background:linear-gradient(150deg,#fff,#e8f4ff)!important;
+  border:1px solid #c9e4ff!important;
+  border-radius:19px!important;padding:clamp(10px,1.4vw,20px);
+  box-shadow:0 8px 26px #1c4a852b!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .drive-qr-image{
+  border:9px solid white;border-radius:13px;
+  background:white;box-shadow:0 8px 26px #1c4a8530;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] :is(
+  .result-topline,.drive-qr-copy b,.result-media-caption
+){color:#10356f!important;font-weight:800}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] .result-return-bar{
+  border-radius:17px;background:#e8f3ff;border:1px solid #cbdfff;color:#21466e;
+}
+/* Source button motion: animated light sweep and bounded touch ripple.
+ Dynamic ripple node is visual-only and can't intercept pointer handlers. */
+body.kaca-neo-blue .btn:not(:disabled),
+body.kaca-neo-blue.photo-session-mode :is(.transaction-method-choice,.flow-frame-choice,.filter-choice):not(:disabled){
+  isolation:isolate;position:relative;
+}
+body.kaca-neo-blue .btn:not(:disabled)::after{
+  content:"";position:absolute;pointer-events:none;z-index:1;
+  top:0;left:-135%;height:100%;width:65%;
+  background:linear-gradient(90deg,transparent,#ffffff80,transparent);
+  transform:skew(-20deg);transition:left .6s ease;
+}
+body.kaca-neo-blue .btn:not(:disabled):hover::after{left:145%}
+body.kaca-neo-blue .neo-modern-ripple{
+  position:absolute;pointer-events:none;z-index:5;display:block;
+  width:12px;height:12px;border-radius:50%;background:#76d5ff88;
+  transform:translate(-50%,-50%) scale(0);
+  animation:neoUserTemplateRipple .63s ease-out forwards;
+}
+body.kaca-neo-blue .btn:not(:disabled):hover,
+body.kaca-neo-blue.photo-session-mode :is(.transaction-method-choice,.flow-frame-choice,.filter-choice):hover{
+  filter:brightness(1.07);box-shadow:0 10px 29px #177fff57,0 0 25px #31b9ff60!important;
+}
+body.kaca-neo-blue .btn:not(:disabled):active{filter:brightness(.9)}
+@keyframes neoUserTemplateRipple{to{transform:translate(-50%,-50%) scale(27);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  body.kaca-neo-blue .btn:not(:disabled)::after{content:none!important}
+  body.kaca-neo-blue .neo-modern-ripple{animation:none!important;display:none!important}
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="3"] #takePhoto{animation:none!important}
+}
+@media(max-width:780px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-options{gap:12px!important}
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content .transaction-method-choice{
+    width:100%;min-width:0;min-height:150px;padding:12px!important;
+  }
+}
