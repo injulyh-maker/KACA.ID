@@ -64,7 +64,7 @@ body.kaca-neo-blue button.btn{
   box-shadow:0 5px 16px rgba(20,102,218,.23),inset 0 1px rgba(255,255,255,.18)!important;
   cursor:pointer;transition:box-shadow .19s ease,filter .19s ease,
   background .19s ease,opacity .19s ease!important;
-  position:relative!important;overflow:hidden
+  /* Existing positioning/overflow rules remain owned by the original UI. */
 }
 body.kaca-neo-blue .btn.secondary,body.kaca-neo-blue button.btn.secondary{
   color:#123a72!important;background:linear-gradient(155deg,#fff,#e8f2ff)!important;
