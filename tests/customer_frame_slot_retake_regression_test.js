@@ -138,4 +138,8 @@ assert(server.includes("current.get('slot_transforms')==snapshot.get('slot_trans
 assert(server.includes("active_session['slot_transforms']=data['slot_transforms']"), 'Final session must save slot zoom');
 assert(app.includes('window.addEventListener(\'pointermove\',movePhoto)'), 'Pan must survive preview redraw');
 assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
+assert(app.includes('const syncPrintTextDragHandle=canvas=>'), 'Text needs its own drag target outside photo slots');
+assert(app.includes('syncPrintTextDragHandle(canvas);'), 'Text drag handle must be aligned with rendered canvas');
+assert(app.includes("handle.id='kacaPrintTextDragHandle'"), 'Text drag handle must be distinct from slot overlays');
+
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
