@@ -18,4 +18,14 @@ assert '<video id="resultLiveVideo" autoplay muted loop playsinline' in app
 assert '<video id="resultLiveVideo" controls' not in app
 css = (ROOT / 'src' / 'style.css').read_text(encoding='utf-8')
 assert '.result-slide>video{pointer-events:none!important' in css
-print('PASS: background Live Photo preview conversion; filter slide static-only; result Live Photo autoplay without controls')
+# A nominal 5-second file may have a frozen ending if the native camera
+# supplied fewer distinct frames. The backend now detects duplicate runs,
+# retimes remaining motion, and stretches shorter framed sources uniformly.
+assert "cv2.absdiff(prev_sample,small).mean() < 0.06" in backend
+assert "kept_indices[min(len(kept_indices)-1" in backend
+assert "[LIVE_SOURCE_FROZEN_FRAMES]" in backend
+assert "raw_camera_frames" in backend
+assert "raw_camera_fps" in backend
+assert "source_count" in backend and "target_index=min(source_count-1" in backend
+assert "'Tampilan Berbagi pada Hasil Akhir':'storage'" in app
+print('PASS: Live Photo frame continuity, measured camera FPS, full-duration composition and General tab sharing')
