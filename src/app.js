@@ -2002,43 +2002,58 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const renderSlots=slots.map((v,i)=>({x:(offX+Number(v.x)*fitW)/baseW,y:(offY+Number(v.y)*fitH)/baseH,w:Number(v.w)*fitW/baseW,h:Number(v.h)*fitH/baseH,photoIndex:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
   previewSlotRects=renderSlots;
   syncModernSlotTargets(renderSlots,canvas);
-  // An opaque imported frame can cover all photos when painted last.
-  // Paint opaque frames first; only transparent frame decorations overlay photos.
-  let opaqueFrame=false;
-  if(frameImg){try{
-   const probe=document.createElement('canvas');probe.width=5;probe.height=5;
-   const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(frameImg,0,0,5,5);
-   const rgba=pc.getImageData(0,0,5,5).data;
-   let opaquePixels=0;for(let i=3;i<rgba.length;i+=4)if(rgba[i]>=250)opaquePixels++;
-   opaqueFrame=opaquePixels>=24;
-  }catch(_e){opaqueFrame=false;}}
-  const paintFrame=()=>{if(!frameImg)return;const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight),fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);};
-  if(opaqueFrame)paintFrame();
+  // Compose photos first. The chosen frame is always the visually front layer,
+  // even when the imported PNG/JPEG has opaque black placeholder windows.
+  // Mask the photo interiors only while painting that front layer. Do not paint
+  // opaque frames as a background: doing so makes the photo cover frame details.
   for(let i=0;i<renderSlots.length;i++){
    const v=renderSlots[i],im=images[v.photoIndex];if(!im)continue;
    const x=Math.round(v.x*baseW),y=Math.round(v.y*baseH),w=Math.max(1,Math.round(v.w*baseW)),h=Math.max(1,Math.round(v.h*baseH));
-   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.filter=(selectedFilter==='pencil'||selectedFilter==='cartoon')?'none':activeFilter().css; // Frame only; prevent duplicate pencil/cartoon filters.
+   if(![x,y,w,h,im.naturalWidth,im.naturalHeight].every(Number.isFinite)||im.naturalWidth<=0||im.naturalHeight<=0)continue;
+   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+   ctx.filter=(selectedFilter==='pencil'||selectedFilter==='cartoon')?'none':activeFilter().css;
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
-  // The photo belongs below the decorative frame. Delay painting the frame
-  // until after the active-slot marker; retain a slim decorative rim around each
-  // slot for semi-transparent templates while never covering its photo center.
-  const paintLockedFrameOverlay=()=>{
-   if(opaqueFrame||!frameImg)return;
+  if(frameImg&&frameImg.naturalWidth>0&&frameImg.naturalHeight>0){
+   const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight);
+   const fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;
+   // Exclude interior photo openings from the overlay while keeping all original
+   // decorative artwork, margins, text, and window borders on top.
    ctx.save();ctx.beginPath();ctx.rect(0,0,baseW,baseH);
    renderSlots.forEach(slot=>{
     const x=slot.x*baseW,y=slot.y*baseH,w=slot.w*baseW,h=slot.h*baseH;
-    if(w<=0||h<=0)return;
+    if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return;
     const inset=Math.max(1,Math.min(w,h)*.012);
     ctx.rect(x+inset,y+inset,Math.max(1,w-2*inset),Math.max(1,h-2*inset));
    });
-   ctx.clip('evenodd');paintFrame();ctx.restore();
-  };
-  // Frame is visually locked: no blue selection box or labels are painted
-  // over the wedding frame. The active slot is indicated in the photo panel.
-  // Transparent hotspot buttons continue to select each logical slot.
-  paintLockedFrameOverlay();
+   ctx.clip('evenodd');
+   ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);
+   ctx.restore();
+  }
+  // The frame is locked and the hot areas behind it are transparent.
+  // Draw only a small inset selection affordance inside the active PHOTO,
+  // never an HTML box or selection layer in front of decorative artwork.
+  if(selectionMode){
+   const activeRect=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);
+   if(activeRect){
+    const sx=activeRect.x*baseW,sy=activeRect.y*baseH,sw=activeRect.w*baseW,sh=activeRect.h*baseH;
+    const inset=Math.max(7,Math.min(sw,sh)*.035);
+    if(sw>inset*2&&sh>inset*2){
+     ctx.save();
+     ctx.strokeStyle='#33b9ff';ctx.lineWidth=Math.max(2,baseW*.0035);
+     ctx.setLineDash([8,6]);
+     ctx.strokeRect(sx+inset,sy+inset,sw-2*inset,sh-2*inset);
+     ctx.setLineDash([]);
+     const badgeW=Math.min(112,sw-2*inset);
+     ctx.fillStyle='rgba(12,94,184,.86)';
+     ctx.fillRect(sx+inset,sy+inset,badgeW,Math.min(29,sh/5));
+     ctx.font='bold 15px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#fff';
+     ctx.fillText('SLOT '+(activeSlotIndex+1),sx+inset+7,sy+inset+Math.min(14,sh/10));
+     ctx.restore();
+    }
+   }
+  }
   if(settings.customerPrintTextEnabled===true && printText.text){
    ctx.save();const fonts={sans:'Arial, sans-serif',serif:'Georgia, serif',mono:'Consolas, monospace',script:'italic Georgia, serif'};
    ctx.font=`${Math.max(12,printText.size*baseW)}px ${fonts[printText.font]||fonts.sans}`;
