@@ -2436,7 +2436,27 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  applyPhotoAngleOrientation();settings.mirrorPreview=mirrorToggleEl.checked;
  await saveScopedSettings();if(session)await api('/api/session/mirror',{method:'POST',body:JSON.stringify({mirror:settings.mirrorPreview})});
  };applyPhotoAngleOrientation();
- const countdown=async(secondsOverride)=>{const seconds=Number(secondsOverride??$cap('#shotCountdown').value);overlay.classList.remove('countdown-corner');overlay.classList.add('countdown-center');for(let n=seconds;n>0;n--){overlay.hidden=false;overlay.textContent=n;kacaSound.countdown(n);if(settings.livePhotoEnabled){try{const st=await api('/api/status');liveStatus.textContent=`Live Photo merekam · ${st.live_photo_frames||0} frame diterima · sisa ${n} detik`; }catch(e){liveStatus.textContent='Live Photo: status frame kamera tidak dapat dibaca.';}}await new Promise(r=>setTimeout(r,1000));}overlay.hidden=true;overlay.classList.remove('countdown-center','countdown-corner');};
+ const countdown=async(secondsOverride)=>{
+   const seconds=Math.max(1,Number(secondsOverride??$cap('#shotCountdown').value)||5);
+   overlay.classList.remove('countdown-corner');overlay.classList.add('countdown-center');
+   // Keep shutter and clip duration on one monotonic clock. Monitoring the
+   // backend is informative only and must never block the recording countdown.
+   const startedAt=performance.now();
+   let statusBusy=false;
+   for(let n=seconds;n>0;n--){
+     overlay.hidden=false;overlay.textContent=n;kacaSound.countdown(n);
+     if(settings.livePhotoEnabled&&!statusBusy){
+       statusBusy=true;
+       void api('/api/status').then(st=>{
+         liveStatus.textContent=`Live Photo merekam · ${st.live_photo_frames||0} frame diterima · sisa ${n} detik`;
+       }).catch(()=>{liveStatus.textContent='Live Photo tetap merekam; monitor frame tidak tersedia.';})
+       .finally(()=>{statusBusy=false;});
+     }
+     const nextTick=startedAt+(seconds-n+1)*1000;
+     await new Promise(resolve=>setTimeout(resolve,Math.max(0,nextTick-performance.now())));
+   }
+   overlay.hidden=true;overlay.classList.remove('countdown-center','countdown-corner');
+ };
  const assignPhotoToSlot=n=>{
    if(!photos.some(p=>Number(p.number)===Number(n)))return;
    if(!selectionMode)return;
