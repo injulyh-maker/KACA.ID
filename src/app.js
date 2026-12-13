@@ -1642,6 +1642,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  let filterPreviewRevision=0,filterPreviewFailureRetries=0;
  let printText={text:'',font:'sans',color:'#ffffff',size:.05,x:.5,y:.88};
  let textDirty=false,savedTextSignature=null,textSaveBusy=false;
+ let markPreviewTextDirty=()=>{};
  const textControls=$('#kacaPrintTextTools');
  if(textControls){
   textControls.hidden=settings.customerPrintTextEnabled!==true;
@@ -1652,6 +1653,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     textDirty=true;
     if(textStatus)textStatus.textContent=printText.text.trim()?'Perubahan belum disimpan':'Belum ada teks';
   };
+  markPreviewTextDirty=markDirty;
   // Built-in QWERTY keyboard, like the reliable admin PIN keypad.
   // It is part of the modal and never invokes Windows TabTip/OSK.
   const keypad=$('#kacaWordKeypad');
@@ -1759,6 +1761,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     }catch(err){textDirty=true;if(textStatus)textStatus.textContent='Gagal menyimpan teks: '+err.message;}
     finally{textSaveBusy=false;btn.disabled=false;btn.textContent='Simpan Text';}
   };
+ }
   const c=$('#filterPreviewCanvas');let dragging=false;let previewSlotRects=[];
   // Modern: each real frame cell gets its own HTML click target, accurately
   // positioned over the displayed canvas (including its scaled/letterboxed bounds).
@@ -1815,7 +1818,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         const moveText=ev=>{
           printText.x=Math.max(0,Math.min(1,(ev.clientX-cb.left)/cb.width));
           printText.y=Math.max(0,Math.min(1,(ev.clientY-cb.top)/cb.height));
-          markDirty();
+          markPreviewTextDirty();
           void drawFilterReview();
         };
         const endText=()=>{
@@ -1859,7 +1862,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const move=e=>{const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      printText.x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width));
      printText.y=Math.max(0,Math.min(1,(e.clientY-box.top)/box.height));
-     markDirty();void drawFilterReview();};
+     markPreviewTextDirty();void drawFilterReview();};
    c.addEventListener('pointerdown',e=>{
      const box=c.getBoundingClientRect();if(!box.width||!box.height)return;
      const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height;
@@ -1879,10 +1882,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      }
    });
    c.addEventListener('pointermove',e=>{if(dragging)move(e);});
-   const end=()=>{if(dragging){dragging=false;markDirty();}};
+   const end=()=>{if(dragging){dragging=false;markPreviewTextDirty();}};
    c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
   }
- }
  // Keep the photo list and real session buttons visible even when frame JPEG/PNG
  // endpoints are slow or temporarily unavailable. Never gate the UI on image loads.
  const renderPhotoPicker=()=>{
