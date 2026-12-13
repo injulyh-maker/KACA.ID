@@ -3827,6 +3827,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(size))
         self.send_header('Cache-Control', 'no-store')
+        # Electron UI originates from file:// (Origin: null), not from the
+        # camera HTTP server. Match the JSON API media CORS behavior so image
+        # decoding, blob previews and frame composition work in Chromium.
+        origin = str(self.headers.get('Origin') or '')
+        if origin == 'null' or origin.startswith(('http://127.0.0.1:', 'http://localhost:', 'https://127.0.0.1:', 'https://localhost:')):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
         if download_name:
             safe_name = re.sub(r'[^A-Za-z0-9._-]', '_', download_name)
             self.send_header('Content-Disposition', f'attachment; filename=\"{safe_name}\"')
