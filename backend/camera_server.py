@@ -178,7 +178,7 @@ def _apply_session_filter_cached(snapshot, session_id, filter_name):
 # Serialize primary USB/DirectShow camera lifecycle. Do not block HTTP worker
 # threads on a second open while a camera driver may already be stalled.
 primary_camera_operation_lock = threading.Lock()
-camera_operation_diagnostics = {'last_error': None, 'busy_rejections': 0, 'last_operation_ms': 0}
+camera_operation_diagnostics = {'last_error': None, 'busy_rejections': 0, 'last_operation_ms': 0, 'operation': None, 'started_monotonic': None}
 
 
 
@@ -3924,7 +3924,7 @@ class Handler(BaseHTTPRequestHandler):
             if cv2 is None:
                 return self.send_json({'ok': False, 'pid': os.getpid(), 'opencv': None,
                     'error': 'OpenCV gagal dimuat. Jalankan setup.bat dan periksa log Python.'}, 503)
-            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3')), 'camera_lifecycle_busy': primary_camera_operation_lock.locked(), 'camera_lifecycle_diagnostics': dict(camera_operation_diagnostics)})
+            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3')), 'camera_lifecycle_busy': primary_camera_operation_lock.locked(), 'camera_lifecycle_diagnostics': {**camera_operation_diagnostics, 'active_for_ms': round((time.monotonic() - camera_operation_diagnostics['started_monotonic'])*1000) if camera_operation_diagnostics.get('started_monotonic') is not None and primary_camera_operation_lock.locked() else 0}})
         if path == '/api/print-queue':
             return self.send_json({'ok': True, 'jobs': print_queue.list()})
         if path == '/api/google-drive/callback':
@@ -5474,6 +5474,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 print('[CAMERA_LIFECYCLE_BUSY] ignored concurrent open', flush=True)
                 return self.send_json({'ok': False, 'error': 'Kamera sedang dibuka atau ditutup. Coba lagi setelah operasi selesai.', 'retryable': True}, 409)
             started = time.monotonic()
+            camera_operation_diagnostics.update({'operation': 'open', 'started_monotonic': started})
             try:
                 with state_lock:
                     already_open = bool(state.get('camera_open') and str(state.get('selected')) == str(idx) and state.get('reader_alive'))
@@ -5488,15 +5489,20 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 return self.send_json(result, 200 if ok else 500)
             finally:
                 camera_operation_diagnostics['last_operation_ms'] = round((time.monotonic()-started)*1000)
+                camera_operation_diagnostics.update({'operation': None, 'started_monotonic': None})
                 primary_camera_operation_lock.release()
         if path == '/api/camera/close':
             if not primary_camera_operation_lock.acquire(blocking=False):
                 return self.send_json({'ok': False, 'error': 'Operasi kamera sebelumnya belum selesai.', 'retryable': True}, 409)
+            started=time.monotonic()
+            camera_operation_diagnostics.update({'operation': 'close', 'started_monotonic': started})
             try:
                 closed = close_camera()
                 with state_lock:
                     return self.send_json({'ok': bool(closed), **state}, 200 if closed else 409)
             finally:
+                camera_operation_diagnostics['last_operation_ms']=round((time.monotonic()-started)*1000)
+                camera_operation_diagnostics.update({'operation': None, 'started_monotonic': None})
                 primary_camera_operation_lock.release()
         if path in ('/api/video/start', '/api/booth/video/start'):
             try:
