@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.111",
-  "description": "KACA.ID 0.9.105 word entry modal, save text pre-render and empty-text fast path",
+  "version": "0.9.112",
+  "description": "KACA.ID 0.9.112 per-slot pinch zoom, photo pan and draggable print text",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
