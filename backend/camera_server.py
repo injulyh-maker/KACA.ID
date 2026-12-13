@@ -2824,7 +2824,7 @@ def queue_session_render(session, selected_numbers, filter_name, finish_requeste
         job=render_jobs.get(snapshot['id'])
         if job:
             current=job.get('session',{})
-            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('drive_qr_positions')==snapshot.get('drive_qr_positions') and current.get('print_text')==snapshot.get('print_text'))
+            same_request=(job.get('selected_numbers')==list(selected_numbers or []) and current.get('filter')==snapshot.get('filter') and current.get('frame_id')==snapshot.get('frame_id') and current.get('layout_slots')==snapshot.get('layout_slots') and current.get('frame_slots')==snapshot.get('frame_slots') and current.get('drive_qr_enabled')==snapshot.get('drive_qr_enabled') and current.get('drive_qr_layout')==snapshot.get('drive_qr_layout') and current.get('drive_qr_positions')==snapshot.get('drive_qr_positions') and current.get('print_text')==snapshot.get('print_text') and current.get('slot_transforms')==snapshot.get('slot_transforms'))
             if same_request and job.get('still_ready'):
                 if finish_requested:
                     job['finish_requested']=True
