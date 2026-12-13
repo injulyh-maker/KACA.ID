@@ -136,7 +136,15 @@ assert(app.includes('slot_transforms:Object.fromEntries'), 'Render payload must 
 assert(server.includes("slot_transforms=session.get('slot_transforms') or {}"), 'Print backend must read saved slot zoom');
 assert(server.includes("current.get('slot_transforms')==snapshot.get('slot_transforms')"), 'Render cache must detect zoom changes');
 assert(server.includes("active_session['slot_transforms']=data['slot_transforms']"), 'Final session must save slot zoom');
-assert(app.includes('window.addEventListener(\'pointermove\',movePhoto)'), 'Pan must survive preview redraw');
+assert(app.includes("window.addEventListener('pointermove',moveSlotGesture"), 'Pinch and pan must survive preview redraw');
+assert(app.includes('touchSlotGestures=new Map()'), 'Slot gestures must track simultaneous touch pointers');
+assert(app.includes("g.start={mode:'pinch'"), 'Two touch points must activate pinch zoom');
+assert(app.includes('gestureDistance(p[0],p[1])/start.distance'), 'Pinch distance must adjust zoom continuously');
+assert(app.includes("g.start={mode:'pan'"), 'One-finger pan must continue after pinch');
+assert(app.includes('scheduleBackgroundRender()'), 'Gesture transforms must invalidate the final image');
+const packageMeta=JSON.parse(fs.readFileSync('package.json','utf8'));
+assert(packageMeta.version==='0.9.112','Installer source version must be bumped to 0.9.112');
+
 assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
 assert(app.includes('const syncPrintTextDragHandle=canvas=>'), 'Text needs its own drag target outside photo slots');
 assert(app.includes('syncPrintTextDragHandle(canvas);'), 'Text drag handle must be aligned with rendered canvas');
