@@ -114,7 +114,7 @@ assert(!app.includes('neo-slot-live-photo'), 'No separate HTML photo layer may c
 assert(app.includes("ctx.fillText('SLOT '+(activeSlotIndex+1)"), 'Selected slot must show a visible inset label');
 assert(app.includes("ctx.strokeRect(sx+inset,sy+inset,sw-2*inset,sh-2*inset)"), 'Selected slot indicator must stay inside photo bounds');
 assert(!app.includes('if(opaqueFrame)paintFrame()'), 'Opaque frame must not be painted behind photos');
-const photoDraw=app.indexOf('ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)');
+const photoDraw=app.indexOf('ctx.drawImage(im,x+(w-dw)/2+transform.offsetX*w');
 const overlayDraw=app.indexOf('ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh)');
 const highlightDraw=app.indexOf("ctx.fillText('SLOT '+(activeSlotIndex+1)");
 assert(photoDraw>0 && highlightDraw>photoDraw && overlayDraw>highlightDraw, 'Frame decorations must remain above photos and highlight');
