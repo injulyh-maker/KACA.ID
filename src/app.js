@@ -1880,7 +1880,24 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  // Keep the photo list and real session buttons visible even when frame JPEG/PNG
  // endpoints are slow or temporarily unavailable. Never gate the UI on image loads.
  const renderPhotoPicker=()=>{
-  const picker=$('#filterPhotoPicker');if(picker){picker.hidden=false;picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?`<div class="filter-photo-picker-title neo-photo-list-title"><span>Foto Hasil Sesi</span><strong id="neoSelectedSlotIndicator">Slot ${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>`:`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="lazy" crossorigin="anonymous" data-captured-photo-number="${p.number}" src="${settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(p.number))?.url||p.url):'http://127.0.0.1:8765/api/session/'+session.id+'/original/'+encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="lazy" crossorigin="anonymous" data-captured-photo-number="${p.number}" src="${settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(p.number))?.url||p.url):'http://127.0.0.1:8765/api/session/'+session.id+'/original/'+encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
+  const picker=$('#filterPhotoPicker');if(picker){
+   picker.hidden=false;
+   // Avoid aborting pending thumbnails on each canvas redraw.
+   const photoListKey=JSON.stringify([session?.id,selectionMode,settings.kacaUiTheme,photos.map(p=>[p.number,p.original,p.url,capturedPhotoCache.get(Number(p.number))?.url])]);
+   if(picker.dataset.photoListKey===photoListKey){
+     picker.querySelectorAll('[data-choose-slot]').forEach(btn=>{
+       const idx=Number(btn.dataset.chooseSlot);
+       btn.classList.toggle('active',idx===activeSlotIndex);
+       btn.setAttribute('aria-pressed',String(idx===activeSlotIndex));
+       btn.textContent='SLOT '+(idx+1)+' · '+(selectedNumbers[idx]?'FOTO '+selectedNumbers[idx]:'Pilih foto');
+     });
+     picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.classList.toggle('chosen',selectedNumbers.includes(Number(btn.dataset.pickPhoto))));
+     const label=picker.querySelector('#neoSelectedSlotIndicator');
+     if(label)label.textContent='Slot '+(activeSlotIndex+1)+' terpilih — pilih foto di bawah';
+     return;
+   }
+   picker.dataset.photoListKey=photoListKey;
+   picker.innerHTML=selectionMode?`${settings.kacaUiTheme==='modern'?`<div class="filter-photo-picker-title neo-photo-list-title"><span>Foto Hasil Sesi</span><strong id="neoSelectedSlotIndicator">Slot ${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>`:`<div class="filter-photo-picker-title">PILIH FOTO UNTUK SETIAP SLOT · ${selectedNumbers.filter(Boolean).length}/${target()} · sentuh slot untuk mengganti fotonya</div><div class="filter-picked-slots">${Array.from({length:target()},(_,i)=>`<button type="button" class="filter-picked-slot ${activeSlotIndex===i?'active':''}" data-choose-slot="${i}" aria-pressed="${activeSlotIndex===i}">SLOT ${i+1} · ${selectedNumbers[i]?'FOTO '+selectedNumbers[i]:'Pilih foto'}</button>`).join('')}</div>`}<div class="filter-photo-picker-list">${photos.map(p=>`<button type="button" class="filter-photo-chip ${selectedNumbers.includes(Number(p.number))?'chosen':''}" data-pick-photo="${p.number}"><img loading="eager" crossorigin="anonymous" data-captured-photo-number="${p.number}" src="${settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(p.number))?.url||p.url):'http://127.0.0.1:8765/api/session/'+session.id+'/original/'+encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></button>`).join('')}</div>`:`<div class="filter-photo-picker-list">${photos.map(p=>`<div class="filter-photo-chip is-readonly"><img loading="eager" crossorigin="anonymous" data-captured-photo-number="${p.number}" src="${settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(p.number))?.url||p.url):'http://127.0.0.1:8765/api/session/'+session.id+'/original/'+encodeURIComponent(p.original)}" alt="Foto original ${p.number}"><span>Foto ${p.number}</span></div>`).join('')}</div>`;
    picker.querySelectorAll('[data-choose-slot]').forEach(btn=>btn.onclick=()=>{activeSlotIndex=Number(btn.dataset.chooseSlot);drawFilterReview();});
    picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
   }
@@ -1989,6 +2006,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    ctx.fillStyle=printText.color;ctx.fillText(printText.text,printText.x*baseW,printText.y*baseH);ctx.restore();
   }
   const previewHasImage=Boolean(images.some(Boolean));
+  if(previewHasImage && galleryStatus)galleryStatus.textContent='Klik langsung slot pada frame, kemudian pilih foto di panel kanan untuk mengisinya atau mengganti foto.';
   if(!previewHasImage&&photos.length){
    const loadedThumbs=Array.from(document.querySelectorAll('#filterPhotoPicker img[data-captured-photo-number]')).filter(img=>img.complete&&img.naturalWidth>0).length;
    if(galleryStatus)galleryStatus.textContent='Foto belum termuat ke preview ('+loadedThumbs+'/'+photos.length+' thumbnail tersedia). Memulihkan tampilan tanpa menghapus sesi.';
