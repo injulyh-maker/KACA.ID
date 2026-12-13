@@ -1887,6 +1887,15 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  };
  const drawFilterReview=async()=>{
   renderPhotoPicker();
+  // If thumbnails finish after canvas composition, retry with their decoded pixels.
+  const pickerForPreview=$('#filterPhotoPicker');
+  pickerForPreview?.querySelectorAll('img[data-captured-photo-number]').forEach(img=>{
+   if(img.complete&&img.naturalWidth>0)return;
+   img.addEventListener('load',()=>{
+    const current=pickerForPreview.querySelector('img[data-captured-photo-number="'+img.dataset.capturedPhotoNumber+'"]');
+    if(flowStep===4&&current===img)void drawFilterReview();
+   },{once:true});
+  });
   // Do not hold the entire filter screen behind an async preview request.
   hideFlowSlideLoading();
   const galleryStatus=$('#flowFilterNote');
@@ -1927,14 +1936,17 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      return cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
-  const ratio=frameImg?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
+  const ratio=frameImg&&frameImg.naturalWidth>0&&frameImg.naturalHeight>0?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
   const baseW=640,baseH=Math.max(1,Math.round(baseW/ratio));
   canvas.width=baseW;canvas.height=baseH;canvas.style.aspectRatio=`${baseW}/${baseH}`;
   ctx.fillStyle='#181716';ctx.fillRect(0,0,baseW,baseH);
-  const slots=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length?settings.layoutSlots:list.map((_,i)=>{const cols=String(settings.paperSize||'').includes('2R')?1:(list.length>1?2:1),rows=Math.ceil(list.length/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows};});
+  const fallbackSlots=Array.from({length:Math.max(1,target())},(_,i)=>{const count=Math.max(1,target()),cols=String(settings.paperSize||'').includes('2R')?1:(count>1?2:1),rows=Math.ceil(count/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows,photo_index:i};});
+  const validSlot=v=>v&&[v.x,v.y,v.w,v.h].every(n=>Number.isFinite(Number(n)))&&Number(v.w)>0&&Number(v.h)>0&&Number(v.x)<1&&Number(v.y)<1;
+  const configuredSlots=Array.isArray(settings.layoutSlots)?settings.layoutSlots.filter(validSlot):[];
+  const slots=configuredSlots.length?configuredSlots:fallbackSlots;
   const frameScale=frameImg?Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight):1;
   const fitW=frameImg?frameImg.naturalWidth*frameScale:baseW,fitH=frameImg?frameImg.naturalHeight*frameScale:baseH,offX=(baseW-fitW)/2,offY=(baseH-fitH)/2;
-  const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
+  const renderSlots=slots.map((v,i)=>({x:(offX+Number(v.x)*fitW)/baseW,y:(offY+Number(v.y)*fitH)/baseH,w:Number(v.w)*fitW/baseW,h:Number(v.h)*fitH/baseH,photoIndex:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
   previewSlotRects=renderSlots;
   syncModernSlotTargets(renderSlots,canvas);
   // An opaque imported frame can cover all photos when painted last.
@@ -1970,7 +1982,12 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.fillStyle=printText.color;ctx.fillText(printText.text,printText.x*baseW,printText.y*baseH);ctx.restore();
   }
-  const previewHasImage=Boolean(frameImg||images.some(Boolean));
+  const previewHasImage=Boolean(images.some(Boolean));
+  if(!previewHasImage&&photos.length){
+   const loadedThumbs=Array.from(document.querySelectorAll('#filterPhotoPicker img[data-captured-photo-number]')).filter(img=>img.complete&&img.naturalWidth>0).length;
+   if(galleryStatus)galleryStatus.textContent='Foto belum termuat ke preview ('+loadedThumbs+'/'+photos.length+' thumbnail tersedia). Memulihkan tampilan tanpa menghapus sesi.';
+   console.warn('[KACA_FILTER_PREVIEW_EMPTY]',{frameId:settings.frameId,selectedNumbers,photoCount:photos.length,slotCount:renderSlots.length,frameLoaded:!!frameImg});
+  }
   const emptyPreview=$('#filterPreviewEmpty');
   if(emptyPreview){
     emptyPreview.hidden=previewHasImage;
@@ -1979,7 +1996,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       :'Belum ada foto untuk ditampilkan.';
   }
   if((!frameImg&&frameUrl)||(!images.some(Boolean)&&list.some(Boolean))){
-    if(filterPreviewFailureRetries<2){
+    if(filterPreviewFailureRetries<5){
       filterPreviewFailureRetries++;
       setTimeout(()=>{
         if(flowStep===4&&canvas.isConnected&&revision===filterPreviewRevision)void drawFilterReview();
