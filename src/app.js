@@ -1910,6 +1910,14 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  };
  const drawFilterReview=async()=>{
   renderPhotoPicker();
+  // Surface renderer failures on-screen instead of leaving an unexplained black canvas.
+  const previewDiagnostic=(message)=>{
+   const note=$('#flowFilterNote');
+   if(note)note.textContent=message;
+   const preview=$('#filterPreviewEmpty');
+   if(preview){preview.hidden=false;preview.style.display='block';preview.style.zIndex='40';preview.style.background='#fff';preview.style.color='#b91c1c';preview.style.borderRadius='8px';preview.textContent=message;}
+  };
+  try{
   // If thumbnails finish after canvas composition, retry with their decoded pixels.
   const pickerForPreview=$('#filterPhotoPicker');
   pickerForPreview?.querySelectorAll('img[data-captured-photo-number]').forEach(img=>{
@@ -2037,6 +2045,16 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   }
   const previewCanvas=$('#filterPreviewCanvas');if(previewCanvas)previewCanvas.hidden=false;
   hideFlowSlideLoading();
+  if(previewHasImage){
+   const warning=$('#filterPreviewEmpty');
+   if(warning){warning.hidden=true;warning.style.display='none';}
+  }else if(photos.length){
+   previewDiagnostic('PREVIEW: Foto tersedia di galeri tetapi tidak berhasil digambar. Foto sumber: '+photos.length+'; slot terpilih: '+selectedNumbers.join(',')+'; frame: '+String(settings.frameId||'kosong')+'.');
+  }
+  }catch(error){
+   console.error('[KACA_PREVIEW_RENDER_EXCEPTION]',error);
+   previewDiagnostic('PREVIEW ERROR: '+String(error?.message||error));
+  }
  };
  // Siapkan hasil foto dan Live Photo ketika pelanggan masih berada di slide Filter.
  // Debounce pilihan agar klik filter/foto yang berdekatan tidak membuat render bertumpuk.
