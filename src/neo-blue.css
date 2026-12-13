@@ -1822,3 +1822,95 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   -webkit-user-select:none!important;
   overscroll-behavior:contain!important;
 }
+
+/* v0.9.114 — results page: independent QR/contact scroll area, larger equal
+   still + Live Photo previews, and customer sharing visibility preference. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-card-final{
+  width:min(1500px,100%)!important;
+  max-width:100%!important;
+  overflow-y:auto!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-workspace-final{
+  width:100%!important;
+  max-width:none!important;
+  grid-template-columns:minmax(0,1.65fr) minmax(320px,.85fr)!important;
+  min-height:0!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-stage-split{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-media-pane-inner{
+  min-height:0!important;
+  height:100%!important;
+  aspect-ratio:auto!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-stage-split .result-media-pane-inner>img,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-stage-split .result-media-pane-inner>video{
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-files-column-final{
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  min-height:0!important;
+  overscroll-behavior:contain!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .drive-qr-card,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls{
+  flex:0 0 auto!important;
+  min-height:min-content!important;
+  position:relative!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls[data-contact-sharing="hidden"] .form-grid,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls[data-contact-sharing="hidden"] :is(#shareWhatsApp,#shareEmail,#whatsappConsent,#shareNotice),
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls[data-contact-sharing="hidden"] label:has(#whatsappConsent){
+  display:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls[data-contact-sharing="hidden"] .actions{
+  display:flex!important;
+  justify-content:center!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-share-controls[data-contact-sharing="hidden"] #printSession{
+  flex:1 1 auto!important;
+  max-width:320px!important;
+}
+@media (max-height:800px) and (min-width:961px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-card-final{
+    height:calc(100dvh - 14px)!important;
+    max-height:calc(100dvh - 14px)!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-files-column-final{
+    overflow-y:auto!important;
+  }
+}
+@media (max-width:960px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-workspace-final{
+    display:flex!important;
+    flex-direction:column!important;
+    height:auto!important;
+    overflow:visible!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-preview-column-final{
+    min-height:330px!important;
+    height:min(58dvh,580px)!important;
+  }
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="5"] #finishedResult .result-files-column-final{
+    overflow:visible!important;
+  }
+}
+/* Touch keyboard has consistent hit targets across QWERTY rows. */
+.kaca-word-keyboard-row button{
+  touch-action:manipulation!important;
+  position:relative!important;
+  z-index:1!important;
+  min-height:48px!important;
+}
+.kaca-word-keyboard-row button[data-word-key="n"],
+.kaca-word-keyboard-row button[data-word-key="r"],
+.kaca-word-keyboard-row button[data-word-key="N"],
+.kaca-word-keyboard-row button[data-word-key="R"]{
+  pointer-events:auto!important;
+}
