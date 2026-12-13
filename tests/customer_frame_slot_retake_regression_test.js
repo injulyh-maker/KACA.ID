@@ -109,4 +109,14 @@ assert(app.includes("c.style.setProperty('height',displayH+'px','important')"), 
 assert(app.includes('paintLockedFrameOverlay();'), 'Decorative frame should be drawn after photo slots and selection marker');
 assert(app.includes("ctx.clip('evenodd');paintFrame();ctx.restore();"), 'Decorative overlay must not cover photo openings');
 assert(!app.includes('neo-slot-live-photo'), 'No separate HTML photo layer may cover the canvas');
+// The user can click behind the visually locked frame, without blue selection
+// markup bleeding into the printed preview or covering the wedding frame.
+assert(!app.includes("ctx.fillText('SLOT '+(activeSlotIndex+1)"), 'No canvas slot label may cover the frame');
+assert(!app.includes("ctx.strokeRect(v.x*baseW+2"), 'No oversized canvas slot outline');
+const neoLocked=modernCss.slice(modernCss.indexOf('/* Locked frame / click-through slots, 2026-12-13. */'));
+assert(neoLocked.includes('pointer-events:none!important;'), 'Canvas must pass through pointer events');
+assert(neoLocked.includes('z-index:2!important;'), 'Canvas must remain visually above clickable slots');
+assert(neoLocked.includes('z-index:1!important;'), 'Hit map must remain below canvas');
+assert(neoLocked.includes('pointer-events:auto!important;'), 'Individual slot buttons must accept pointer events');
+assert(neoLocked.includes('content:none!important;'), 'No slot label may cover the frame');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
