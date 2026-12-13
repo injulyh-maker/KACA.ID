@@ -143,7 +143,7 @@ assert(app.includes('gestureDistance(p[0],p[1])/start.distance'), 'Pinch distanc
 assert(app.includes("g.start={mode:'pan'"), 'One-finger pan must continue after pinch');
 assert(app.includes('scheduleBackgroundRender()'), 'Gesture transforms must invalidate the final image');
 const packageMeta=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert(/^0\.9\.115(?:-build\.\d+)?$/.test(packageMeta.version),'Installer source version must be 0.9.114 or stamped build');
+assert(/^0\.9\.115(?:-build\.\d+)?$/.test(packageMeta.version),'Installer source version must be 0.9.116 or stamped build');
 
 assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
 assert(app.includes('const syncPrintTextDragHandle=canvas=>'), 'Text needs its own drag target outside photo slots');
@@ -164,4 +164,10 @@ const modernResultsCss=modernCss.slice(modernCss.indexOf('/* v0.9.114 — result
 assert(modernResultsCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))'), 'Still/Live preview panes must have equal widths');
 assert(modernResultsCss.includes('overflow-y:auto!important'), 'Minimized window must scroll QR/share content independently');
 assert(modernResultsCss.includes('[data-contact-sharing="hidden"]'), 'WhatsApp/Email must be selectively hidden without hiding print');
+assert(app.includes('picker.dataset.availablePhotoCount=String(photos.length)'), 'All captured photos must be exposed in the picker');
+assert(app.includes("photos.map(p=>"), 'Picker must render every photo rather than frame-slot count');
+const v116css=modernCss.slice(modernCss.indexOf('/* v0.9.116:'));
+assert(v116css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), 'Photo list must display multiple rows');
+assert(v116css.includes('overflow-y:auto!important'), 'The complete photo list must scroll vertically');
+assert(v116css.includes('#flowTitle'), 'Frame heading style must remain readable');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
