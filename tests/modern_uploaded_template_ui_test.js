@@ -5,7 +5,7 @@ const app=fs.readFileSync('src/app.js','utf8');
 const html=fs.readFileSync('src/index.html','utf8');
 const motion=fs.readFileSync('src/modern-ui-motion.js','utf8');
 const pkg=require('../package.json');
-assert.strictEqual(pkg.version,'0.9.111');
+assert.strictEqual(pkg.version,'0.9.112');
 assert(html.includes('href="neo-blue.css"'));
 assert(html.includes('src="modern-ui-motion.js"'));
 assert(html.includes('<body class="kaca-booting">'),'Default must remain the unmodified startup choice');
