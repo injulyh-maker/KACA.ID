@@ -1859,7 +1859,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
        event.preventDefault();event.stopPropagation();
        activeSlotIndex=logicalSlot;
        const current=transformForSlot(logicalSlot);
-       storeSlotTransform(logicalSlot,{zoom:current.zoom+(event.deltaY<0?.08:-.08)});
+       storeSlotTransform(logicalSlot,{zoom:current.zoom+(event.deltaY<0 ? .08 : -.08)});
        showSlotZoom();void drawFilterReview();scheduleBackgroundRender();
       },{passive:false});
       // Keep draggable print text operational if its anchor overlaps a slot target.
