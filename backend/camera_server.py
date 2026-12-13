@@ -2427,6 +2427,7 @@ def stop_shot_live_photo(discard=False):
         shot_video_sampled_at = 0.0
         shot_video_mirror = False
     elapsed = max(0.0, time.monotonic() - started) if started else 0.0
+    raw_frame_count = count  # preserve real camera frame throughput before duration retiming
     if writer is not None:
         try: writer.release()
         except Exception: pass
@@ -2463,7 +2464,7 @@ def stop_shot_live_photo(discard=False):
             else:
                 print(f'[LIVE_PHOTO_PREVIEW] unavailable: {expected_name}', flush=True)
         threading.Thread(target=_make_preview_async, args=(path, preview_name), daemon=True, name='LivePhotoPreview').start()
-        shot_video_last_result = {'frames': count, 'duration': duration, 'fps': fps, 'width': full_w, 'height': full_h, 'codec': codec, 'size_bytes': size, 'preview': preview_name, 'preview_codec': 'VP8/VP9 (background)', 'preview_pending': True, 'target_seconds': target_seconds, 'recorded_seconds': round(elapsed, 2), 'duration_warning':duration_warning}
+        shot_video_last_result = {'frames': count, 'duration': duration, 'fps': fps, 'width': full_w, 'height': full_h, 'codec': codec, 'size_bytes': size, 'preview': preview_name, 'preview_codec': 'VP8/VP9 (background)', 'preview_pending': True, 'target_seconds': target_seconds, 'recorded_seconds': round(elapsed, 2), 'raw_camera_frames': raw_frame_count, 'raw_camera_fps': round(raw_frame_count/max(.01,elapsed),2), 'duration_warning':duration_warning}
         print(f'[LIVE_PHOTO] saved full-resolution: frames={count} duration={duration}s fps={fps:.2f} size={size} codec={codec} preview=background:{preview_name}', flush=True)
         return os.path.basename(path)
     except Exception as exc:
@@ -2534,7 +2535,7 @@ def compose_live_output(session, selected_photos):
             else:
                 candidate.release()
         still = cv2.imread(os.path.join(SESSIONS_DIR, session['id'], photo.get('edited', '')))
-        clips[number] = {'cap': cap_video, 'last': still, 'still': still, 'source_count': max(0,int(cap_video.get(cv2.CAP_PROP_FRAME_COUNT) or 0)) if cap_video else 0, 'source_index': -1}
+        clips[number] = {'cap': cap_video, 'has_live': cap_video is not None, 'last': still, 'still': still, 'source_count': max(0,int(cap_video.get(cv2.CAP_PROP_FRAME_COUNT) or 0)) if cap_video else 0, 'source_index': -1}
     # At least one real Live Photo clip is required; missing clips use their still photo
     # rather than preventing the entire framed Live Photo file from being delivered.
     for number,item in clips.items():
@@ -2606,7 +2607,7 @@ def compose_live_output(session, selected_photos):
                 frame=current_frames.get(int(photo.get('number',0)),item['last'])
                 if frame is None:
                     frame=cv2.imread(os.path.join(SESSIONS_DIR,session['id'],photo['edited']))
-                elif item['cap'] is not None:
+                elif item['has_live']:
                     frame=apply_filter(frame, session.get('filter', 'sepia'))
                 if frame is not None:
                     scale=max(cw/frame.shape[1],ch/frame.shape[0]); rw,rh=max(cw,int(frame.shape[1]*scale)),max(ch,int(frame.shape[0]*scale))
