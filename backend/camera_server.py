@@ -2338,8 +2338,32 @@ def _normalize_live_photo_duration(path, target_seconds, output_fps):
         required = max(2, round(target_seconds * fps))
         if count < 2 or width < 2 or height < 2:
             raise RuntimeError('Live Photo tidak memiliki frame yang cukup.')
-        if count == required:
+        # Diagnose native camera stalls before duration normalization. Repeated
+        # identical frames (>300 ms) must not become a frozen tail simply
+        # because a clip metadata duration matches its configured 5 seconds.
+        # Short stationary moments (up to three frames) are retained.
+        kept_indices=[]
+        prev_sample=None
+        repeated_run=0
+        for source_index in range(count):
+            ok,sample_frame=source.read()
+            if not ok:break
+            small=cv2.resize(cv2.cvtColor(sample_frame,cv2.COLOR_BGR2GRAY),(64,64),interpolation=cv2.INTER_AREA)
+            still=prev_sample is not None and cv2.absdiff(prev_sample,small).mean() < 0.06
+            repeated_run=repeated_run+1 if still else 0
+            if repeated_run<3: kept_indices.append(source_index)
+            prev_sample=small
+        if len(kept_indices)<2:
+            raise RuntimeError('Live Photo kekurangan frame bergerak; periksa kamera/driver.')
+        dropped=max(0,count-len(kept_indices))
+        if dropped:
+            print('[LIVE_SOURCE_FROZEN_FRAMES]',dropped,'of',count,'dropped before duration retiming',flush=True)
+        if count == required and not dropped:
             return required, round(required / fps, 2)
+        source.release()
+        source=cv2.VideoCapture(path)
+        if not source.isOpened():
+            raise RuntimeError('Sumber Live Photo tidak dapat dibuka kembali setelah validasi.')
         tmp = path + '.duration-fixed.mp4'
         writer = cv2.VideoWriter(tmp, cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
         if not writer.isOpened():
@@ -2349,7 +2373,7 @@ def _normalize_live_photo_duration(path, target_seconds, output_fps):
         last_frame = None
         try:
             for i in range(required):
-                wanted = min(count - 1, int(round(i * (count-1) / max(1,required-1))))
+                wanted = kept_indices[min(len(kept_indices)-1,int(round(i * (len(kept_indices)-1) / max(1,required-1))))]
                 while current_index < wanted:
                     success, frame = source.read()
                     if not success: break
