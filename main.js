@@ -84,7 +84,9 @@ async function selfHealCheck(force=false){
       :identityOk?'Status kamera atau daftar frame backend tidak merespons':'Layanan backend tidak sehat';
     writeAppLog('warn','[CAMERA_HEALTH] '+selfHealState.lastError+' failures='+selfHealState.failures);
     selfHealState.status='degraded';
-    if(selfHealState.failures<(force?1:3))return {...selfHealState};
+    // Repeated native driver stalls warrant earlier action than slow ancillary endpoints.
+    const failureThreshold=force?1:(cameraStalled||lifecycleStalled?2:3);
+    if(selfHealState.failures<failureThreshold)return {...selfHealState};
     const active=await localJson('/api/session/active',2000);
     if(!active||active.ok!==true){
       selfHealState.status='waiting-session-safety';
@@ -127,7 +129,7 @@ ipcMain.handle('camera:self-heal-status',()=>({...selfHealState}));
 ipcMain.handle('camera:self-heal-check',()=>selfHealCheck(true));
 function startSelfHealWatchdog(){
   if(selfHealTimer)return;
-  selfHealTimer=setInterval(()=>{void selfHealCheck();},15000);
+  selfHealTimer=setInterval(()=>{void selfHealCheck();},10000);
   selfHealTimer.unref?.();
 }
 
