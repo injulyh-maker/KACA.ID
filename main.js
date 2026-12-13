@@ -63,12 +63,26 @@ async function selfHealCheck(force=false){
     const identityOk=!!(health?.ok&&health?.opencv&&health?.app_version===app.getVersion()
       &&health?.backend_protocol===3&&health?.pid&&backend?.pid&&health.pid===backend.pid);
     const frames=identityOk?await localJson('/api/frames',4500):null;
-    if(identityOk&&frames?.ok&&Array.isArray(frames.frames)){
+    // A healthy HTTP endpoint does not mean a USB/DirectShow camera is alive.
+    // A native VideoCapture.open/read can stall while other HTTP workers answer.
+    const camera=identityOk?await localJson('/api/status',1800):null;
+    const operationAge=Number(health?.camera_lifecycle_diagnostics?.active_for_ms||0);
+    const cameraStalled=!!(camera?.camera_open===true && (
+      camera.reader_alive!==true ||
+      (Number.isFinite(Number(camera.last_frame_age_ms)) && camera.last_frame_age_ms!==null && Number(camera.last_frame_age_ms)>12000)
+    ));
+    const lifecycleStalled=!!(health?.camera_lifecycle_busy && operationAge>14000);
+    const responsive=!!(identityOk&&frames?.ok&&Array.isArray(frames.frames)&&camera);
+    if(responsive&&!cameraStalled&&!lifecycleStalled){
       selfHealState.failures=0;selfHealState.lastError='';
       selfHealState.lastHealthyAt=Date.now();selfHealState.status='healthy';return {...selfHealState};
     }
     selfHealState.failures++;
-    selfHealState.lastError=identityOk?'Daftar frame backend tidak merespons':'Layanan backend tidak sehat';
+    selfHealState.lastError=lifecycleStalled
+      ?'Pembukaan/penutupan kamera macet '+operationAge+' ms'
+      :cameraStalled?'Frame kamera tidak bergerak atau reader berhenti'
+      :identityOk?'Status kamera atau daftar frame backend tidak merespons':'Layanan backend tidak sehat';
+    writeAppLog('warn','[CAMERA_HEALTH] '+selfHealState.lastError+' failures='+selfHealState.failures);
     selfHealState.status='degraded';
     if(selfHealState.failures<(force?1:3))return {...selfHealState};
     const active=await localJson('/api/session/active',2000);
