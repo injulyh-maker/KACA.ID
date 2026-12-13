@@ -1860,6 +1860,76 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     width:width+'px',height:height+'px',zIndex:'4',cursor:'move',touchAction:'none',
     background:'transparent',border:'1px dashed transparent',pointerEvents:'auto'});
   };
+  // Keep touch pointers outside the per-frame DOM: hotspot buttons are
+  // regenerated on redraw. Window listeners persist across those redraws.
+  const touchSlotGestures=new Map();
+  const gestureDistance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const gestureMidpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const beginSlotGesture=(slot,event,cell)=>{
+    if(event.pointerType!=='touch'&&event.button!==0)return;
+    if(event.cancelable)event.preventDefault();
+    activeSlotIndex=slot;
+    const rect=cell.getBoundingClientRect();
+    let g=touchSlotGestures.get(slot);
+    if(!g){g={pointers:new Map(),start:null,changed:false,width:Math.max(1,rect.width),height:Math.max(1,rect.height)};touchSlotGestures.set(slot,g);}
+    g.width=Math.max(1,rect.width);g.height=Math.max(1,rect.height);
+    g.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    const pointers=[...g.pointers.values()];
+    const tr={...transformForSlot(slot)};
+    if(pointers.length===1){
+      g.start={mode:'pan',x:pointers[0].x,y:pointers[0].y,offsetX:tr.offsetX,offsetY:tr.offsetY};
+    }else if(pointers.length===2){
+      g.start={mode:'pinch',distance:Math.max(1,gestureDistance(pointers[0],pointers[1])),
+        center:gestureMidpoint(pointers[0],pointers[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
+      showSlotZoom();
+    }
+  };
+  const moveSlotGesture=event=>{
+    for(const [slot,g] of touchSlotGestures){
+      if(!g.pointers.has(event.pointerId))continue;
+      if(event.cancelable)event.preventDefault();
+      g.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      const p=[...g.pointers.values()],start=g.start;
+      if(!start)return;
+      let delta={};
+      if(p.length>=2&&start.mode==='pinch'){
+        const mid=gestureMidpoint(p[0],p[1]);
+        delta={zoom:start.zoom*gestureDistance(p[0],p[1])/start.distance,
+          offsetX:start.offsetX+(mid.x-start.center.x)/g.width,
+          offsetY:start.offsetY+(mid.y-start.center.y)/g.height};
+      }else if(p.length===1&&start.mode==='pan'){
+        delta={offsetX:start.offsetX+(p[0].x-start.x)/g.width,
+          offsetY:start.offsetY+(p[0].y-start.y)/g.height};
+      }else return;
+      if(!g.changed&&Math.abs(event.clientX-(start.x??event.clientX))+Math.abs(event.clientY-(start.y??event.clientY))<2&&start.mode==='pan')return;
+      g.changed=true;
+      activeSlotIndex=slot;
+      storeSlotTransform(slot,delta);
+      updateSlotZoomControls();
+      void drawFilterReview();
+      return;
+    }
+  };
+  const endSlotGesture=event=>{
+    for(const [slot,g] of touchSlotGestures){
+      if(!g.pointers.delete(event.pointerId))continue;
+      if(g.pointers.size===0){
+        touchSlotGestures.delete(slot);
+        if(g.changed){showSlotZoom();scheduleBackgroundRender();}
+      }else if(g.pointers.size===1){
+        const remaining=[...g.pointers.values()][0],tr=transformForSlot(slot);
+        g.start={mode:'pan',x:remaining.x,y:remaining.y,offsetX:tr.offsetX,offsetY:tr.offsetY};
+      }else{
+        const p=[...g.pointers.values()],tr=transformForSlot(slot);
+        g.start={mode:'pinch',distance:Math.max(1,gestureDistance(p[0],p[1])),
+          center:gestureMidpoint(p[0],p[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
+      }
+      return;
+    }
+  };
+  window.addEventListener('pointermove',moveSlotGesture,{passive:false});
+  window.addEventListener('pointerup',endSlotGesture);
+  window.addEventListener('pointercancel',endSlotGesture);
   // Modern: each real frame cell gets its own HTML click target, accurately
   // positioned over the displayed canvas (including its scaled/letterboxed bounds).
   // Default retains the original canvas interactions.
@@ -1953,32 +2023,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         showSlotZoom();
         void drawFilterReview();
       };
-      // Listen to the WINDOW while dragging. The preview re-creates HTML
-      // hotspots after each frame, so listeners on a removed cell would lose
-      // pointer capture and stop panning midway through the first move.
       cell.addEventListener('pointerdown',event=>{
-       if(movingTextFromHotspot||event.button!==0)return;
-       const initial={x:event.clientX,y:event.clientY,transform:{...transformForSlot(logicalSlot)},moved:false};
-       const rect=cell.getBoundingClientRect();
-       const movePhoto=ev=>{
-        if(movingTextFromHotspot)return;
-        const dx=(ev.clientX-initial.x)/Math.max(1,rect.width);
-        const dy=(ev.clientY-initial.y)/Math.max(1,rect.height);
-        if(Math.abs(dx)+Math.abs(dy)<.012&&!initial.moved)return;
-        initial.moved=true;
-        activeSlotIndex=logicalSlot;
-        storeSlotTransform(logicalSlot,{offsetX:initial.transform.offsetX+dx,offsetY:initial.transform.offsetY+dy});
-        void drawFilterReview();
-       };
-       const stopPhoto=()=>{
-        window.removeEventListener('pointermove',movePhoto);
-        window.removeEventListener('pointerup',stopPhoto);
-        window.removeEventListener('pointercancel',stopPhoto);
-        if(initial.moved){showSlotZoom();scheduleBackgroundRender();}
-       };
-       window.addEventListener('pointermove',movePhoto);
-       window.addEventListener('pointerup',stopPhoto,{once:true});
-       window.addEventListener('pointercancel',stopPhoto,{once:true});
+       if(movingTextFromHotspot)return;
+       beginSlotGesture(logicalSlot,event,cell);
       });
       layer.appendChild(cell);
     });
