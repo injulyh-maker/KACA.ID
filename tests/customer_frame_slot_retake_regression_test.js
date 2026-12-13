@@ -116,7 +116,11 @@ assert(app.includes("ctx.strokeRect(sx+inset,sy+inset,sw-2*inset,sh-2*inset)"), 
 assert(!app.includes('if(opaqueFrame)paintFrame()'), 'Opaque frame must not be painted behind photos');
 const photoDraw=app.indexOf('ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)');
 const overlayDraw=app.indexOf('ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh)');
-assert(photoDraw>0 && overlayDraw>photoDraw, 'Frame decorations must be painted after all slot photos');
+const highlightDraw=app.indexOf("ctx.fillText('SLOT '+(activeSlotIndex+1)");
+assert(photoDraw>0 && highlightDraw>photoDraw && overlayDraw>highlightDraw, 'Frame decorations must remain above photos and highlight');
+assert(app.includes('hasOpaquePhotoWindows=opaque>0'), 'Only opaque templates should have cutout masking');
+assert(app.includes('const inset=Math.max(3,Math.min(w,h)*.025)'), 'Preserve the slot rim around photos');
+assert(app.includes('ctx.clip(\'evenodd\')'), 'Opaque template masks must exclude photo openings');
 const neoLocked=modernCss.slice(modernCss.indexOf('/* Locked frame / click-through slots, 2026-12-13. */'));
 assert(neoLocked.includes('pointer-events:none!important;'), 'Canvas must pass through pointer events');
 assert(neoLocked.includes('z-index:2!important;'), 'Canvas must remain visually above clickable slots');
