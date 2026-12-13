@@ -1968,7 +1968,13 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
-  if(!opaqueFrame)paintFrame();
+  // Draw the decorative overlay only outside photo windows. Imported templates
+  // sometimes contain black/opaque fills over every window; never cover photos.
+  if(!opaqueFrame&&frameImg){
+   ctx.save();ctx.beginPath();ctx.rect(0,0,baseW,baseH);
+   renderSlots.forEach(slot=>{const x=slot.x*baseW,y=slot.y*baseH,w=slot.w*baseW,h=slot.h*baseH;if(w>0&&h>0)ctx.rect(x,y,w,h);});
+   ctx.clip('evenodd');paintFrame();ctx.restore();
+  }
   if(selectionMode){const v=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);if(v){
     ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
     ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
