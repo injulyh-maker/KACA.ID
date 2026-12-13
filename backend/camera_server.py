@@ -1780,6 +1780,7 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
     canvas = __import__('numpy').full((H,W,3),(24,23,22),dtype='uint8')
     visual_count = max(len(session.get('layout_slots') or []), len(photos))
     slots = _layout_slots(session,visual_count,W,H)
+    slot_transforms=session.get('slot_transforms') or {}
     for nx,ny,nw,nh,source_index in slots:
         if not photos: continue
         photo = photos[min(max(0,source_index),len(photos)-1)]
@@ -1807,10 +1808,19 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         # Clip user-defined slots to the canvas before allocating a resize.
         x=max(0,min(W-1,int(nx*W))); y=max(0,min(H-1,int(ny*H)))
         cw=max(1,min(W-x,int(nw*W))); ch=max(1,min(H-y,int(nh*H)))
-        scale=max(cw/image.shape[1],ch/image.shape[0])
+        transform=slot_transforms.get(str(source_index),{}) if isinstance(slot_transforms,dict) else {}
+        if not isinstance(transform,dict): transform={}
+        try: zoom=max(1.,min(3.,float(transform.get('zoom',1.))))
+        except (TypeError,ValueError,OverflowError): zoom=1.
+        try: shift_x=max(-1.,min(1.,float(transform.get('offsetX',0.))))
+        except (TypeError,ValueError,OverflowError): shift_x=0.
+        try: shift_y=max(-1.,min(1.,float(transform.get('offsetY',0.))))
+        except (TypeError,ValueError,OverflowError): shift_y=0.
+        scale=max(cw/image.shape[1],ch/image.shape[0])*zoom
         rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
         resized=cv2.resize(image,(rw,rh),interpolation=cv2.INTER_AREA)
-        ox=max(0,(rw-cw)//2); oy=max(0,(rh-ch)//2)
+        ox=max(0,min(rw-cw,round((rw-cw)/2-shift_x*cw)))
+        oy=max(0,min(rh-ch,round((rh-ch)/2-shift_y*ch)))
         canvas[y:y+ch,x:x+cw] = resized[oy:oy+ch,ox:ox+cw]
     _blend_frame_png(canvas,session)
     # Customer-facing fallback only: store the photo+frame WITHOUT any text.
@@ -5757,6 +5767,8 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 if data.get('filter'): active_session['filter']=data.get('filter')
                 if data.get('frame_id') is not None: active_session['frame_id']=data.get('frame_id')
                 if data.get('layout_slots'): active_session['layout_slots']=data.get('layout_slots')
+                if isinstance(data.get('slot_transforms'),dict):
+                    active_session['slot_transforms']=data['slot_transforms']
                 if 'print_text' in data:
                     raw_text=data.get('print_text')
                     active_session['print_text']=_safe_print_text(raw_text)
@@ -5837,6 +5849,8 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     active_session['live_recording']=False
                     active_session['capture_open']=False
                     active_session['recording']=False
+                    if isinstance(data.get('slot_transforms'),dict):
+                        active_session['slot_transforms']=data['slot_transforms']
                     if 'print_text' in data:
                         raw_text=data.get('print_text')
                         active_session['print_text']=_safe_print_text(raw_text)
