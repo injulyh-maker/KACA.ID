@@ -1640,6 +1640,43 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  let selectedFilter=filterDefs.some(f=>f.id===settings.defaultFilter)?settings.defaultFilter:'original';
  const activeFilter=()=>filterDefs.find(f=>f.id===selectedFilter)||filterDefs[0];
  let filterPreviewRevision=0,filterPreviewFailureRetries=0;
+ // Per-logical-photo-slot transforms. Duplicate visual cells share the photo
+ // and its transform; untouched slots keep the established 100% crop.
+ const slotTransforms={};
+ const transformForSlot=index=>slotTransforms[index]||{zoom:1,offsetX:0,offsetY:0};
+ const clampSlotTransform=value=>({
+  zoom:Math.max(1,Math.min(3,Number(value?.zoom)||1)),
+  offsetX:Math.max(-1,Math.min(1,Number(value?.offsetX)||0)),
+  offsetY:Math.max(-1,Math.min(1,Number(value?.offsetY)||0))
+ });
+ const storeSlotTransform=(index,next)=>{slotTransforms[index]=clampSlotTransform({...transformForSlot(index),...next});};
+ let slotZoomControls=null;
+ const updateSlotZoomControls=()=>{
+  if(!slotZoomControls)return;
+  const item=transformForSlot(activeSlotIndex);
+  const title=slotZoomControls.querySelector('[data-slot-zoom-title]');
+  const value=slotZoomControls.querySelector('[data-slot-zoom-value]');
+  if(title)title.textContent='Perbesar Foto · Slot '+(activeSlotIndex+1);
+  if(value)value.textContent=Math.round(item.zoom*100)+'%';
+ };
+ const renderSlotZoom=()=>{
+  if(settings.kacaUiTheme!=='modern'||!selectionMode)return;
+  const host=$('#flowFilterPanel .filter-preview-column');if(!host)return;
+  if(!slotZoomControls){
+   slotZoomControls=document.createElement('div');
+   slotZoomControls.className='kaca-slot-zoom-popup';
+   slotZoomControls.hidden=true;
+   slotZoomControls.innerHTML='<div class="kaca-zoom-head"><strong data-slot-zoom-title>Perbesar Foto</strong><button type="button" data-zoom-close aria-label="Tutup zoom">×</button></div><div class="kaca-zoom-actions"><button type="button" data-zoom-out>−</button><span data-slot-zoom-value>100%</span><button type="button" data-zoom-in>+</button><button type="button" data-zoom-reset>Normal</button></div><small>Gunakan + / − atau roda mouse di foto. Geser foto untuk mengatur posisi.</small>';
+   host.appendChild(slotZoomControls);
+   slotZoomControls.querySelector('[data-zoom-close]').onclick=()=>slotZoomControls.hidden=true;
+   const changeZoom=delta=>{const t=transformForSlot(activeSlotIndex);storeSlotTransform(activeSlotIndex,{zoom:t.zoom+delta});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
+   slotZoomControls.querySelector('[data-zoom-in]').onclick=()=>changeZoom(.1);
+   slotZoomControls.querySelector('[data-zoom-out]').onclick=()=>changeZoom(-.1);
+   slotZoomControls.querySelector('[data-zoom-reset]').onclick=()=>{storeSlotTransform(activeSlotIndex,{zoom:1,offsetX:0,offsetY:0});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
+  }
+  updateSlotZoomControls();
+ };
+ const showSlotZoom=()=>{renderSlotZoom();if(slotZoomControls)slotZoomControls.hidden=false;};
  let printText={text:'',font:'sans',color:'#ffffff',size:.05,x:.5,y:.88};
  let textDirty=false,savedTextSignature=null,textSaveBusy=false;
  let markPreviewTextDirty=()=>{};
@@ -1817,7 +1854,14 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       cell.style.height=Math.min(100,rect.h*100)+'%';
       cell.setAttribute('aria-label','Pilih slot foto '+(logicalSlot+1));
       cell.setAttribute('aria-pressed',String(logicalSlot===activeSlotIndex));
-      cell.title='Pilih Slot '+(logicalSlot+1)+' lalu tekan foto hasil sesi';
+      cell.title='Pilih Slot '+(logicalSlot+1)+' lalu tekan foto hasil sesi atau atur zoom';
+      cell.addEventListener('wheel',event=>{
+       event.preventDefault();event.stopPropagation();
+       activeSlotIndex=logicalSlot;
+       const current=transformForSlot(logicalSlot);
+       storeSlotTransform(logicalSlot,{zoom:current.zoom+(event.deltaY<0?.08:-.08)});
+       showSlotZoom();void drawFilterReview();scheduleBackgroundRender();
+      },{passive:false});
       // Keep draggable print text operational if its anchor overlaps a slot target.
       // A drag started on the existing text is handled by the same printText
       // state; ordinary touches still select the visual photo slot.
@@ -1827,7 +1871,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         const cb=canvas.getBoundingClientRect();
         if(!cb.width||!cb.height)return;
         const x=(event.clientX-cb.left)/cb.width,y=(event.clientY-cb.top)/cb.height;
-        if(Math.abs(x-printText.x)>=.10||Math.abs(y-printText.y)>=.055)return;
+        // The text hitbox scales with actual lettering length and font size.
+        const textSpan=Math.max(.10,Math.min(.45,String(printText.text||'').length*printText.size*.32));
+        if(Math.abs(x-printText.x)>=textSpan||Math.abs(y-printText.y)>=Math.max(.04,printText.size*.8))return;
         movingTextFromHotspot=true;
         event.preventDefault();
         event.stopPropagation();
@@ -1838,6 +1884,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
           void drawFilterReview();
         };
         const endText=()=>{
+          scheduleBackgroundRender();
+          movingTextFromHotspot=false;
           window.removeEventListener('pointermove',moveText);
           window.removeEventListener('pointerup',endText);
           window.removeEventListener('pointercancel',endText);
@@ -1858,8 +1906,31 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         if(note)note.textContent='Slot '+(logicalSlot+1)+' aktif. Pilih foto hasil sesi untuk mengganti slot ini.';
         const label=$('#neoSelectedSlotIndicator');
         if(label)label.textContent='Slot '+(logicalSlot+1)+' terpilih — pilih foto di bawah';
+        showSlotZoom();
         void drawFilterReview();
       };
+      // Keep photo pan independent of moving text. Only pointer movement moves
+      // the selected image; a simple tap still selects its slot.
+      let startPan=null;
+      cell.addEventListener('pointerdown',event=>{
+       if(movingTextFromHotspot||event.button!==0)return;
+       startPan={x:event.clientX,y:event.clientY,transform:{...transformForSlot(logicalSlot)},moved:false};
+       cell.setPointerCapture?.(event.pointerId);
+      });
+      cell.addEventListener('pointermove',event=>{
+       if(!startPan||movingTextFromHotspot)return;
+       const rect=cell.getBoundingClientRect();
+       const dx=(event.clientX-startPan.x)/Math.max(1,rect.width);
+       const dy=(event.clientY-startPan.y)/Math.max(1,rect.height);
+       if(Math.abs(dx)+Math.abs(dy)<.012&&!startPan.moved)return;
+       startPan.moved=true;
+       activeSlotIndex=logicalSlot;
+       storeSlotTransform(logicalSlot,{offsetX:startPan.transform.offsetX+dx,offsetY:startPan.transform.offsetY+dy});
+       void drawFilterReview();
+      });
+      const finishPan=()=>{if(startPan?.moved)scheduleBackgroundRender();startPan=null;};
+      cell.addEventListener('pointerup',finishPan);
+      cell.addEventListener('pointercancel',finishPan);
       layer.appendChild(cell);
     });
   };
@@ -2012,8 +2083,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    if(![x,y,w,h,im.naturalWidth,im.naturalHeight].every(Number.isFinite)||im.naturalWidth<=0||im.naturalHeight<=0)continue;
    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
    ctx.filter=(selectedFilter==='pencil'||selectedFilter==='cartoon')?'none':activeFilter().css;
-   const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
-   ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
+   const transform=transformForSlot(v.photoIndex);
+   const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight)*transform.zoom,dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
+   ctx.drawImage(im,x+(w-dw)/2+transform.offsetX*w,y+(h-dh)/2+transform.offsetY*h,dw,dh);ctx.restore();
   }
   // The frame is locked and the hot areas behind it are transparent.
   // Draw only a small inset selection affordance inside the active PHOTO,
@@ -2142,7 +2214,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    printText={...printText,text,color,font,size};
    return {...printText};
  };
- const buildRenderPayload=()=>({selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map((v,i)=>({...v,photo_index:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[],filter:selectedFilter,print_text:getFinalPrintText()});
+ const buildRenderPayload=()=>({slot_transforms:Object.fromEntries(Object.entries(slotTransforms).map(([i,v])=>[i,clampSlotTransform(v)])),selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map((v,i)=>({...v,photo_index:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[],filter:selectedFilter,print_text:getFinalPrintText()});
  const scheduleBackgroundRender=()=>{
   if(backgroundRenderTimer)clearTimeout(backgroundRenderTimer);
   if(!session||flowStep!==4)return;
