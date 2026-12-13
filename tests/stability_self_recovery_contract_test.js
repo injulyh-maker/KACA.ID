@@ -35,7 +35,10 @@ assert(backend.includes("'started_monotonic': None"), 'Backend lifecycle age dia
 assert(backend.includes("'active_for_ms'"), 'Backend lifecycle age must be reported to main watchdog');
 assert(backend.includes('[CAMERA_CLOSE_DEFERRED]'), 'Unsafe release of blocked native reader must be prevented');
 assert(app.includes('captureCameraCheckedAt'), 'Recent verified camera must be reused between frame and session');
-assert(app.includes('if(!captureCameraReady||Date.now()-captureCameraCheckedAt>5000)'), 'Start should avoid unnecessary second camera open');
+assert(app.includes("if(!captureCameraReady){"), 'Start must open the camera only when it was not prepared');
+assert(app.includes("const checked=await api('/api/status')"), 'Recently healthy cameras should be checked without reopening');
+assert(app.includes('if(!kacaPrimaryStreamIsHealthy(checked,kacaPreferredPrimaryId()))'), 'Reopen only if stream health has degraded');
+assert(app.includes("healing=await window.kaca?.selfHealCheck?.()"), 'Continue should request session-safe automatic backend repair on camera failure');
 assert(app.includes('void window.kaca?.selfHealCheck?.()'), 'Camera-open timeout must notify safety-aware watchdog');
 assert(app.includes("img.removeAttribute('src');streamAttached=false"), 'Dashboard must release MJPEG stream on navigation');
 console.log('KACA STABILITY SELF-RECOVERY CONTRACT PASS');
