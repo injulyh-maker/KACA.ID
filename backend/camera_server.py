@@ -2510,9 +2510,12 @@ def compose_live_output(session, selected_photos):
             else:
                 candidate.release()
         still = cv2.imread(os.path.join(SESSIONS_DIR, session['id'], photo.get('edited', '')))
-        clips[number] = {'cap': cap_video, 'last': still, 'still': still}
+        clips[number] = {'cap': cap_video, 'last': still, 'still': still, 'source_count': max(0,int(cap_video.get(cv2.CAP_PROP_FRAME_COUNT) or 0)) if cap_video else 0, 'source_index': -1}
     # At least one real Live Photo clip is required; missing clips use their still photo
     # rather than preventing the entire framed Live Photo file from being delivered.
+    for number,item in clips.items():
+        if item['cap'] is not None:
+            print('[LIVE_OUTPUT_SOURCE]',number,'frames=',item['source_count'],flush=True)
     if not any(item['cap'] is not None for item in clips.values()):
         return None
     paper = str(session.get('paper_size', '4R')).lower()
@@ -2555,8 +2558,21 @@ def compose_live_output(session, selected_photos):
             current_frames={}
             for number,item in clips.items():
                 if item['cap'] is not None:
-                    ok, fr=item['cap'].read()
-                    if ok: item['last']=fr
+                    # Spread the source recording over the requested clip duration.
+                    # Previously, a 3.8-second camera clip exhausted its frames
+                    # early; the compositor repeated the last frame for the rest
+                    # of the 5-second output, creating a visibly frozen ending.
+                    source_count=item['source_count']
+                    target_index=min(source_count-1,round(frame_index*(source_count-1)/max(1,total_frames-1))) if source_count>0 else frame_index
+                    while item['source_index']<target_index:
+                        ok,fr=item['cap'].read()
+                        if not ok:
+                            print('[LIVE_OUTPUT_SOURCE_EOF]',number,'at',item['source_index']+1,'of',source_count,flush=True)
+                            item['cap'].release()
+                            item['cap']=None
+                            break
+                        item['source_index']+=1
+                        item['last']=fr
                 current_frames[number]=item['last']
             for nx,ny,nw,nh,source_index in live_slots:
                 if not selected_photos: continue
