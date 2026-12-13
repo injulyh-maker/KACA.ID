@@ -1763,6 +1763,22 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   };
  }
   const c=$('#filterPreviewCanvas');let dragging=false;let previewSlotRects=[];
+  // Fit the entire portrait or landscape frame inside the available panel.
+  // A CSS max-height alone is not sufficient for intrinsic-size canvas in grid.
+  const fitFilterPreviewCanvas=()=>{
+    const stage=c?.closest('.filter-preview-frame');
+    if(!stage||!c)return;
+    const style=getComputedStyle(stage);
+    const availableW=Math.max(1,stage.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)-4);
+    const availableH=Math.max(1,stage.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0)-4);
+    const ratio=Math.max(.05,(c.width||640)/Math.max(1,c.height||960));
+    const displayW=Math.max(1,Math.min(availableW,availableH*ratio));
+    const displayH=displayW/ratio;
+    c.style.setProperty('width',displayW+'px','important');
+    c.style.setProperty('height',displayH+'px','important');
+    c.style.setProperty('max-width','100%','important');
+    c.style.setProperty('max-height','100%','important');
+  };
   // Modern: each real frame cell gets its own HTML click target, accurately
   // positioned over the displayed canvas (including its scaled/letterboxed bounds).
   // Default retains the original canvas interactions.
@@ -1852,7 +1868,10 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     const stage=c.closest('.filter-preview-frame');
     if(stage){
       const slotResizeObserver=new ResizeObserver(()=>{
-        if(c.isConnected&&selectionMode&&previewSlotRects.length)syncModernSlotTargets(previewSlotRects,c);
+        if(c.isConnected){
+          fitFilterPreviewCanvas();
+          if(selectionMode&&previewSlotRects.length)syncModernSlotTargets(previewSlotRects,c);
+        }
       });
       slotResizeObserver.observe(stage);
       slotResizeObserver.observe(c);
@@ -1972,6 +1991,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const ratio=frameImg&&frameImg.naturalWidth>0&&frameImg.naturalHeight>0?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
   const baseW=640,baseH=Math.max(1,Math.round(baseW/ratio));
   canvas.width=baseW;canvas.height=baseH;canvas.style.aspectRatio=`${baseW}/${baseH}`;
+  fitFilterPreviewCanvas();
   ctx.fillStyle='#181716';ctx.fillRect(0,0,baseW,baseH);
   const fallbackSlots=Array.from({length:Math.max(1,target())},(_,i)=>{const count=Math.max(1,target()),cols=String(settings.paperSize||'').includes('2R')?1:(count>1?2:1),rows=Math.ceil(count/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows,photo_index:i};});
   const validSlot=v=>v&&[v.x,v.y,v.w,v.h].every(n=>Number.isFinite(Number(n)))&&Number(v.w)>0&&Number(v.h)>0&&Number(v.x)<1&&Number(v.y)<1;
@@ -2001,13 +2021,20 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
-  // Draw the decorative overlay only outside photo windows. Imported templates
-  // sometimes contain black/opaque fills over every window; never cover photos.
-  if(!opaqueFrame&&frameImg){
+  // The photo belongs below the decorative frame. Delay painting the frame
+  // until after the active-slot marker; retain a slim decorative rim around each
+  // slot for semi-transparent templates while never covering its photo center.
+  const paintLockedFrameOverlay=()=>{
+   if(opaqueFrame||!frameImg)return;
    ctx.save();ctx.beginPath();ctx.rect(0,0,baseW,baseH);
-   renderSlots.forEach(slot=>{const x=slot.x*baseW,y=slot.y*baseH,w=slot.w*baseW,h=slot.h*baseH;if(w>0&&h>0)ctx.rect(x,y,w,h);});
+   renderSlots.forEach(slot=>{
+    const x=slot.x*baseW,y=slot.y*baseH,w=slot.w*baseW,h=slot.h*baseH;
+    if(w<=0||h<=0)return;
+    const inset=Math.max(1,Math.min(w,h)*.012);
+    ctx.rect(x+inset,y+inset,Math.max(1,w-2*inset),Math.max(1,h-2*inset));
+   });
    ctx.clip('evenodd');paintFrame();ctx.restore();
-  }
+  };
   if(selectionMode){const v=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);if(v){
     ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
     ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
@@ -2015,6 +2042,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     ctx.font='bold 20px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
     ctx.fillText('SLOT '+(activeSlotIndex+1),v.x*baseW+10,v.y*baseH+26);ctx.restore();
   }}
+  paintLockedFrameOverlay();
   if(settings.customerPrintTextEnabled===true && printText.text){
    ctx.save();const fonts={sans:'Arial, sans-serif',serif:'Georgia, serif',mono:'Consolas, monospace',script:'italic Georgia, serif'};
    ctx.font=`${Math.max(12,printText.size*baseW)}px ${fonts[printText.font]||fonts.sans}`;
