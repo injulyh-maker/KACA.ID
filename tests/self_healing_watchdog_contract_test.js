@@ -11,7 +11,11 @@ assert(main.includes("if(!active||active.ok!==true)"), 'Unknown session must blo
 assert(main.includes('if(active.active)'), 'Active sessions must block backend restart');
 assert(main.includes("localJson('/api/print-queue'"), 'Printing must be checked before restart');
 assert(main.includes("job.status==='submitting'"), 'Submitting spool jobs must block restart');
-assert(main.includes('selfHealState.failures<(force?1:3)'), 'Bounded failure threshold missing');
+assert(main.includes('const failureThreshold=force?1:(cameraStalled||lifecycleStalled?2:3)'), 'Adaptive bounded failure threshold missing');
+assert(main.includes("localJson('/api/status',1800)"), 'Watchdog must inspect camera frame freshness');
+assert(main.includes('camera.last_frame_age_ms)>12000'), 'Stale camera frame must trigger degradation');
+assert(main.includes('operationAge>14000'), 'Hung native open/read must trigger degradation');
+assert(main.includes('lastRecoveryAt<60000'), 'Recovery cooldown must be retained');
 assert(main.includes('lastRecoveryAt<60000'), 'Restart cooldown missing');
 assert(main.includes('startSelfHealWatchdog();'), 'Automatic watchdog not started');
 assert(main.includes("ipcMain.handle('camera:self-heal-check'"), 'On-demand health check unavailable');
