@@ -1816,6 +1816,50 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     c.style.setProperty('max-width','100%','important');
     c.style.setProperty('max-height','100%','important');
   };
+  // A separate drag target is essential for lettering in the decorative margin
+  // (outside all photo slots); the locked composite canvas cannot receive clicks.
+  const syncPrintTextDragHandle=canvas=>{
+   const stage=canvas?.closest('.filter-preview-frame');
+   if(!stage)return;
+   let handle=stage.querySelector('#kacaPrintTextDragHandle');
+   if(!settings.customerPrintTextEnabled||!printText.text||flowStep!==4){
+    if(handle)handle.remove();
+    return;
+   }
+   if(!handle){
+    handle=document.createElement('div');
+    handle.id='kacaPrintTextDragHandle';
+    handle.setAttribute('role','button');
+    handle.setAttribute('aria-label','Geser teks pada frame');
+    handle.title='Tekan dan geser untuk memindahkan teks';
+    stage.appendChild(handle);
+    handle.addEventListener('pointerdown',event=>{
+     event.preventDefault();event.stopPropagation();
+     const cb=canvas.getBoundingClientRect();
+     const moveText=ev=>{
+      printText.x=Math.max(0,Math.min(1,(ev.clientX-cb.left)/Math.max(1,cb.width)));
+      printText.y=Math.max(0,Math.min(1,(ev.clientY-cb.top)/Math.max(1,cb.height)));
+      markPreviewTextDirty();void drawFilterReview();
+     };
+     const stop=()=>{
+      window.removeEventListener('pointermove',moveText);
+      window.removeEventListener('pointerup',stop);
+      window.removeEventListener('pointercancel',stop);
+      scheduleBackgroundRender();
+     };
+     window.addEventListener('pointermove',moveText);
+     window.addEventListener('pointerup',stop,{once:true});
+     window.addEventListener('pointercancel',stop,{once:true});
+    });
+   }
+   const sr=stage.getBoundingClientRect(),cr=canvas.getBoundingClientRect();
+   const cx=cr.left-sr.left+printText.x*cr.width,cy=cr.top-sr.top+printText.y*cr.height;
+   const width=Math.max(65,Math.min(cr.width*.85,String(printText.text).length*printText.size*cr.width*.45));
+   const height=Math.max(28,printText.size*cr.width*1.4);
+   Object.assign(handle.style,{position:'absolute',left:(cx-width/2)+'px',top:(cy-height/2)+'px',
+    width:width+'px',height:height+'px',zIndex:'4',cursor:'move',touchAction:'none',
+    background:'transparent',border:'1px dashed transparent',pointerEvents:'auto'});
+  };
   // Modern: each real frame cell gets its own HTML click target, accurately
   // positioned over the displayed canvas (including its scaled/letterboxed bounds).
   // Default retains the original canvas interactions.
@@ -1947,6 +1991,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         if(c.isConnected){
           fitFilterPreviewCanvas();
           if(selectionMode&&previewSlotRects.length)syncModernSlotTargets(previewSlotRects,c);
+          syncPrintTextDragHandle(c);
         }
       });
       slotResizeObserver.observe(stage);
@@ -2078,6 +2123,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const renderSlots=slots.map((v,i)=>({x:(offX+Number(v.x)*fitW)/baseW,y:(offY+Number(v.y)*fitH)/baseH,w:Number(v.w)*fitW/baseW,h:Number(v.h)*fitH/baseH,photoIndex:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
   previewSlotRects=renderSlots;
   syncModernSlotTargets(renderSlots,canvas);
+  syncPrintTextDragHandle(canvas);
   // Compose photos first. The chosen frame is always the visually front layer,
   // even when the imported PNG/JPEG has opaque black placeholder windows.
   // Mask the photo interiors only while painting that front layer. Do not paint
