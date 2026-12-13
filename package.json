@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.112",
-  "description": "KACA.ID 0.9.112 per-slot pinch zoom, photo pan and draggable print text",
+  "version": "0.9.113",
+  "description": "KACA.ID 0.9.113 camera lifecycle watchdog, session-safe self recovery and stable photo editing",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
