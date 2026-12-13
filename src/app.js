@@ -533,6 +533,9 @@ async function renderGeneralSettings(){
  printPinPanel.innerHTML=`<div class="eyebrow2">KACA.ID / FITUR PELANGGAN</div>
  <h3>Teks Foto Cetak</h3><p class="muted">Pelanggan dapat menulis teks saat memilih filter, mengatur jenis font, warna, ukuran, dan posisi langsung pada frame. Hasil ikut tercetak dalam JPG.</p>
  <label class="frame-enable-check"><input id="customerPrintTextEnabled" type="checkbox" ${settings.customerPrintTextEnabled===true?'checked':''}> Aktifkan editor teks pada slide Pilih Filter</label>
+ <h3 style="margin-top:20px">Tampilan Berbagi pada Hasil Akhir</h3>
+ <label class="frame-enable-check"><input id="showResultContactSharing" type="checkbox" ${settings.showResultContactSharing!==false?'checked':''}> Tampilkan formulir WhatsApp dan email pada slide Hasil Foto</label>
+ <small class="field-help">Jika dinonaktifkan, QR hasil digital dan tombol cetak tetap tampil.</small>
  <h3 style="margin-top:20px">PIN Menu Pengaturan</h3>
  <label class="frame-enable-check"><input id="adminPinEnabled" type="checkbox" ${(settings.adminPinEnabled===true||(settings.adminPinEnabled===undefined&&/^\d{4,8}$/.test(String(settings.adminPin||''))))?'checked':''}> Wajibkan PIN sebelum membuka menu pengaturan</label>
  <div class="field"><label>PIN 4–8 angka (jika diaktifkan)</label><input id="adminPinGeneral" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" value="${esc(settings.adminPin||'')}"></div>
@@ -545,6 +548,7 @@ async function renderGeneralSettings(){
   settings.adminPinEnabled=enabled;
   if(enabled)settings.adminPin=pin;
   settings.customerPrintTextEnabled=printPinPanel.querySelector('#customerPrintTextEnabled').checked;
+  settings.showResultContactSharing=printPinPanel.querySelector('#showResultContactSharing').checked;
   await saveScopedSettings();
   printPinPanel.querySelector('#printPinStatus').textContent='Fitur tersimpan. PIN '+(enabled?'aktif':'nonaktif')+'.';
  };
@@ -1721,7 +1725,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     ['bottom','zxcvbnm'],
     ['symbols','.,!?@&-/']
   ];
-  const keyButton=(label,value=label)=>`<button type="button" data-word-key="${value}" aria-label="${label}">${label}</button>`;
+  const keyButton=(label,value=label)=>`<button type="button" data-word-key="${value}" aria-label="Huruf ${label}" tabindex="-1">${label}</button>`;
   const renderWordKeys=()=>{
     for(const [row,letters] of wordRows){
       const el=keypad.querySelector(`[data-word-row="${row}"]`);
@@ -1754,9 +1758,20 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     modalInput.setSelectionRange(pos,pos);
   };
   keypad.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+  // Pointerup on the key avoids missed synthetic clicks on compact touch keyboards.
+  const dispatchWordButton=button=>{if(button)applyWordKey(button.dataset.wordKey);};
+  keypad.addEventListener('pointerup',e=>{
+    const button=e.target.closest('[data-word-key]');
+    if(!button||e.pointerType==='mouse')return;
+    e.preventDefault();e.stopPropagation();
+    button.dataset.touchApplied='1';
+    dispatchWordButton(button);
+  });
   keypad.addEventListener('click',e=>{
-    const key=e.target.closest('[data-word-key]');
-    if(key)applyWordKey(key.dataset.wordKey);
+    const button=e.target.closest('[data-word-key]');
+    if(!button)return;
+    if(button.dataset.touchApplied==='1'){delete button.dataset.touchApplied;return;}
+    dispatchWordButton(button);
   });
   const showWordModal=()=>{
     modalInput.value=textEntry.value;
@@ -2171,7 +2186,10 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const [frameImg,images]=await Promise.all([
    framePromise,
    Promise.all(list.map(async photo=>{if(!photo)return null;const endpoint=(selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`;const cached=capturedPhotoCache.get(Number(photo.number))?.img;
+     const artistic=(selectedFilter==='pencil'||selectedFilter==='cartoon');
      const visibleThumb=Array.from(document.querySelectorAll('#filterPhotoPicker [data-captured-photo-number]')).find(el=>Number(el.dataset.capturedPhotoNumber)===Number(photo.number));
+     // Artistic filters need their actual OpenCV pixels, not the original thumbnail.
+     if(artistic)return (await loadImage(endpoint))||cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(photo.url));
      return cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
@@ -2604,7 +2622,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Pilih foto untuk semua slot sebelum mencetak.');
   if(settings.customerPrintTextEnabled===true&&$('#kacaPrintText')?.value.trim()&&!payload.print_text?.text)
     throw new Error('Teks pada frame tidak berhasil dibaca. Periksa input tulisan.');
-  const r=await api('/api/session/finish',{method:'POST',body:JSON.stringify(payload)});/* HTTP 200 dari /finish berarti sesi sudah final. Simpan ID segera agar error UI sesudahnya tidak mengulang POST finish. */finalizedSessionId=r?.session?.id||null;if(!r?.ok||!finalizedSessionId)throw new Error('Backend belum mengembalikan konfirmasi dan ID sesi hasil.');stopTimer();session=null;selectionMode=false;endingCapture=false;selectionControls.hidden=true;$cap('#previewTimer').hidden=true;start.disabled=false;status.textContent='Sesi foto selesai. Hasil foto dan Live Photo dalam frame sedang disimpan di penyimpanan lokal.';const sid=r.session.id,base=`http://127.0.0.1:8765/api/session/${sid}`;let driveShareUrl='';$cap('#finishedResult').innerHTML=`<div class="result-card result-card-final">${settings.kacaUiTheme==='modern'?'<header class="neo-reference-result-heading"><span class="neo-reference-eyebrow">SESSION COMPLETED</span><h2>Hasil Foto</h2><p>Sesi selesai! Berikut pratinjau hasil sebelum dicetak atau dibagikan.</p></header>':''}<div class="result-topline"><b>Hasil sesi ${sid}</b><span>Foto dan Live Photo</span></div><div class="result-workspace result-workspace-final"><section class="result-preview-column result-preview-column-final"><div class="result-preview-stage result-preview-stage-split"><section class="result-media-pane result-photo-pane"><div class="result-media-pane-inner"><img id="resultFrameImage" alt="Hasil foto final dengan teks dalam frame"></div><div class="result-media-caption">HASIL FOTO DALAM FRAME</div><div class="result-render-status notice" id="resultRenderStatus" hidden></div></section><section class="result-media-pane result-live-pane"><div class="result-media-pane-inner result-live-stage"><video id="resultLiveVideo" autoplay muted loop playsinline preload="auto" aria-label="Live Photo dalam frame" disablepictureinpicture disableremoteplayback hidden></video><img id="resultLivePlaceholder" class="result-live-placeholder" alt="" aria-hidden="true" hidden><button type="button" class="result-live-retry" id="resultLiveRetry" hidden>▶ Putar Ulang Live Photo</button></div><div class="result-media-caption">LIVE PHOTO DALAM FRAME</div><div id="resultLiveStatus" class="result-live-status" aria-live="off" hidden></div></section></div></section><section class="result-files-column result-files-column-final"><section class="drive-qr-card" id="driveQrCard"><div class="drive-qr-copy"><b>SCAN QR CODE UNTUK HASIL DIGITAL</b><p id="driveQrStatus">Menyiapkan folder Google Drive dan QR Code sesi…</p><a id="driveQrOpen" class="text-link" hidden target="_blank" rel="noreferrer">Buka folder Google Drive</a></div><img id="driveQrImage" class="drive-qr-image" alt="QR Code folder Google Drive sesi" hidden></section><div class="result-share-controls"><div class="form-grid"><div class="field"><label>Nomor WhatsApp pelanggan</label><input id="customerWhatsApp" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel"></div><div class="field"><label>Email pelanggan</label><input id="customerEmail" placeholder="nama@email.com" type="email"></div></div><div class="actions wrap"><button class="btn whatsapp-share" id="shareWhatsApp">Kirim WhatsApp Otomatis</button><button class="btn secondary" id="shareEmail">Share via Email</button><button class="btn secondary" id="printSession">Cetak Hasil</button></div><label class="field-help" style="display:flex;align-items:flex-start;gap:9px;margin-top:12px"><input id="whatsappConsent" type="checkbox" style="margin-top:3px"> Pelanggan menyetujui menerima tautan hasil sesi ini melalui WhatsApp.</label><div class="notice" id="shareNotice">Hasil sesi akan dikirim otomatis setelah seluruh file selesai diunggah ke Google Drive. Pastikan pelanggan menyetujui penerimaan pesan WhatsApp.</div></div></section></div><div class="result-return-bar"><div>Kembali ke Dashboard dalam <b id="resultReturnCountdown">${Math.max(5,Number(settings.resultReturnSeconds)||30)}</b> detik</div><button class="btn" id="resultFinishNow">SELESAI</button></div></div>`;
+  const r=await api('/api/session/finish',{method:'POST',body:JSON.stringify(payload)});/* HTTP 200 dari /finish berarti sesi sudah final. Simpan ID segera agar error UI sesudahnya tidak mengulang POST finish. */finalizedSessionId=r?.session?.id||null;if(!r?.ok||!finalizedSessionId)throw new Error('Backend belum mengembalikan konfirmasi dan ID sesi hasil.');stopTimer();session=null;selectionMode=false;endingCapture=false;selectionControls.hidden=true;$cap('#previewTimer').hidden=true;start.disabled=false;status.textContent='Sesi foto selesai. Hasil foto dan Live Photo dalam frame sedang disimpan di penyimpanan lokal.';const sid=r.session.id,base=`http://127.0.0.1:8765/api/session/${sid}`;let driveShareUrl='';$cap('#finishedResult').innerHTML=`<div class="result-card result-card-final">${settings.kacaUiTheme==='modern'?'<header class="neo-reference-result-heading"><span class="neo-reference-eyebrow">SESSION COMPLETED</span><h2>Hasil Foto</h2><p>Sesi selesai! Berikut pratinjau hasil sebelum dicetak atau dibagikan.</p></header>':''}<div class="result-topline"><b>Hasil sesi ${sid}</b><span>Foto dan Live Photo</span></div><div class="result-workspace result-workspace-final"><section class="result-preview-column result-preview-column-final"><div class="result-preview-stage result-preview-stage-split"><section class="result-media-pane result-photo-pane"><div class="result-media-pane-inner"><img id="resultFrameImage" alt="Hasil foto final dengan teks dalam frame"></div><div class="result-media-caption">HASIL FOTO DALAM FRAME</div><div class="result-render-status notice" id="resultRenderStatus" hidden></div></section><section class="result-media-pane result-live-pane"><div class="result-media-pane-inner result-live-stage"><video id="resultLiveVideo" autoplay muted loop playsinline preload="auto" aria-label="Live Photo dalam frame" disablepictureinpicture disableremoteplayback hidden></video><img id="resultLivePlaceholder" class="result-live-placeholder" alt="" aria-hidden="true" hidden><button type="button" class="result-live-retry" id="resultLiveRetry" hidden>▶ Putar Ulang Live Photo</button></div><div class="result-media-caption">LIVE PHOTO DALAM FRAME</div><div id="resultLiveStatus" class="result-live-status" aria-live="off" hidden></div></section></div></section><section class="result-files-column result-files-column-final"><section class="drive-qr-card" id="driveQrCard"><div class="drive-qr-copy"><b>SCAN QR CODE UNTUK HASIL DIGITAL</b><p id="driveQrStatus">Menyiapkan folder Google Drive dan QR Code sesi…</p><a id="driveQrOpen" class="text-link" hidden target="_blank" rel="noreferrer">Buka folder Google Drive</a></div><img id="driveQrImage" class="drive-qr-image" alt="QR Code folder Google Drive sesi" hidden></section><div class="result-share-controls" data-contact-sharing="${settings.showResultContactSharing===false?'hidden':'shown'}"><div class="form-grid"><div class="field"><label>Nomor WhatsApp pelanggan</label><input id="customerWhatsApp" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="tel"></div><div class="field"><label>Email pelanggan</label><input id="customerEmail" placeholder="nama@email.com" type="email"></div></div><div class="actions wrap"><button class="btn whatsapp-share" id="shareWhatsApp">Kirim WhatsApp Otomatis</button><button class="btn secondary" id="shareEmail">Share via Email</button><button class="btn secondary" id="printSession">Cetak Hasil</button></div><label class="field-help" style="display:flex;align-items:flex-start;gap:9px;margin-top:12px"><input id="whatsappConsent" type="checkbox" style="margin-top:3px"> Pelanggan menyetujui menerima tautan hasil sesi ini melalui WhatsApp.</label><div class="notice" id="shareNotice">Hasil sesi akan dikirim otomatis setelah seluruh file selesai diunggah ke Google Drive. Pastikan pelanggan menyetujui penerimaan pesan WhatsApp.</div></div></section></div><div class="result-return-bar"><div>Kembali ke Dashboard dalam <b id="resultReturnCountdown">${Math.max(5,Number(settings.resultReturnSeconds)||30)}</b> detik</div><button class="btn" id="resultFinishNow">SELESAI</button></div></div>`;
    // Slide 4 parks captureGrid in a DocumentFragment. The controls inside it are
    // invisible to document.querySelector until slide 5 moves finishedResult to root.
    // Do that BEFORE binding print/share buttons (previously a null onclick exception).
