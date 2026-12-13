@@ -437,6 +437,7 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
   'Diagnostik Koneksi Fonnte':'sharing',
   'Pengaturan Kamera':'camera',
   'Teks Foto Cetak':'storage',
+  'Tampilan Berbagi pada Hasil Akhir':'storage',
   'PIN Menu Pengaturan':'storage',
   'PIN Galeri Operator':'storage',
   'Auto Run Windows':'storage',
