@@ -385,7 +385,11 @@ async function api(path,options={}){
  const headers={Accept:'application/json',...(options.headers||{})};
  if(options.body!==undefined&&options.body!==null&&!Object.keys(headers).some(k=>k.toLowerCase()==='content-type'))headers['Content-Type']='text/plain;charset=UTF-8';
  const controller=typeof AbortController!=='undefined'?new AbortController():null;
- const timer=controller?setTimeout(()=>controller.abort(),20000):null;
+ // A native device-open can stall while HTTP /health still responds. Do not
+ // let that operation silently consume the general 20-second UI timeout.
+ const cameraLifecycleRequest=/^\/api\/(camera\/(open|close)|canon\/open)$/.test(path);
+ const timeoutMs=cameraLifecycleRequest?12000:/^\/api\/status$/.test(path)?6000:20000;
+ const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
  try{
   const r=await fetch(`http://127.0.0.1:8765${path}`,{...options,headers,signal:controller?controller.signal:options.signal});
   let d;try{d=await r.json();}catch{throw new Error(`Backend membalas HTTP ${r.status}`);}
@@ -394,7 +398,15 @@ async function api(path,options={}){
  }catch(e){
   const elapsed=Date.now()-started,kind=e?.name==='AbortError'?'timeout':e instanceof TypeError?'connection':'request';
   try{window.kaca?.reportRendererError?.({level:'api-failure',message:`${method} ${path.split('?')[0]} ${kind} elapsed_ms=${elapsed} message=${e.message}`});}catch{}
-  if(e.name==='AbortError')throw new Error('Backend tidak merespons dalam 20 detik. Periksa status backend kamera.');
+  if(e.name==='AbortError'){
+   if(cameraLifecycleRequest){
+    // The safety-aware Electron watchdog will only restart an idle backend
+    // after checking session and print-queue state.
+    void window.kaca?.selfHealCheck?.().catch(()=>{});
+    throw new Error('Driver kamera tidak menyelesaikan operasi dalam '+Math.round(timeoutMs/1000)+' detik. Pemeriksaan pemulihan layanan dijalankan; jangan membuka kamera berulang kali.');
+   }
+   throw new Error('Backend tidak merespons dalam '+Math.round(timeoutMs/1000)+' detik. Periksa diagnostik layanan kamera.');
+  }
   if(e instanceof TypeError)throw new Error('Tidak dapat terhubung ke backend lokal (127.0.0.1:8765). Backend mungkin berhenti atau koneksi lokal diblokir.');
   throw e;
  }finally{
