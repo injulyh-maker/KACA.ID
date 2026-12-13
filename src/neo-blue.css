@@ -1812,3 +1812,13 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 }
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions span{min-width:48px;text-align:center;font-weight:700}
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup small{display:block;margin-top:7px;color:#60718e;font-size:10px;line-height:1.4}
+
+/* Photo editor: two-finger pinch zoom and single-finger pan are handled by
+   renderer Pointer Events, not by Electron page zoom or touch scrolling. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #neoModernSlotTargets{
+  touch-action:none!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  overscroll-behavior:contain!important;
+}
