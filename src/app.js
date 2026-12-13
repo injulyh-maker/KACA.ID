@@ -1909,28 +1909,33 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
         showSlotZoom();
         void drawFilterReview();
       };
-      // Keep photo pan independent of moving text. Only pointer movement moves
-      // the selected image; a simple tap still selects its slot.
-      let startPan=null;
+      // Listen to the WINDOW while dragging. The preview re-creates HTML
+      // hotspots after each frame, so listeners on a removed cell would lose
+      // pointer capture and stop panning midway through the first move.
       cell.addEventListener('pointerdown',event=>{
        if(movingTextFromHotspot||event.button!==0)return;
-       startPan={x:event.clientX,y:event.clientY,transform:{...transformForSlot(logicalSlot)},moved:false};
-       cell.setPointerCapture?.(event.pointerId);
-      });
-      cell.addEventListener('pointermove',event=>{
-       if(!startPan||movingTextFromHotspot)return;
+       const initial={x:event.clientX,y:event.clientY,transform:{...transformForSlot(logicalSlot)},moved:false};
        const rect=cell.getBoundingClientRect();
-       const dx=(event.clientX-startPan.x)/Math.max(1,rect.width);
-       const dy=(event.clientY-startPan.y)/Math.max(1,rect.height);
-       if(Math.abs(dx)+Math.abs(dy)<.012&&!startPan.moved)return;
-       startPan.moved=true;
-       activeSlotIndex=logicalSlot;
-       storeSlotTransform(logicalSlot,{offsetX:startPan.transform.offsetX+dx,offsetY:startPan.transform.offsetY+dy});
-       void drawFilterReview();
+       const movePhoto=ev=>{
+        if(movingTextFromHotspot)return;
+        const dx=(ev.clientX-initial.x)/Math.max(1,rect.width);
+        const dy=(ev.clientY-initial.y)/Math.max(1,rect.height);
+        if(Math.abs(dx)+Math.abs(dy)<.012&&!initial.moved)return;
+        initial.moved=true;
+        activeSlotIndex=logicalSlot;
+        storeSlotTransform(logicalSlot,{offsetX:initial.transform.offsetX+dx,offsetY:initial.transform.offsetY+dy});
+        void drawFilterReview();
+       };
+       const stopPhoto=()=>{
+        window.removeEventListener('pointermove',movePhoto);
+        window.removeEventListener('pointerup',stopPhoto);
+        window.removeEventListener('pointercancel',stopPhoto);
+        if(initial.moved){showSlotZoom();scheduleBackgroundRender();}
+       };
+       window.addEventListener('pointermove',movePhoto);
+       window.addEventListener('pointerup',stopPhoto,{once:true});
+       window.addEventListener('pointercancel',stopPhoto,{once:true});
       });
-      const finishPan=()=>{if(startPan?.moved)scheduleBackgroundRender();startPan=null;};
-      cell.addEventListener('pointerup',finishPan);
-      cell.addEventListener('pointercancel',finishPan);
       layer.appendChild(cell);
     });
   };
