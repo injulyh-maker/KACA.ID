@@ -26,6 +26,9 @@ assert "kept_indices[min(len(kept_indices)-1" in backend
 assert "[LIVE_SOURCE_FROZEN_FRAMES]" in backend
 assert "raw_camera_frames" in backend
 assert "raw_camera_fps" in backend
+assert "live_photo_diagnostics?.raw_camera_fps" in app
+assert "const startedAt=performance.now()" in app
+assert "if(settings.livePhotoEnabled&&!statusBusy)" in app
 assert "source_count" in backend and "target_index=min(source_count-1" in backend
 assert "'Tampilan Berbagi pada Hasil Akhir':'storage'" in app
 print('PASS: Live Photo frame continuity, measured camera FPS, full-duration composition and General tab sharing')
