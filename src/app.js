@@ -2015,22 +2015,6 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
-  if(frameImg&&frameImg.naturalWidth>0&&frameImg.naturalHeight>0){
-   const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight);
-   const fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;
-   // Exclude interior photo openings from the overlay while keeping all original
-   // decorative artwork, margins, text, and window borders on top.
-   ctx.save();ctx.beginPath();ctx.rect(0,0,baseW,baseH);
-   renderSlots.forEach(slot=>{
-    const x=slot.x*baseW,y=slot.y*baseH,w=slot.w*baseW,h=slot.h*baseH;
-    if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return;
-    const inset=Math.max(1,Math.min(w,h)*.012);
-    ctx.rect(x+inset,y+inset,Math.max(1,w-2*inset),Math.max(1,h-2*inset));
-   });
-   ctx.clip('evenodd');
-   ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);
-   ctx.restore();
-  }
   // The frame is locked and the hot areas behind it are transparent.
   // Draw only a small inset selection affordance inside the active PHOTO,
   // never an HTML box or selection layer in front of decorative artwork.
@@ -2053,6 +2037,50 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      ctx.restore();
     }
    }
+  }
+  // Final paint pass: the original PNG decoration always goes on TOP.
+  // A transparent PNG can be drawn unmodified; masking every slot would
+  // otherwise erase decorative artwork inside its transparent openings.
+  // Opaque imported templates use the configured slot rectangles as cutouts.
+  if(frameImg&&frameImg.naturalWidth>0&&frameImg.naturalHeight>0){
+   const frameScaleToCanvas=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight);
+   const fw=frameImg.naturalWidth*frameScaleToCanvas,fh=frameImg.naturalHeight*frameScaleToCanvas;
+   let hasOpaquePhotoWindows=false;
+   try{
+    const probe=document.createElement('canvas');
+    probe.width=baseW;probe.height=baseH;
+    const pc=probe.getContext('2d',{willReadFrequently:true});
+    pc.clearRect(0,0,baseW,baseH);
+    pc.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);
+    const valid=renderSlots.filter(v=>v.w>0&&v.h>0);
+    if(valid.length){
+     let opaque=0;
+     valid.forEach(v=>{
+      const px=Math.max(0,Math.min(baseW-1,Math.floor((v.x+v.w*.5)*baseW)));
+      const py=Math.max(0,Math.min(baseH-1,Math.floor((v.y+v.h*.5)*baseH)));
+      if(pc.getImageData(px,py,1,1).data[3]>220)opaque++;
+     });
+     hasOpaquePhotoWindows=opaque>0;
+    }
+   }catch(err){
+    console.warn('[KACA_FRAME_ALPHA_PROBE]',err);
+    hasOpaquePhotoWindows=true;
+   }
+   ctx.save();
+   if(hasOpaquePhotoWindows){
+    ctx.beginPath();ctx.rect(0,0,baseW,baseH);
+    renderSlots.forEach(v=>{
+     const x=v.x*baseW,y=v.y*baseH,w=v.w*baseW,h=v.h*baseH;
+     if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return;
+     // Preserve a substantial inner border of the frame, rather than carving
+     // away trim that makes photos appear in front of the decoration.
+     const inset=Math.max(3,Math.min(w,h)*.025);
+     ctx.rect(x+inset,y+inset,Math.max(1,w-2*inset),Math.max(1,h-2*inset));
+    });
+    ctx.clip('evenodd');
+   }
+   ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);
+   ctx.restore();
   }
   if(settings.customerPrintTextEnabled===true && printText.text){
    ctx.save();const fonts={sans:'Arial, sans-serif',serif:'Georgia, serif',mono:'Consolas, monospace',script:'italic Georgia, serif'};
