@@ -106,8 +106,8 @@ assert(app.includes("picker.dataset.photoListKey===photoListKey"), 'Avoid cancel
 assert(app.includes('const fitFilterPreviewCanvas=()=>'), 'Preview frame must scale to available panel dimensions');
 assert(app.includes("c.style.setProperty('width',displayW+'px','important')"), 'Canvas width must be bounded independently of intrinsic dimensions');
 assert(app.includes("c.style.setProperty('height',displayH+'px','important')"), 'Canvas height must be bounded independently of intrinsic dimensions');
-assert(app.includes('paintLockedFrameOverlay();'), 'Decorative frame should be drawn after photo slots and selection marker');
-assert(app.includes("ctx.clip('evenodd');paintFrame();ctx.restore();"), 'Decorative overlay must not cover photo openings');
+assert(app.includes('hasOpaquePhotoWindows=opaque>0'), 'Frame alpha handling must remain active');
+assert(app.includes("ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh)"), 'Original frame must be drawn after photo slots');
 assert(!app.includes('neo-slot-live-photo'), 'No separate HTML photo layer may cover the canvas');
 // The user can click behind the visually locked frame, without blue selection
 // markup bleeding into the printed preview or covering the wedding frame.
@@ -127,4 +127,15 @@ assert(neoLocked.includes('z-index:2!important;'), 'Canvas must remain visually 
 assert(neoLocked.includes('z-index:1!important;'), 'Hit map must remain below canvas');
 assert(neoLocked.includes('pointer-events:auto!important;'), 'Individual slot buttons must accept pointer events');
 assert(neoLocked.includes('content:none!important;'), 'No slot label may cover the frame');
+assert(app.includes('const slotTransforms={}'), 'Zoom must keep independent slot state');
+assert(app.includes("data-zoom-in"), 'Photo zoom popup must have zoom in');
+assert(app.includes("data-zoom-out"), 'Photo zoom popup must have zoom out');
+assert(app.includes("data-zoom-reset"), 'Photo zoom popup must reset to 100%');
+assert(app.includes("const transform=transformForSlot(v.photoIndex)"), 'Preview must apply per-slot zoom');
+assert(app.includes('slot_transforms:Object.fromEntries'), 'Render payload must transmit slot zoom');
+assert(server.includes("slot_transforms=session.get('slot_transforms') or {}"), 'Print backend must read saved slot zoom');
+assert(server.includes("current.get('slot_transforms')==snapshot.get('slot_transforms')"), 'Render cache must detect zoom changes');
+assert(server.includes("active_session['slot_transforms']=data['slot_transforms']"), 'Final session must save slot zoom');
+assert(app.includes('window.addEventListener(\'pointermove\',movePhoto)'), 'Pan must survive preview redraw');
+assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
