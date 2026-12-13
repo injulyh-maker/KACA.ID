@@ -103,4 +103,10 @@ assert(app.includes('markPreviewTextDirty=markDirty'), 'Dragging print text stil
 assert(app.includes("cell.className='neo-modern-slot-target'"), 'Each slot must be clickable');
 assert(app.includes("selectedNumbers[at]=Number(n)"), 'Selected photo must update only the active logical slot');
 assert(app.includes("picker.dataset.photoListKey===photoListKey"), 'Avoid cancelling pending thumbnails on redraw');
+assert(app.includes('const fitFilterPreviewCanvas=()=>'), 'Preview frame must scale to available panel dimensions');
+assert(app.includes("c.style.setProperty('width',displayW+'px','important')"), 'Canvas width must be bounded independently of intrinsic dimensions');
+assert(app.includes("c.style.setProperty('height',displayH+'px','important')"), 'Canvas height must be bounded independently of intrinsic dimensions');
+assert(app.includes('paintLockedFrameOverlay();'), 'Decorative frame should be drawn after photo slots and selection marker');
+assert(app.includes("ctx.clip('evenodd');paintFrame();ctx.restore();"), 'Decorative overlay must not cover photo openings');
+assert(!app.includes('neo-slot-live-photo'), 'No separate HTML photo layer may cover the canvas');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
