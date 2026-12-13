@@ -1320,9 +1320,14 @@ const hideFlowSlideLoading=()=>{const loader=$('#flowSlideLoading');if(loader)lo
 const setFlowStep=(n)=>{flowStep=n;root.dataset.flowStep=String(n);showFlowSlideLoading(n);const names={1:['Pilih Metode Transaksi','Pilih Voucher atau QRIS untuk melanjutkan sesi.'],2:['Pilih Frame','Pilih desain frame yang akan digunakan untuk hasil foto.'],3:['Sesi Pemotretan','Ikuti hitung mundur untuk mengambil foto.'],4:['Pilih Filter','Periksa foto dan tentukan tampilan hasil akhir.'],5:['Hasil Sesi','Semua hasil sesi siap dicetak dan dibagikan.']};$('#flowTitle').textContent=names[n][0];$('#flowSubtitle').textContent=names[n][1];root.querySelectorAll('[data-step-label]').forEach(el=>{const k=Number(el.dataset.stepLabel);el.classList.toggle('active',k===n);el.classList.toggle('done',k<n);});$cap('#flowStart').hidden=true;$('#flowFrameNext').hidden=n!==2;$cap('#flowCaptureStart').hidden=true;$('#flowFilterNext').hidden=n!==4;take.hidden=n!==3||!session;$('#flowTransactionPanel').hidden=n!==1;$('#flowFramePanel').hidden=n!==2;$('#flowFilterPanel').hidden=n!==4;if(n===3){if(captureGrid.parentElement!==root)root.appendChild(captureGrid);captureGrid.hidden=false;}else{if(captureGrid.parentElement!==captureGridParking)captureGridParking.appendChild(captureGrid);captureGrid.hidden=true;}$('#flowActions').hidden=n===1||n===3||n===4||n===5;if(n===5){const result=$cap('#finishedResult');if(result&&result.parentElement!==root)root.appendChild(result);}if(n===4){
   // Fixed-count sessions normally prefill each slot in photo order. Modern adds
   // manual slot replacement without discarding this existing assignment.
-  if(settings.kacaUiTheme==='modern'&&!selectionMode&&photos.length){
-   selectedNumbers=Array.from({length:target()},(_,i)=>photos[i]?.number??null);
-   activeSlotIndex=0;selectionMode=true;
+  if(settings.kacaUiTheme==='modern'&&photos.length){
+   // Original behavior: immediately show session photos in their frame slots,
+   // including timed sessions. Clicking a slot later changes only that slot.
+   if(!selectionMode)selectionMode=true;
+   if(!selectedNumbers.some(n=>Number.isInteger(Number(n))&&Number(n)>0)){
+    selectedNumbers=Array.from({length:target()},(_,i)=>photos[i]?.number??null);
+    activeSlotIndex=0;
+   }
   }
   renderFilterChoices();drawFilterReview();scheduleBackgroundRender();
  }};
