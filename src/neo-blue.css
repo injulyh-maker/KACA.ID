@@ -1758,3 +1758,36 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   outline-offset:-5px!important;
   box-shadow:none!important;
 }
+
+/* Locked frame / click-through slots, 2026-12-13.
+   The actual composite canvas must remain visually above the per-slot hit map.
+   pointer-events:none lets clicks reach transparent buttons behind the frame.
+   Slot selection is shown in the photo panel, never over the frame artwork. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-frame {
+  position:relative!important;
+  isolation:isolate!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPreviewCanvas {
+  position:relative!important;
+  z-index:2!important;
+  pointer-events:none!important;
+  cursor:default!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-targets {
+  z-index:1!important;
+  pointer-events:none!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target.active,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target:is(:hover,:focus-visible) {
+  z-index:auto!important;
+  border:0!important;
+  outline:none!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  pointer-events:auto!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target.active::before {
+  content:none!important;
+  display:none!important;
+}
