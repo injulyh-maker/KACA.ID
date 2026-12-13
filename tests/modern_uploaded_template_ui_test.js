@@ -90,4 +90,14 @@ assert(app.includes('setTimeout(()=>done(null),6000)'), 'Unresponsive local imag
 assert(app.includes("candidate?.complete&&candidate.naturalWidth>0"), 'Reuse the predecoded selected frame image');
 assert(app.includes('thumb?.complete&&thumb.naturalWidth>0'), 'Frame thumbnail can rescue customer preview');
 assert(css.includes('.neo-photo-action-row'), 'Real Retake and Continue controls must remain visible beneath photo list');
+// Customer build.502 screenshot: every image black / broken. Keep the already
+// captured media in memory and allow the Electron file origin to decode media.
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(backend.includes("if origin == 'null'"), 'Electron media origin must be CORS-authorized');
+assert(backend.includes("self.send_header('Access-Control-Allow-Private-Network', 'true')"), 'Local media PNA must work on Chromium');
+assert(app.includes('const capturedPhotoCache=new Map()'), 'Captured photos need an in-memory cache');
+assert(app.includes('void rememberCapturedPhoto(r.photo)'), 'Every successful shutter should immediately preserve photo media');
+assert(app.includes('capturedPhotoCache.get(Number(photo.number))?.img'), 'Composed frame should draw preserved actual shot image');
+assert(app.includes("src=\"\${settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(p.number))?.url||p.url)"), 'Modern photo list should use real capture URL/cache');
+assert(app.includes('Slot \${activeSlotIndex+1} terpilih — pilih foto di bawah</strong></div>'), 'Modern current slot number must be interpolated');
 console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
