@@ -2035,13 +2035,9 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    });
    ctx.clip('evenodd');paintFrame();ctx.restore();
   };
-  if(selectionMode){const v=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);if(v){
-    ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
-    ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
-    ctx.fillStyle='#075c9d';ctx.fillRect(v.x*baseW+3,v.y*baseH+3,Math.min(148,v.w*baseW-6),34);
-    ctx.font='bold 20px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
-    ctx.fillText('SLOT '+(activeSlotIndex+1),v.x*baseW+10,v.y*baseH+26);ctx.restore();
-  }}
+  // Frame is visually locked: no blue selection box or labels are painted
+  // over the wedding frame. The active slot is indicated in the photo panel.
+  // Transparent hotspot buttons continue to select each logical slot.
   paintLockedFrameOverlay();
   if(settings.customerPrintTextEnabled===true && printText.text){
    ctx.save();const fonts={sans:'Arial, sans-serif',serif:'Georgia, serif',mono:'Consolas, monospace',script:'italic Georgia, serif'};
