@@ -111,8 +111,12 @@ assert(app.includes("ctx.clip('evenodd');paintFrame();ctx.restore();"), 'Decorat
 assert(!app.includes('neo-slot-live-photo'), 'No separate HTML photo layer may cover the canvas');
 // The user can click behind the visually locked frame, without blue selection
 // markup bleeding into the printed preview or covering the wedding frame.
-assert(!app.includes("ctx.fillText('SLOT '+(activeSlotIndex+1)"), 'No canvas slot label may cover the frame');
-assert(!app.includes("ctx.strokeRect(v.x*baseW+2"), 'No oversized canvas slot outline');
+assert(app.includes("ctx.fillText('SLOT '+(activeSlotIndex+1)"), 'Selected slot must show a visible inset label');
+assert(app.includes("ctx.strokeRect(sx+inset,sy+inset,sw-2*inset,sh-2*inset)"), 'Selected slot indicator must stay inside photo bounds');
+assert(!app.includes('if(opaqueFrame)paintFrame()'), 'Opaque frame must not be painted behind photos');
+const photoDraw=app.indexOf('ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)');
+const overlayDraw=app.indexOf('ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh)');
+assert(photoDraw>0 && overlayDraw>photoDraw, 'Frame decorations must be painted after all slot photos');
 const neoLocked=modernCss.slice(modernCss.indexOf('/* Locked frame / click-through slots, 2026-12-13. */'));
 assert(neoLocked.includes('pointer-events:none!important;'), 'Canvas must pass through pointer events');
 assert(neoLocked.includes('z-index:2!important;'), 'Canvas must remain visually above clickable slots');
