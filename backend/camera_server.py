@@ -3413,6 +3413,15 @@ def close_camera():
     # Wait briefly for a pending DirectShow read before releasing the handle.
     if thread and thread.is_alive() and thread is not threading.current_thread():
         thread.join(timeout=1.5)
+        if thread.is_alive():
+            # Native DirectShow / MSMF read can hang indefinitely. Releasing a
+            # VideoCapture that another thread is still reading may crash the
+            # entire Python service. Keep ownership unchanged and report the
+            # condition to the Electron watchdog; idle recovery can restart the
+            # isolated backend process without corrupting a session.
+            camera_operation_diagnostics['last_error'] = 'camera_reader_stuck_during_close'
+            print('[CAMERA_CLOSE_DEFERRED] Native reader still busy; preserving handle for safe process recovery.', flush=True)
+            return False
     with capture_lock:
         old = cap
         cap = None
