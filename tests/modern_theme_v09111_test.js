@@ -6,7 +6,7 @@ const app=read('src/app.js');
 const html=read('src/index.html');
 const css=read('src/neo-blue.css');
 const pkg=require('../package.json');
-assert.strictEqual(pkg.version,'0.9.111','The source version must be v0.9.111');
+assert.strictEqual(pkg.version,'0.9.112','The source version must be v0.9.112');
 assert(html.includes('<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="neo-blue.css">'));
 assert(html.includes('<body class="kaca-booting">'),'Original Default theme must remain the startup selection');
 assert(!html.includes('<body class="kaca-booting kaca-neo-blue">'));
