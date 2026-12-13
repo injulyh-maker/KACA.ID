@@ -1782,12 +1782,26 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     layer.style.left=left+'px';layer.style.top=top+'px';
     layer.style.width=canvasRect.width+'px';layer.style.height=canvasRect.height+'px';
     layer.replaceChildren();
+    // Use the original chosen frame as the backdrop; HTML slot photos remain
+    // above any opaque black/white placeholder areas in imported templates.
+    const chosenBackdrop=cachedChosenFrameObjectUrl||((settings.frameId)?'http://127.0.0.1:8765/api/frames/'+encodeURIComponent(settings.frameId)+'.png':'');
+    if(chosenBackdrop){
+      const backdrop=document.createElement('img');
+      backdrop.className='neo-slot-frame-backdrop';
+      backdrop.src=chosenBackdrop;
+      backdrop.alt='';
+      backdrop.draggable=false;
+      backdrop.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:0;';
+      backdrop.onerror=()=>console.warn('[KACA_FRAME_BACKDROP_ERROR]',settings.frameId);
+      layer.appendChild(backdrop);
+    }
     rects.forEach((rect,visualIndex)=>{
       if(![rect.x,rect.y,rect.w,rect.h].every(Number.isFinite)||rect.w<=0||rect.h<=0)return;
       const logicalSlot=Math.max(0,Math.min(target()-1,Number.isInteger(rect.photoIndex)?rect.photoIndex:visualIndex));
       const cell=document.createElement('button');
       cell.type='button';
       cell.className='neo-modern-slot-target'+(logicalSlot===activeSlotIndex?' active':'');
+      cell.style.zIndex='1';
       cell.dataset.slotIndex=String(logicalSlot);
       cell.dataset.slotNumber=String(logicalSlot+1);
       cell.dataset.visualCell=String(visualIndex);
