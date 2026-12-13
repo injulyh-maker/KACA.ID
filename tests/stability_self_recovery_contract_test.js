@@ -37,4 +37,5 @@ assert(backend.includes('[CAMERA_CLOSE_DEFERRED]'), 'Unsafe release of blocked n
 assert(app.includes('captureCameraCheckedAt'), 'Recent verified camera must be reused between frame and session');
 assert(app.includes('if(!captureCameraReady||Date.now()-captureCameraCheckedAt>5000)'), 'Start should avoid unnecessary second camera open');
 assert(app.includes('void window.kaca?.selfHealCheck?.()'), 'Camera-open timeout must notify safety-aware watchdog');
+assert(app.includes("img.removeAttribute('src');streamAttached=false"), 'Dashboard must release MJPEG stream on navigation');
 console.log('KACA STABILITY SELF-RECOVERY CONTRACT PASS');
