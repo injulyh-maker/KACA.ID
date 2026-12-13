@@ -230,7 +230,14 @@ async function initDashboardPreview(){
    }finally{restoring=false;}
  };
  const timer=setInterval(()=>{void update();},7000);
- window.kacaCameraWatchStop=()=>{stopped=true;clearInterval(timer);if(window.kacaCameraWatchStop)window.kacaCameraWatchStop=null;};
+ window.kacaCameraWatchStop=()=>{
+   stopped=true;clearInterval(timer);
+   // A stopped polling timer is not enough: the MJPEG <img> can keep a
+   // long-lived HTTP worker open after the dashboard is no longer visible.
+   // Explicitly release this stream before opening the capture-session stream.
+   try{img.onload=null;img.onerror=null;img.removeAttribute('src');streamAttached=false;}catch{}
+   if(window.kacaCameraWatchStop)window.kacaCameraWatchStop=null;
+ };
  await update();
 }
 function applyUiDesignerTheme(){
