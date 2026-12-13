@@ -1791,3 +1791,24 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   content:none!important;
   display:none!important;
 }
+
+/* Per-slot interactive zoom editor: anchored to the preview column, not to
+   the canvas, so it remains accessible in a narrow booth screen. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-column{position:relative!important}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup{
+ position:absolute;z-index:80;bottom:35px;left:50%;transform:translateX(-50%);
+ width:min(94%,350px);padding:12px 14px;border-radius:15px;
+ background:rgba(255,255,255,.97);border:1px solid #c9d9f2;
+ box-shadow:0 12px 35px #143e7f44;color:#112853;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup[hidden]{display:none!important}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head{margin-bottom:9px}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions button,
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head button{
+ min-height:35px;padding:5px 12px;border:1px solid #d0def6;border-radius:9px;
+ background:#ebf3ff;color:#173c80;cursor:pointer;font-weight:750;font-size:16px;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions span{min-width:48px;text-align:center;font-weight:700}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup small{display:block;margin-top:7px;color:#60718e;font-size:10px;line-height:1.4}
