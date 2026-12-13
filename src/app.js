@@ -1798,6 +1798,24 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
       cell.setAttribute('aria-label','Pilih slot foto '+(logicalSlot+1));
       cell.setAttribute('aria-pressed',String(logicalSlot===activeSlotIndex));
       cell.title='Pilih Slot '+(logicalSlot+1)+' lalu tekan foto hasil sesi';
+      // Render the captured photo in a real HTML image independently of canvas.
+      // This guarantees the selected frame shows each photo even when the
+      // asynchronous composite canvas fails or the frame overlay is opaque.
+      const assignedNumber=selectionMode?Number(selectedNumbers[logicalSlot]):Number(photos[logicalSlot]?.number);
+      const assignedPhoto=photos.find(p=>Number(p.number)===assignedNumber);
+      if(assignedPhoto){
+        const photoImage=document.createElement('img');
+        photoImage.className='neo-slot-live-photo';
+        const cachedPhoto=capturedPhotoCache.get(assignedNumber);
+        const existingThumb=Array.from(document.querySelectorAll('#filterPhotoPicker img[data-captured-photo-number]')).find(img=>Number(img.dataset.capturedPhotoNumber)===assignedNumber);
+        photoImage.src=cachedPhoto?.url||existingThumb?.currentSrc||existingThumb?.src||assignedPhoto.url||'';
+        photoImage.alt='Foto '+assignedNumber+' pada slot '+(logicalSlot+1);
+        photoImage.draggable=false;
+        photoImage.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;';
+        if(selectedFilter!=='pencil'&&selectedFilter!=='cartoon')photoImage.style.filter=activeFilter().css||'none';
+        photoImage.addEventListener('error',()=>console.warn('[KACA_SLOT_IMAGE_ERROR]',logicalSlot+1,photoImage.src),{once:true});
+        cell.appendChild(photoImage);
+      }
       // Keep draggable print text operational if its anchor overlaps a slot target.
       // A drag started on the existing text is handled by the same printText
       // state; ordinary touches still select the visual photo slot.
@@ -1927,6 +1945,15 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const ctx=canvas.getContext('2d');
   const list=selectionMode?selectedNumbers.map(n=>n?photos.find(p=>Number(p.number)===n)||null:null):photos.slice(0,target());
   const frameUrl=settings.frameId?`http://127.0.0.1:8765/api/frames/${settings.frameId}.png`:'';
+  // Draw the visible clickable slot previews BEFORE waiting for backend frames.
+  // The photo picker already has valid, visible session photo URLs.
+  if(settings.kacaUiTheme==='modern'&&selectionMode&&photos.length){
+    const initialRatio=String(settings.paperSize||'4R').includes('2R')?1/3:(settings.paperSize==='Custom'?(Number(settings.customWidth||4)/Number(settings.customHeight||6)):((settings.orientation||'landscape')==='portrait'?2/3:3/2));
+    if(!canvas.width||canvas.width===300){canvas.width=640;canvas.height=Math.max(1,Math.round(640/initialRatio));}
+    const initialSlots=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length?settings.layoutSlots:Array.from({length:target()},(_,i)=>{const cols=target()>1?2:1,rows=Math.ceil(target()/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows,photo_index:i};});
+    const earlyRects=initialSlots.map((v,i)=>({x:Number(v.x),y:Number(v.y),w:Number(v.w),h:Number(v.h),photoIndex:v.photo_index===null||v.photo_index===undefined||v.photo_index===''?i:Number(v.photo_index)})).filter(v=>[v.x,v.y,v.w,v.h].every(Number.isFinite)&&v.w>0&&v.h>0);
+    if(earlyRects.length){previewSlotRects=earlyRects;syncModernSlotTargets(earlyRects,canvas);}
+  }
   const loadImage=url=>new Promise(resolve=>{
    if(!url){resolve(null);return;}
    const img=new Image();img.crossOrigin='anonymous';let complete=false;
