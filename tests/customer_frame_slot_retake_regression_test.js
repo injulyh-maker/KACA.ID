@@ -88,4 +88,12 @@ assert(app.includes('name="kacaUiTheme" value="modern"'), 'Modern choice missing
 assert(app.includes("settings.kacaUiTheme=document.querySelector("), 'Theme choice must be saved through existing settings');
 assert(app.includes("document.body.classList.toggle('kaca-neo-blue',settings.kacaUiTheme==='modern')"), 'Apply theme only when selected');
 assert(modernCss.includes('body.kaca-neo-blue'), 'Modern visuals must remain scoped to selected theme');
+// The classic canvas is the only preview painter. HTML hotspots are click-only:
+assert(!app.includes('neo-slot-live-photo'), 'Overlay image regression may obscure classic canvas preview');
+assert(!app.includes('neo-slot-frame-backdrop'), 'Opaque frame backdrop regression');
+assert(app.includes("const img=new Image();let complete=false; // Original preview:"), 'Backend image loads must keep the legacy local camera mode');
+assert(app.includes("syncModernSlotTargets(renderSlots,canvas);"), 'Hotspots must map to rendered slot positions');
+assert(app.includes("cell.className='neo-modern-slot-target'"), 'Each slot must be clickable');
+assert(app.includes("selectedNumbers[at]=Number(n)"), 'Selected photo must update only the active logical slot');
+assert(app.includes("picker.dataset.photoListKey===photoListKey"), 'Avoid cancelling pending thumbnails on redraw');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
