@@ -1914,3 +1914,49 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 .kaca-word-keyboard-row button[data-word-key="R"]{
   pointer-events:auto!important;
 }
+
+/* v0.9.116: use the same dark-ink title as "Atur Nuansa Foto". */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="2"] #flowTitle{
+  color:#192650!important;
+  text-shadow:none!important;
+  font:800 clamp(25px,3vw,43px)/1.15 "Segoe UI Variable","Segoe UI",sans-serif!important;
+}
+/* All captured photographs stay accessible: three columns with a vertical
+   scroll area, instead of hiding Foto 4+ beyond a horizontal clipped row. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker:not([hidden]) .filter-photo-picker-list{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  grid-auto-rows:minmax(116px,auto)!important;
+  align-content:start!important;
+  align-items:start!important;
+  gap:10px!important;
+  width:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  scrollbar-width:thin!important;
+  padding:3px 5px 11px 2px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker .filter-photo-chip{
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  height:clamp(122px,18vh,185px)!important;
+  min-height:122px!important;
+  max-height:none!important;
+  flex:initial!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker .filter-photo-chip img{
+  height:calc(100% - 26px)!important;
+  max-height:none!important;
+  width:100%!important;
+  object-fit:cover!important;
+}
+@media(max-width:740px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker:not([hidden]) .filter-photo-picker-list{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
