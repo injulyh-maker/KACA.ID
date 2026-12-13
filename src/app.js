@@ -1779,7 +1779,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     layer.replaceChildren();
     rects.forEach((rect,visualIndex)=>{
       if(![rect.x,rect.y,rect.w,rect.h].every(Number.isFinite)||rect.w<=0||rect.h<=0)return;
-      const logicalSlot=Math.max(0,Math.min(target()-1,rect.photoIndex));
+      const logicalSlot=Math.max(0,Math.min(target()-1,Number.isInteger(rect.photoIndex)?rect.photoIndex:visualIndex));
       const cell=document.createElement('button');
       cell.type='button';
       cell.className='neo-modern-slot-target'+(logicalSlot===activeSlotIndex?' active':'');
@@ -1866,7 +1866,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
        if(index>=0){
          // Multiple decorative frame cells can point to one photo_index.
          // Select the underlying logical photo slot, not its visual cell index.
-         activeSlotIndex=Math.max(0,Math.min(target()-1,previewSlotRects[index].photoIndex));
+         activeSlotIndex=Math.max(0,Math.min(target()-1,Number.isInteger(previewSlotRects[index].photoIndex)?previewSlotRects[index].photoIndex:index));
          drawFilterReview();
          const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(activeSlotIndex+1)+' dipilih. Sekarang sentuh foto untuk mengisi atau menggantinya.';
        }
@@ -1923,7 +1923,8 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const [frameImg,images]=await Promise.all([
    framePromise,
    Promise.all(list.map(async photo=>{if(!photo)return null;const endpoint=(selectedFilter==='pencil'||selectedFilter==='cartoon')?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/${selectedFilter}/${encodeURIComponent(photo.original)}`:`http://127.0.0.1:8765/api/session/${session.id}/preview/${encodeURIComponent(photo.original)}`;const cached=capturedPhotoCache.get(Number(photo.number))?.img;
-     return cached||(await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
+     const visibleThumb=Array.from(document.querySelectorAll('#filterPhotoPicker [data-captured-photo-number]')).find(el=>Number(el.dataset.capturedPhotoNumber)===Number(photo.number));
+     return cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
   const ratio=frameImg?(frameImg.naturalWidth/frameImg.naturalHeight):ratioFallback;
@@ -1933,9 +1934,21 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   const slots=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length?settings.layoutSlots:list.map((_,i)=>{const cols=String(settings.paperSize||'').includes('2R')?1:(list.length>1?2:1),rows=Math.ceil(list.length/cols);return{x:(i%cols)/cols,y:Math.floor(i/cols)/rows,w:1/cols,h:1/rows};});
   const frameScale=frameImg?Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight):1;
   const fitW=frameImg?frameImg.naturalWidth*frameScale:baseW,fitH=frameImg?frameImg.naturalHeight*frameScale:baseH,offX=(baseW-fitW)/2,offY=(baseH-fitH)/2;
-  const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
+  const renderSlots=slots.map((v,i)=>({x:(offX+v.x*fitW)/baseW,y:(offY+v.y*fitH)/baseH,w:v.w*fitW/baseW,h:v.h*fitH/baseH,photoIndex:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i}));
   previewSlotRects=renderSlots;
   syncModernSlotTargets(renderSlots,canvas);
+  // An opaque imported frame can cover all photos when painted last.
+  // Paint opaque frames first; only transparent frame decorations overlay photos.
+  let opaqueFrame=false;
+  if(frameImg){try{
+   const probe=document.createElement('canvas');probe.width=5;probe.height=5;
+   const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(frameImg,0,0,5,5);
+   const rgba=pc.getImageData(0,0,5,5).data;
+   let opaquePixels=0;for(let i=3;i<rgba.length;i+=4)if(rgba[i]>=250)opaquePixels++;
+   opaqueFrame=opaquePixels>=24;
+  }catch(_e){opaqueFrame=false;}}
+  const paintFrame=()=>{if(!frameImg)return;const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight),fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);};
+  if(opaqueFrame)paintFrame();
   for(let i=0;i<renderSlots.length;i++){
    const v=renderSlots[i],im=images[v.photoIndex];if(!im)continue;
    const x=Math.round(v.x*baseW),y=Math.round(v.y*baseH),w=Math.max(1,Math.round(v.w*baseW)),h=Math.max(1,Math.round(v.h*baseH));
@@ -1943,7 +1956,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
    ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();
   }
-  if(frameImg){const scale=Math.min(baseW/frameImg.naturalWidth,baseH/frameImg.naturalHeight),fw=frameImg.naturalWidth*scale,fh=frameImg.naturalHeight*scale;ctx.drawImage(frameImg,(baseW-fw)/2,(baseH-fh)/2,fw,fh);}
+  if(!opaqueFrame)paintFrame();
   if(selectionMode){const v=renderSlots.find(rect=>rect.photoIndex===activeSlotIndex);if(v){
     ctx.save();ctx.strokeStyle='#41c6ff';ctx.lineWidth=Math.max(3,baseW*.006);
     ctx.setLineDash([12,8]);ctx.strokeRect(v.x*baseW+2,v.y*baseH+2,v.w*baseW-4,v.h*baseH-4);ctx.setLineDash([]);
@@ -1995,7 +2008,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    printText={...printText,text,color,font,size};
    return {...printText};
  };
- const buildRenderPayload=()=>({selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map((v,i)=>({...v,photo_index:Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[],filter:selectedFilter,print_text:getFinalPrintText()});
+ const buildRenderPayload=()=>({selected_numbers:(selectionMode?selectedNumbers.filter(Boolean):photos.slice(0,target()).map(p=>Number(p.number))).slice(),frame_slots:target(),frame_id:settings.frameId||null,layout_slots:Array.isArray(settings.layoutSlots)?settings.layoutSlots.map((v,i)=>({...v,photo_index:v.photo_index!==null&&v.photo_index!==undefined&&v.photo_index!==''&&Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i})):[],drive_qr_enabled:settings.driveQrEnabled===true,drive_qr_layout:settings.driveQrLayouts?.[settings.frameId]||settings.driveQrLayout||{x:.78,y:.78,w:.16,h:.16},drive_qr_positions:settings.driveQrPositions?.[settings.frameId]||[],filter:selectedFilter,print_text:getFinalPrintText()});
  const scheduleBackgroundRender=()=>{
   if(backgroundRenderTimer)clearTimeout(backgroundRenderTimer);
   if(!session||flowStep!==4)return;
