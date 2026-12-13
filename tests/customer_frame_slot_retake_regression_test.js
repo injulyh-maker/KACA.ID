@@ -93,6 +93,13 @@ assert(!app.includes('neo-slot-live-photo'), 'Overlay image regression may obscu
 assert(!app.includes('neo-slot-frame-backdrop'), 'Opaque frame backdrop regression');
 assert(app.includes("const img=new Image();let complete=false; // Original preview:"), 'Backend image loads must keep the legacy local camera mode');
 assert(app.includes("syncModernSlotTargets(renderSlots,canvas);"), 'Hotspots must map to rendered slot positions');
+const textScopeEnd=app.indexOf(" }\n  const c=$('#filterPreviewCanvas');");
+const slotTargetsDefinition=app.indexOf('const syncModernSlotTargets=(rects,canvas)=>');
+const pickerDefinition=app.indexOf('const renderPhotoPicker=()=>');
+assert(textScopeEnd>0 && slotTargetsDefinition>textScopeEnd && slotTargetsDefinition<pickerDefinition,
+  'Slot target handler must be declared outside the optional customer text controls scope');
+assert(app.includes('markPreviewTextDirty=markDirty'), 'Dragging print text still must mark the text as changed');
+
 assert(app.includes("cell.className='neo-modern-slot-target'"), 'Each slot must be clickable');
 assert(app.includes("selectedNumbers[at]=Number(n)"), 'Selected photo must update only the active logical slot');
 assert(app.includes("picker.dataset.photoListKey===photoListKey"), 'Avoid cancelling pending thumbnails on redraw');
