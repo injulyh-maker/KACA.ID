@@ -103,4 +103,5 @@ assert(app.includes('Slot \${activeSlotIndex+1} terpilih — pilih foto di bawah
 assert(app.includes('const preserveChosenFrame=async frameId=>'), 'Selected frame must be cached for preview stability');
 assert(app.includes('cachedChosenFrameId===settings.frameId&&cachedChosenFrameImage'), 'Composite should use cached true frame before network');
 assert(app.includes('void preserveChosenFrame(chosenFrameId)'), 'Selected frame preview must be cached when user chooses it');
+assert(html.includes("img-src 'self' file: data: blob:"), 'Electron CSP must permit memory-backed photo and frame image blobs');
 console.log('PASS: uploaded Neo Blue visual reference integrated into Modern only, Default and production handlers preserved');
