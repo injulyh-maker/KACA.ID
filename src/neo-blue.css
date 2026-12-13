@@ -1748,3 +1748,13 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
     min-height:50px!important;
   }
 }
+
+/* Locked decoration remains in the canvas while hit areas stay transparent.
+   Keep the active affordance inside the photo opening, not over the frame rim. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .neo-modern-slot-target.active{
+  border:2px solid transparent!important;
+  background:transparent!important;
+  outline:2px dashed #39b8ff!important;
+  outline-offset:-5px!important;
+  box-shadow:none!important;
+}
