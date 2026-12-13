@@ -2131,6 +2131,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    picker.querySelectorAll('[data-pick-photo]').forEach(btn=>btn.onclick=()=>assignPhotoToSlot(Number(btn.dataset.pickPhoto)));
   }
  };
+ const artisticPreviewCache=new Map();
  const drawFilterReview=async()=>{
   renderPhotoPicker();
   // Surface renderer failures on-screen instead of leaving an unexplained black canvas.
@@ -2189,7 +2190,17 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      const artistic=(selectedFilter==='pencil'||selectedFilter==='cartoon');
      const visibleThumb=Array.from(document.querySelectorAll('#filterPhotoPicker [data-captured-photo-number]')).find(el=>Number(el.dataset.capturedPhotoNumber)===Number(photo.number));
      // Artistic filters need their actual OpenCV pixels, not the original thumbnail.
-     if(artistic)return (await loadImage(endpoint))||cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(photo.url));
+     if(artistic){
+      const cacheKey=[session.id,selectedFilter,photo.number,photo.original].join(':');
+      let pending=artisticPreviewCache.get(cacheKey);
+      if(!pending){
+       pending=loadImage(endpoint);
+       artisticPreviewCache.set(cacheKey,pending);
+      }
+      const filtered=await pending;
+      if(!filtered)artisticPreviewCache.delete(cacheKey);
+      return filtered||cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(photo.url));
+     }
      return cached||(visibleThumb?.complete&&visibleThumb.naturalWidth>0?visibleThumb:null)||(await loadImage(endpoint))||(await loadImage(photo.url))||(await loadImage(`http://127.0.0.1:8765/api/session/${session.id}/original/${encodeURIComponent(photo.original)}`));}))
   ]);
   if(revision!==filterPreviewRevision||!canvas.isConnected)return;
