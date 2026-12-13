@@ -143,11 +143,25 @@ assert(app.includes('gestureDistance(p[0],p[1])/start.distance'), 'Pinch distanc
 assert(app.includes("g.start={mode:'pan'"), 'One-finger pan must continue after pinch');
 assert(app.includes('scheduleBackgroundRender()'), 'Gesture transforms must invalidate the final image');
 const packageMeta=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert(packageMeta.version==='0.9.112','Installer source version must be bumped to 0.9.112');
+assert(packageMeta.version==='0.9.114','Installer source version must be bumped to 0.9.114');
 
 assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
 assert(app.includes('const syncPrintTextDragHandle=canvas=>'), 'Text needs its own drag target outside photo slots');
 assert(app.includes('syncPrintTextDragHandle(canvas);'), 'Text drag handle must be aligned with rendered canvas');
 assert(app.includes("handle.id='kacaPrintTextDragHandle'"), 'Text drag handle must be distinct from slot overlays');
 
+// Release v0.9.114: artistic filters must be read from backend before the
+// original camera thumbnail, and live UI must retain final-print parity.
+assert(app.includes('const artisticPreviewCache=new Map()'), 'Artistic preview cache missing');
+assert(app.includes("if(artistic){"), 'Artistic filters must bypass original photo fast path');
+assert(app.includes('const filtered=await pending'), 'Pencil/cartoon pixels must come from OpenCV filter endpoint');
+assert(app.includes("keypad.addEventListener('pointerup'"), 'Touch keyboard must handle direct N/R touch events');
+assert(app.includes('data-word-key="'), 'Virtual QWERTY keys must retain individual key identity');
+assert(app.includes('id="showResultContactSharing"'), 'General settings must offer result contact toggle');
+assert(app.includes('settings.showResultContactSharing=printPinPanel.querySelector'), 'Result contact visibility must persist');
+assert(app.includes('data-contact-sharing='), 'Final result must expose contact-sharing visibility state');
+const modernResultsCss=modernCss.slice(modernCss.indexOf('/* v0.9.114 — results page:'));
+assert(modernResultsCss.includes('grid-template-columns:repeat(2,minmax(0,1fr))'), 'Still/Live preview panes must have equal widths');
+assert(modernResultsCss.includes('overflow-y:auto!important'), 'Minimized window must scroll QR/share content independently');
+assert(modernResultsCss.includes('[data-contact-sharing="hidden"]'), 'WhatsApp/Email must be selectively hidden without hiding print');
 console.log('PASS: all lightweight cloud-frame thumbnails preloaded, direct frame slot clicks, targeted retake, menu recovery');
