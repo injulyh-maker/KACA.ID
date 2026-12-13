@@ -143,7 +143,7 @@ assert(app.includes('gestureDistance(p[0],p[1])/start.distance'), 'Pinch distanc
 assert(app.includes("g.start={mode:'pan'"), 'One-finger pan must continue after pinch');
 assert(app.includes('scheduleBackgroundRender()'), 'Gesture transforms must invalidate the final image');
 const packageMeta=JSON.parse(fs.readFileSync('package.json','utf8'));
-assert(/^0\.9\.114(?:-build\.\d+)?$/.test(packageMeta.version),'Installer source version must be 0.9.114 or stamped build');
+assert(/^0\.9\.115(?:-build\.\d+)?$/.test(packageMeta.version),'Installer source version must be 0.9.114 or stamped build');
 
 assert(app.includes('window.addEventListener(\'pointermove\',moveText)'), 'Text drag must survive preview redraw');
 assert(app.includes('const syncPrintTextDragHandle=canvas=>'), 'Text needs its own drag target outside photo slots');
