@@ -1776,20 +1776,14 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     modalInput.setSelectionRange(pos,pos);
   };
   keypad.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
-  // Pointerup on the key avoids missed synthetic clicks on compact touch keyboards.
-  const dispatchWordButton=button=>{if(button)applyWordKey(button.dataset.wordKey);};
-  keypad.addEventListener('pointerup',e=>{
-    const button=e.target.closest('[data-word-key]');
-    if(!button||e.pointerType==='mouse')return;
-    e.preventDefault();e.stopPropagation();
-    button.dataset.touchApplied='1';
-    dispatchWordButton(button);
-  });
+  // Use exactly one activation path for keyboard keys. Handling pointerup and
+  // click together could leave touchApplied stale and silently drop a later key.
+  // Native click also covers mouse, touch and accessibility activation.
   keypad.addEventListener('click',e=>{
     const button=e.target.closest('[data-word-key]');
     if(!button)return;
-    if(button.dataset.touchApplied==='1'){delete button.dataset.touchApplied;return;}
-    dispatchWordButton(button);
+    e.preventDefault();
+    applyWordKey(button.dataset.wordKey);
   });
   const showWordModal=()=>{
     modalInput.value=textEntry.value;
