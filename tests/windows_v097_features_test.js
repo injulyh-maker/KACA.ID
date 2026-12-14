@@ -4,7 +4,8 @@ const html=fs.readFileSync('src/index.html','utf8');
 const ui=fs.readFileSync('src/app.js','utf8');
 const backend=fs.readFileSync('backend/camera_server.py','utf8');
 const manifest=require('../package.json');
-assert.strictEqual(manifest.version,'0.9.108');
+assert(/^0\\.9\\.\\d+$/.test(manifest.version), 'KACA.ID release version must match 0.9.x');
+assert(Number(manifest.version.split('.')[2])>=108, 'Windows v0.9.108 features must remain supported');
 for(const label of ['QRIS','Harga','Analisa']){
   assert(html.includes('<span>'+label+'</span>'),label);
 }
