@@ -74,7 +74,7 @@ async function selfHealCheck(force=false){
       (Number.isFinite(Number(camera.last_frame_age_ms)) && camera.last_frame_age_ms!==null && Number(camera.last_frame_age_ms)>12000)
     ));
     const lifecycleStalled=!!(health?.camera_lifecycle_busy && operationAge>14000);
-    const responsive=!!(identityOk&&camera?.ok===true);
+    const responsive=!!(identityOk&&camera&&typeof camera.camera_open==='boolean');
     if(responsive&&!cameraStalled&&!lifecycleStalled){
       selfHealState.failures=0;selfHealState.lastError='';
       selfHealState.lastHealthyAt=Date.now();selfHealState.status='healthy';return {...selfHealState};
