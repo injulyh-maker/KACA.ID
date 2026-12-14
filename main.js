@@ -302,44 +302,45 @@ const PRINT_FONT_CATALOG = Object.freeze({
   awesome:'Awesome',runiga:'Runiga',hugh:'Hugh is Life Personal Use',
   priestacy:'Priestacy'
 });
+
 const printFontFolder=()=>path.join(app.getPath('userData'),'custom-print-fonts');
 const printFontNameKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function listLocalPrintFonts(){
-  const folder=printFontFolder();
-  return Object.entries(PRINT_FONT_CATALOG).flatMap(([id,name])=>{
-    const target=['ttf','otf'].map(ext=>path.join(folder,id+'.'+ext)).find(file=>fs.existsSync(file));
-    if(!target)return [];
-    const data=fs.readFileSync(target);
-    if(data.length<16 || data.length>4*1024*1024)return [];
-    return [{id,name,format:path.extname(target).slice(1),base64:data.toString('base64')}];
-  });
+  // Automatically discover existing user-local files and fonts already installed
+  // on Windows; none of the third-party font binaries ship with the installer.
+  const local=printFontFolder();
+  const windowsFonts=process.platform==='win32'
+    ?path.join(process.env.WINDIR||'C:\\Windows','Fonts'):null;
+  const folders=[local,windowsFonts].filter(folder=>folder&&fs.existsSync(folder));
+  const discovered=new Map();
+  for(const folder of folders){
+    for(const filename of fs.readdirSync(folder)){
+      const ext=path.extname(filename).toLowerCase();
+      if(!['.ttf','.otf'].includes(ext))continue;
+      const key=printFontNameKey(path.basename(filename,ext));
+      for(const [id,name] of Object.entries(PRINT_FONT_CATALOG)){
+        if(discovered.has(id))continue;
+        const aliases=[id,printFontNameKey(name)];
+        if(id==='hugh')aliases.push('hughislifepersonaluseitalic');
+        if(id==='rooster')aliases.push('roosterpersonaluse');
+        if(id==='amsterdam')aliases.push('amsterdamhandwritingregular');
+        if(id==='awesome')aliases.push('awesomeregular');
+        if(id==='runiga')aliases.push('runigaregular');
+        if(!aliases.includes(key))continue;
+        const target=path.join(folder,filename);
+        try{
+          const data=fs.readFileSync(target);
+          if(data.length<16||data.length>4*1024*1024)continue;
+          const signature=data.subarray(0,4).toString('hex');
+          if(!['00010000','4f54544f','74727565'].includes(signature))continue;
+          discovered.set(id,{id,name,format:ext.slice(1),base64:data.toString('base64')});
+        }catch(error){writeAppLog('warn','[FONT_SCAN] '+String(error.message||error));}
+      }
+    }
+  }
+  return [...discovered.values()];
 }
 ipcMain.handle('print-fonts:list',()=>listLocalPrintFonts());
-ipcMain.handle('print-fonts:import',async()=>{
-  const choice=await dialog.showOpenDialog({
-    title:'Impor file font dengan izin penggunaan yang sesuai',
-    filters:[{name:'Font TTF/OTF',extensions:['ttf','otf']}],
-    properties:['openFile','multiSelections']
-  });
-  if(choice.canceled)return {imported:[],fonts:listLocalPrintFonts()};
-  const imported=[];
-  fs.mkdirSync(printFontFolder(),{recursive:true});
-  for(const source of choice.filePaths){
-    const ext=path.extname(source).toLowerCase().slice(1);
-    const name=printFontNameKey(path.basename(source,path.extname(source)));
-    const id=Object.keys(PRINT_FONT_CATALOG).find(key=>printFontNameKey(PRINT_FONT_CATALOG[key])===name);
-    if(!id||!['ttf','otf'].includes(ext))continue;
-    const stat=fs.statSync(source);if(stat.size<16||stat.size>4*1024*1024)continue;
-    const bytes=fs.readFileSync(source);
-    const signature=bytes.subarray(0,4).toString('hex');
-    if(!['00010000','4f54544f','74727565'].includes(signature))continue;
-    const target=path.join(printFontFolder(),id+'.'+ext);
-    for(const other of ['ttf','otf'])if(other!==ext)fs.rmSync(path.join(printFontFolder(),id+'.'+other),{force:true});
-    fs.writeFileSync(target,bytes,{flag:'w',mode:0o600});
-    imported.push(id);
-  }
-  return {imported,fonts:listLocalPrintFonts()};
-});
 
 ipcMain.handle('storage:choose-folder', async () => { const result=await dialog.showOpenDialog({title:'Pilih folder penyimpanan lokal KACA.ID',properties:['openDirectory','createDirectory']}); return result.canceled||!result.filePaths.length?'':result.filePaths[0]; });
 ipcMain.handle('printer:open-properties', async (_event, printerName) => { if(process.platform!=='win32') throw new Error('Dialog properti printer hanya tersedia di Windows.'); const name=String(printerName||'').trim(); if(!name) throw new Error('Pilih printer terlebih dahulu.'); return await new Promise((resolve,reject)=>{ const child=spawn('rundll32.exe',['printui.dll,PrintUIEntry','/e','/n',name],{windowsHide:false,detached:false,stdio:'ignore'}); child.once('error',reject); child.once('exit',(code)=>resolve({ok:code===0,code})); }); });
