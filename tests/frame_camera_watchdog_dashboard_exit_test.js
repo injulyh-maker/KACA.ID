@@ -16,9 +16,10 @@ assert(app.includes("if(!session){\n     window.kacaFrameCameraWatchStop?.();\n 
  'return to dashboard without backend requests before session is created');
 assert(app.includes("if(session)await api('/api/session/cancel'"),
  'cancel endpoint must be invoked only for an actual session');
-assert(app.includes("frameExitButton.id='kacaFrameBackDashboard'"),
- 'frame screen must expose visible exit button');
-assert(app.includes("frameExitButton.onclick=()=>photoExitButton.click();"),
- 'visible button must use safe exit path');
-assert(css.includes(".kaca-frame-back-dashboard{"), 'visible exit button style missing');
-console.log('PASS: camera watcher cleanup and nonblocking dashboard escape on frame page');
+assert(!app.includes("frameExitButton.id='kacaFrameBackDashboard'"),
+ 'do not add a second large return-to-dashboard button');
+assert(app.includes("photoExitButton.classList.add('kaca-operator-session-exit')"),
+ 'restore the original compact operator dashboard control');
+assert(!css.includes(".kaca-frame-back-dashboard{"),
+ 'obsolete oversized dashboard button CSS must be removed');
+console.log('PASS: camera watcher cleanup and original compact dashboard escape on frame page');
