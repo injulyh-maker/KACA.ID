@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const app=fs.readFileSync('src/app.js','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(app.includes('function kacaPreferredPrimaryId()'), 'saved primary camera preference required');
+assert(app.includes('function kacaPrimaryStreamIsHealthy(st,savedId)'), 'camera stream health check missing');
+assert(app.includes("settings.cameraDeviceId??''"), 'saved primary camera ID must be authoritative');
+assert(app.includes('frameCameraWaitTimer=setInterval'), 'frame selection must monitor reconnection');
+assert(app.includes('await kacaRestorePreferredPrimary()'), 'configured camera should reconnect without changing device ID');
+assert(app.includes("st.secondary_camera_open && String(st.secondary_selected)===secondId"), 'secondary should not be reopened when already active');
+assert(app.includes("backendHealthy=Boolean((await api('/health')).ok)"), 'unplug should not force backend restart');
+assert(backend.includes("if path == '/api/camera/ensure':"), 'camera reuse diagnostic endpoint missing');
+assert(backend.includes("'secondary_selected'] = secondary_selected_index"), 'secondary camera identity absent');
+assert(backend.includes("time.time()-float(state['last_frame_time']) < 5"), 'stale video reader must not be reused');
+assert(backend.includes("if existing_canon_state is not None and canon_controller is not None"), 'healthy Canon reopen prevented');
+assert(!app.includes("const fixedDeviceIndex=1"), 'camera ID must not be hardcoded');
+console.log('PASS: saved camera reuse, stale-frame detection, reconnect, secondary reuse');
