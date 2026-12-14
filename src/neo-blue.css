@@ -2008,3 +2008,10 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
     flex-basis:112px!important;width:112px!important;min-width:112px!important;
   }
 }
+
+
+/* v0.9.118: frame selection heading must remain readable on the light backdrop. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="2"] .photo-flow-head h2 {
+  color:#0b1e48!important;
+  text-shadow:none!important;
+}
