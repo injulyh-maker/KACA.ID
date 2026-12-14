@@ -1760,7 +1760,7 @@ def _safe_print_text(value):
     color=str(value.get('color','#ffffff')).lower()
     if not _re.fullmatch(r'#[0-9a-f]{6}',color):color='#ffffff'
     font=str(value.get('font','sans'))
-    if font not in ('sans','serif','mono','script'):font='sans'
+    if font not in ('sans','serif','mono','script','rooster','amsterdam','awesome','runiga','hugh','priestacy'):font='sans'
     def clamp(v,low,high,default):
         try:
             f=float(v)
@@ -1786,7 +1786,15 @@ def _paint_print_text(canvas,raw):
             'serif':['C:/Windows/Fonts/georgia.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf'],
             'mono':['C:/Windows/Fonts/consola.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'],
             'script':['C:/Windows/Fonts/georgiai.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf']
-        }[spec['font']]
+        }.get(spec['font'], [])
+        # User-imported font files are stored outside the application bundle.
+        # The booth operator must provide a license permitting intended use.
+        if spec['font'] in ('rooster','amsterdam','awesome','runiga','hugh','priestacy'):
+            folder=os.environ.get('KACA_CUSTOM_FONT_DIR','')
+            candidates=([os.path.join(folder,spec['font']+ext) for ext in ('.ttf','.otf')]
+                        if folder and os.path.isabs(folder) else [])
+            if not candidates or not any(os.path.isfile(file) for file in candidates):
+                raise ValueError('Font pilihan belum diimpor di komputer booth.')
         size=max(12,round(spec['size']*W))
         font=None
         for file in candidates:
