@@ -1698,8 +1698,16 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      if(notice)notice.textContent='Kamera tersimpan kembali terhubung. Tekan Lanjut.';
    }catch(err){
      captureCameraReady=false;
+     console.warn('[KACA_FRAME_CAMERA_WATCH_FAILED]',{
+       savedCameraId:kacaPreferredPrimaryId(),message:String(err?.message||err)
+     });
      const notice=$('#flowFrameStatus');
-     if(!frameCameraWaitStopped&&mountedFramePanel.isConnected&&notice&&flowStep===2)notice.textContent='Menunggu kamera yang dipilih di Pengaturan tersambung kembali. Frame tetap dapat dipilih.';
+     if(!frameCameraWaitStopped&&mountedFramePanel.isConnected&&notice&&flowStep===2){
+       const message=String(err?.message||err);
+       notice.textContent=/berbeda dari Kamera 1 tersimpan/.test(message)
+         ?message
+         :'Pemeriksaan kamera sementara gagal: '+message+'. Tekan Lanjut untuk memeriksa kembali.';
+     }
    }finally{frameCameraWaitBusy=false;}
  },7000);
  window.kacaFrameCameraWatchStop=stopFrameCameraWait;
