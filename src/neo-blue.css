@@ -2026,5 +2026,4 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 }
 
 /* Space the per-booth font importer without changing the text editor layout. */
-body.kaca-neo-blue #kacaImportPrintFonts{margin-top:7px;max-width:240px}
 body.kaca-neo-blue #kacaFontImportStatus{display:block;margin-top:6px;line-height:1.4}
