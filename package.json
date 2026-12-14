@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.124",
-  "description": "KACA.ID 0.9.124 backend watchdog session-safety fix, original frame exit and smooth dialogs",
+  "version": "0.9.125",
+  "description": "KACA.ID 0.9.125 safe camera reconnection backoff and 0.4-second modal zoom",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
