@@ -1611,7 +1611,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  const frameCameraWaitTimer=setInterval(async()=>{
    // #content is reused across all menus: checking root.isConnected alone
    // kept a new timer alive after EVERY completed customer session.
-   if(frameCameraWaitStopped||!mountedFramePanel?.isConnected||window.kacaCurrentMenu!=='capture'||root!==$('#content'){
+   if(frameCameraWaitStopped||!mountedFramePanel?.isConnected||window.kacaCurrentMenu!=='capture'||root!==$('#content')){
      stopFrameCameraWait();return;
    }
    if(frameCameraWaitBusy||flowStep!==2||session||$('#flowFrameNext')?.disabled)return;
