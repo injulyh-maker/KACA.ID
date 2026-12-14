@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.123",
-  "description": "KACA.ID 0.9.123 camera watchdog cleanup and reliable return to dashboard",
+  "version": "0.9.124",
+  "description": "KACA.ID 0.9.124 backend watchdog session-safety fix, original frame exit and smooth dialogs",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

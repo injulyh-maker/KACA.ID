@@ -62,7 +62,9 @@ async function selfHealCheck(force=false){
     const health=await localJson('/health',2200);
     const identityOk=!!(health?.ok&&health?.opencv&&health?.app_version===app.getVersion()
       &&health?.backend_protocol===3&&health?.pid&&backend?.pid&&health.pid===backend.pid);
-    const frames=identityOk?await localJson('/api/frames',4500):null;
+    // Frame-list rendering can block on storage work after repeated sessions.
+    // The core liveness decision must not depend on that ancillary endpoint.
+    // Inspect only lightweight health and camera status before recovery.
     // A healthy HTTP endpoint does not mean a USB/DirectShow camera is alive.
     // A native VideoCapture.open/read can stall while other HTTP workers answer.
     const camera=identityOk?await localJson('/api/status',1800):null;
@@ -72,7 +74,7 @@ async function selfHealCheck(force=false){
       (Number.isFinite(Number(camera.last_frame_age_ms)) && camera.last_frame_age_ms!==null && Number(camera.last_frame_age_ms)>12000)
     ));
     const lifecycleStalled=!!(health?.camera_lifecycle_busy && operationAge>14000);
-    const responsive=!!(identityOk&&frames?.ok&&Array.isArray(frames.frames)&&camera);
+    const responsive=!!(identityOk&&camera&&typeof camera.camera_open==='boolean');
     if(responsive&&!cameraStalled&&!lifecycleStalled){
       selfHealState.failures=0;selfHealState.lastError='';
       selfHealState.lastHealthyAt=Date.now();selfHealState.status='healthy';return {...selfHealState};
@@ -81,7 +83,7 @@ async function selfHealCheck(force=false){
     selfHealState.lastError=lifecycleStalled
       ?'Pembukaan/penutupan kamera macet '+operationAge+' ms'
       :cameraStalled?'Frame kamera tidak bergerak atau reader berhenti'
-      :identityOk?'Status kamera atau daftar frame backend tidak merespons':'Layanan backend tidak sehat';
+      :identityOk?'Status kamera backend tidak merespons':'Layanan backend tidak sehat';
     writeAppLog('warn','[CAMERA_HEALTH] '+selfHealState.lastError+' failures='+selfHealState.failures);
     selfHealState.status='degraded';
     // Repeated native driver stalls warrant earlier action than slow ancillary endpoints.
@@ -93,7 +95,7 @@ async function selfHealCheck(force=false){
       writeAppLog('warn','[SELF_HEAL] Session state unknown: refusing restart to protect active photos and print queue.');
       return {...selfHealState};
     }
-    if(active.active){selfHealState.status='session-protected';return {...selfHealState};}
+    if(active.session_active===true || active.photo_active===true || active.video_active===true){selfHealState.status='session-protected';return {...selfHealState};}
     // The print queue persists jobs across restart, but a submitting job's
     // Windows spool outcome is uncertain. Do not interrupt that critical window.
     const printState=await localJson('/api/print-queue',2000);
