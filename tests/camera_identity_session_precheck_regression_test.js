@@ -29,4 +29,7 @@ assert(backend.includes("'code':'SESSION_LOCK_BUSY'"),'lock timeout must be repo
 assert(backend.includes("session_start_trace('session_lock_timeout')"),'lock failures must be traceable');
 const liveNormalize=backend.slice(backend.indexOf('def _normalize_live_photo_duration('),backend.indexOf('def stop_shot_live_photo('));
 assert(liveNormalize.includes('source.release()\n        os.replace(tmp, path)'), 'Windows Live Photo must close VideoCapture before replacing MP4');
+assert(backend.includes('[PRIMARY_STREAM_IDLE_CLOSED]'), 'primary stream must close when idle');
+assert(backend.includes('[SECONDARY_STREAM_IDLE_CLOSED]'), 'secondary stream must close when idle');
+assert(backend.includes("if now-last_sent_at < (1.0/stream_fps):"), 'preview encoding must be rate limited');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
