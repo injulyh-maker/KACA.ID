@@ -219,6 +219,18 @@ def _session_preview_thumbnail(session_id, filename):
 active_session = None
 session_lock = threading.RLock()
 
+class BoundedSessionLock:
+    """Avoid hanging session-start HTTP workers behind a previous session cleanup."""
+    def __init__(self, lock, timeout=2.5):
+        self.lock, self.timeout, self.acquired = lock, timeout, False
+    def __enter__(self):
+        self.acquired = self.lock.acquire(timeout=self.timeout)
+        return self.acquired
+    def __exit__(self, exc_type, exc, tb):
+        if self.acquired:
+            self.lock.release()
+
+
 def session_manifest(session_id):
     folder = os.path.join(SESSIONS_DIR, session_id)
     return folder, os.path.join(folder, 'session.json')
@@ -5705,7 +5717,10 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
             frame_error=event_frame_owner_error(data.get('frame_id'),data.get('event_id'),'photo')
             if frame_error: return self.send_json({'ok':False,'error':frame_error},409)
             session_start_trace('waiting_session_lock')
-            with session_lock:
+            with BoundedSessionLock(session_lock, 2.5) as lock_acquired:
+                if not lock_acquired:
+                    session_start_trace('session_lock_timeout')
+                    return self.send_json({'ok':False,'error':'Sesi sebelumnya masih menyelesaikan perekaman atau penyimpanan. Tunggu proses selesai sebelum mencoba lagi. Kamera tidak perlu dipulihkan.','code':'SESSION_LOCK_BUSY','retryable':True},503)
                 session_start_trace('session_lock_acquired')
                 if active_session and active_session.get('status') == 'active':
                     return self.send_json({'ok':False,'error':'Masih ada sesi yang aktif. Selesaikan sesi sebelumnya.'},409)
