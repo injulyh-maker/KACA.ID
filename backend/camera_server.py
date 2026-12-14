@@ -4218,6 +4218,7 @@ class Handler(BaseHTTPRequestHandler):
             with state_lock:
                 result = dict(state)
                 result['secondary_camera_open'] = (secondary_cap is not None and secondary_cap.isOpened()) or canon_secondary_controller is not None
+                result['secondary_selected'] = secondary_selected_index
                 result['active_camera_angle'] = active_camera_angle
                 if state['last_frame_time']:
                     result['last_frame_age_ms'] = round((time.time() - state['last_frame_time']) * 1000)
