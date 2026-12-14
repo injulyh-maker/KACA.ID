@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.121",
-  "description": "KACA.ID 0.9.121 persistent camera reuse, reconnection and non-disruptive frame-to-capture transition",
+  "version": "0.9.122",
+  "description": "KACA.ID 0.9.122 Modern theme enabled by default on first installation",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

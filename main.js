@@ -213,7 +213,9 @@ function readSettings(){
     try{const value=JSON.parse(fs.readFileSync(file,'utf8'));if(value&&typeof value==='object'&&!Array.isArray(value))return value;}
     catch{} 
   }
-  return {};
+  // Fresh installations start in Modern mode. Existing user settings are
+  // returned unchanged, including an explicitly selected Default theme.
+  return {kacaUiTheme:'modern'};
 }
 function writeSettings(value){
   if(!value || typeof value!=='object' || Array.isArray(value))throw new Error('Format pengaturan tidak valid.');
