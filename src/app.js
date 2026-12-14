@@ -1309,7 +1309,7 @@ const captureGridParking=document.createDocumentFragment();// v0.9.65: the resul
  root.insertAdjacentHTML('beforeend',`<div class="panel flow-frame-panel" id="flowFramePanel" hidden><div class="flow-frame-heading"><div class="eyebrow2">KACA.ID / FRAME STUDIO</div><h3>Pilih Frame Foto</h3><p class="muted">Pilih desain frame yang tersedia untuk sesi foto Anda.</p></div><div class="flow-frame-layout"><div class="flow-frame-list-wrap"><div class="flow-frame-list-label">DAFTAR FRAME</div><div class="flow-frame-grid" id="flowFrameGrid"><div class="empty">Memuat frame…</div></div></div><div class="flow-frame-preview-wrap"><div class="flow-frame-preview-label">PREVIEW FRAME TERPILIH</div><div class="flow-frame-preview-stage"><img id="flowFramePreviewImage" alt="Preview frame terpilih" hidden></div><div id="flowFrameNextMount"></div><div class="notice flow-frame-status" id="flowFrameStatus" role="status" aria-live="polite">Pilih frame, lalu tekan Lanjut.</div></div></div></div>`);
  root.insertAdjacentHTML('beforeend',`<section class="filter-review-panel" id="flowFilterPanel" hidden><div class="filter-review-head"><div><div class="eyebrow2">KACA.ID / FILTER STUDIO</div><h3>Atur Nuansa Foto</h3><p>Pilih filter di kanan. Pratinjau di kiri menampilkan foto yang sudah tersusun di dalam frame.</p></div></div><div class="filter-review-layout"><div class="filter-preview-column"><div class="filter-preview-frame"><canvas id="filterPreviewCanvas" aria-label="Pratinjau foto dalam frame"></canvas><div id="filterPreviewEmpty" hidden>Foto akan tampil di sini setelah sesi pemotretan.</div></div><div class="filter-preview-caption" id="filterPreviewCaption">PREVIEW HASIL CETAK · PROPORSI FRAME DIPERTAHANKAN</div></div><div class="filter-photo-column"><div class="filter-picker-title">PILIH FOTO</div><div class="filter-photo-picker" id="filterPhotoPicker" hidden></div></div><div class="filter-picker-column"><div class="filter-actions-sticky"><button type="button" class="btn secondary filter-retake-button" id="filterRetake">↶ ULANGI FOTO TERAKHIR</button></div><div class="filter-picker-title">${settings.kacaUiTheme==='modern'?'✦  FILTER FOTO':'PILIH FILTER'}</div><div class="filter-picker-scroll"><div class="filter-picker-grid" id="flowFilterChoices"></div></div><div id="kacaPrintTextTools" class="kaca-print-text-tools" hidden>
 <h4>Teks pada Frame</h4><input id="kacaPrintText" type="hidden" value=""><button type="button" class="btn" id="kacaMasukanKata">Masukan Kata</button><div id="kacaTextSaveStatus" class="field-help" aria-live="polite">Belum ada teks</div>
-<div class="field"><label>Font</label><select id="kacaPrintFont"><option value="sans">Arial</option><option value="serif">Georgia</option><option value="mono">Consolas</option><option value="script">Italic</option><option value="rooster" disabled>ROOSTER PERSONAL USE (impor)</option><option value="amsterdam" disabled>Amsterdam Handwriting (impor)</option><option value="awesome" disabled>Awesome (impor)</option><option value="runiga" disabled>Runiga (impor)</option><option value="hugh" disabled>Hugh is Life (impor)</option><option value="priestacy" disabled>Priestacy (impor)</option></select><button type="button" id="kacaImportPrintFonts" class="btn secondary small">Impor Font TTF / OTF</button><small id="kacaFontImportStatus" class="field-help">Font khusus perlu diimpor pada komputer ini. Pastikan izin penggunaan komersial.</small></div>
+<div class="field"><label>Font</label><select id="kacaPrintFont"><option value="sans">Arial</option><option value="serif">Georgia</option><option value="mono">Consolas</option><option value="script">Italic</option><option value="rooster" disabled>ROOSTER PERSONAL USE (impor)</option><option value="amsterdam" disabled>Amsterdam Handwriting (impor)</option><option value="awesome" disabled>Awesome (impor)</option><option value="runiga" disabled>Runiga (impor)</option><option value="hugh" disabled>Hugh is Life (impor)</option><option value="priestacy" disabled>Priestacy (impor)</option></select><small id="kacaFontImportStatus" class="field-help">Font khusus yang terpasang di komputer terdeteksi otomatis.</small></div>
 <div class="field"><label>Warna</label><input id="kacaPrintColor" type="color" value="#ffffff"></div>
 <div class="field"><label>Ukuran</label><input id="kacaPrintSize" type="range" min="15" max="150" value="50"></div>
 <p class="muted">Geser langsung pada preview untuk memindahkan posisi.</p><button id="kacaSaveText" class="btn" type="button">Simpan Text</button><button id="kacaPrintReset" class="btn secondary small" type="button">Hapus Teks</button>
@@ -1751,29 +1751,18 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     }
     for(const [id,name] of Object.entries(customPrintFontNames)){
       const option=$('#kacaPrintFont option[value="'+id+'"]');
-      if(option){option.disabled=!available.has(id);option.textContent=name+(available.has(id)?'':' (impor)');}
+      if(option){option.disabled=!available.has(id);option.textContent=name+(available.has(id)?'':' (tidak terpasang)');}
     }
     if(importStatus)importStatus.textContent=available.size
       ?available.size+' font tersedia untuk preview dan cetak. Gunakan hanya sesuai lisensi.'
-      :'Belum ada font khusus. Impor file TTF/OTF yang berlisensi sesuai penggunaan.';
+      :'Font khusus belum terpasang di Windows atau tersimpan dari versi sebelumnya.';
     if(!available.has($('#kacaPrintFont').value)&&customPrintFontNames[$('#kacaPrintFont').value]){
       $('#kacaPrintFont').value='sans';
     }
     void drawFilterReview();
   };
   window.kaca.listPrintFonts?.().then(applyImportedFonts)
-    .catch(error=>{if(importStatus)importStatus.textContent='Gagal memuat font: '+error.message;});
-  $('#kacaImportPrintFonts').onclick=async()=>{
-    const button=$('#kacaImportPrintFonts');
-    button.disabled=true;
-    try{
-      const result=await window.kaca.importPrintFonts();
-      await applyImportedFonts(result.fonts);
-      if(importStatus&&result.imported?.length)
-        importStatus.textContent='Berhasil impor: '+result.imported.map(id=>customPrintFontNames[id]).join(', ');
-    }catch(error){if(importStatus)importStatus.textContent='Impor font gagal: '+error.message;}
-    finally{button.disabled=false;}
-  };
+    .catch(error=>{if(importStatus)importStatus.textContent='Gagal mendeteksi font: '+error.message;});
 
   const textSignature=()=>JSON.stringify(buildRenderPayload());
   const markDirty=()=>{

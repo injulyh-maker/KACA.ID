@@ -1793,8 +1793,32 @@ def _paint_print_text(canvas,raw):
             folder=os.environ.get('KACA_CUSTOM_FONT_DIR','')
             candidates=([os.path.join(folder,spec['font']+ext) for ext in ('.ttf','.otf')]
                         if folder and os.path.isabs(folder) else [])
-            if not candidates or not any(os.path.isfile(file) for file in candidates):
-                raise ValueError('Font pilihan belum diimpor di komputer booth.')
+            # Also detect font files already installed on Windows. This does
+            # not copy, repackage, or redistribute proprietary font binaries.
+            windows_dir=os.environ.get('WINDIR','C:\\Windows')
+            windows_fonts=os.path.join(windows_dir,'Fonts')
+            display_names={
+                'rooster':'ROOSTER PERSONAL USE',
+                'amsterdam':'Amsterdam Handwriting',
+                'awesome':'Awesome',
+                'runiga':'Runiga',
+                'hugh':'Hugh is Life Personal Use',
+                'priestacy':'Priestacy'
+            }
+            import re as _re
+            normalize=lambda value:_re.sub(r'[^a-z0-9]','',value.lower())
+            aliases={normalize(spec['font']),normalize(display_names[spec['font']])}
+            if spec['font']=='hugh':aliases.add('hughislifepersonaluseitalic')
+            if spec['font']=='amsterdam':aliases.add('amsterdamhandwritingregular')
+            if spec['font']=='awesome':aliases.add('awesomeregular')
+            if spec['font']=='runiga':aliases.add('runigaregular')
+            if os.path.isdir(windows_fonts):
+                for filename in os.listdir(windows_fonts):
+                    stem,extension=os.path.splitext(filename)
+                    if extension.lower() in ('.ttf','.otf') and normalize(stem) in aliases:
+                        candidates.append(os.path.join(windows_fonts,filename))
+            if not any(os.path.isfile(file) for file in candidates):
+                raise ValueError('Font khusus belum tersedia pada komputer booth.')
         size=max(12,round(spec['size']*W))
         font=None
         for file in candidates:

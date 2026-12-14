@@ -18,12 +18,15 @@ for(const [id,name] of Object.entries({
   assert(backend.includes("'"+id+"'"), 'print allowlist '+id);
   assert(main.includes(id+':'), 'import mapping '+id);
 }
-assert(app.includes('kacaImportPrintFonts'));
+assert(!app.includes('id="kacaImportPrintFonts"'), 'manual import button must not exist');
+assert(app.includes('listPrintFonts'), 'font auto detection must be called');
 assert(app.includes('document.fonts.add(face)'));
 assert(main.includes("app.getPath('userData'),'custom-print-fonts'"));
 assert(main.includes('KACA_CUSTOM_FONT_DIR:printFontFolder()'));
 assert(backend.includes("os.environ.get('KACA_CUSTOM_FONT_DIR'"));
-assert(preload.includes("ipcRenderer.invoke('print-fonts:import')"));
+assert(!main.includes("ipcMain.handle('print-fonts:import'"), 'manual font import IPC removed');
+assert(main.includes("process.env.WINDIR"), 'Windows font directory autodiscovery required');
+assert(backend.includes("os.environ.get('WINDIR'"), 'backend must resolve installed font files');
 assert(preload.includes("ipcRenderer.invoke('print-fonts:list')"));
 assert(html.includes("font-src 'self' data:"));
 for(const file of ['ROOSTER PERSONAL USE.ttf','Amsterdam Handwriting.ttf','Awesome.ttf','Runiga.otf','Hugh is Life Personal Use .ttf','Priestacy.otf']){

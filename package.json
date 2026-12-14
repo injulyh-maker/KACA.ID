@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.119",
-  "description": "KACA.ID 0.9.119 readable frame title and six user-importable local print fonts",
+  "version": "0.9.120",
+  "description": "KACA.ID 0.9.120 automatic local/Windows font detection without manual import controls",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

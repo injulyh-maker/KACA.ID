@@ -1,14 +1,11 @@
-# Font tulisan pada frame (KACA.ID v0.9.119)
+# Font otomatis KACA.ID v0.9.120
 
-Enam pilihan font baru: ROOSTER PERSONAL USE, Amsterdam Handwriting, Awesome, Runiga, Hugh is Life Personal Use, Priestacy.
+Keenam nama font tersedia di pilihan **Font** tanpa tombol impor.
 
-## Cara memasang
-1. Buka sesi foto, lanjutkan ke **Atur Nuansa Foto**.
-2. Pada **Teks pada Frame**, tekan **Impor Font TTF / OTF**.
-3. Pilih file font yang sudah dilisensikan untuk penggunaan photobooth sesuai kebutuhan; pilih beberapa file sekaligus.
-4. Setelah impor selesai, pilih nama font dari dropdown **Font**. Font dipakai baik untuk pratinjau maupun JPG final hasil cetak.
-5. File disimpan secara lokal di data pengguna aplikasi Windows pada subfolder `custom-print-fonts`. Font tidak otomatis ikut installer publik atau GitHub.
+Aplikasi mendeteksi file font yang sudah terpasang di folder font Windows atau yang sebelumnya sudah disimpan secara lokal di data pengguna KACA.ID. Font yang ditemukan akan tersedia untuk preview dan render JPG cetak; yang belum tersedia ditandai **tidak terpasang**. Perubahan ini tidak menyertakan file font berhak cipta ke dalam installer publik.
 
-**Lisensi:** Informasi metadata file font yang diberikan menunjukkan ROOSTER, Hugh is Life, dan Awesome sebagai personal-use; Amsterdam Handwriting memiliki catatan Commercial License; Runiga/Priestacy tidak mencantumkan izin distribusi eksplisit. Penyedia photobooth perlu memastikan hak penggunaan komersial masing-masing font sebelum menggunakannya.
+## Lisensi
+Font yang disediakan pada percakapan memiliki metadata lisensi terbatas: ROOSTER dan Hugh is Life bertuliskan PERSONAL USE ONLY, Awesome bertuliskan Personal Use, sementara distribusi file Amsterdam Handwriting, Runiga, dan Priestacy juga tidak terbukti diizinkan. Sebelum mendistribusikannya bersama installer publik dan menggunakan secara komersial, dapatkan lisensi distribusi dan penggunaan yang sesuai dari pemilik hak.
 
-**Keamanan:** Hanya font ttf/otf yang namanya cocok dengan enam pilihan yang diterima; batas 4 MiB per file serta pemeriksaan signature SFNT. File tidak dikirim ke cloud.
+## Backup
+Versi 0.9.119 tetap dapat diakses lewat riwayat GitHub. File font lokal yang diimpor sebelum pembaruan tetap dipertahankan di `custom-print-fonts`.
