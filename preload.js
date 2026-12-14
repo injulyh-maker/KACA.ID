@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('kaca', {
   selfHealStatus: () => ipcRenderer.invoke('camera:self-heal-status'),
   selfHealCheck: () => ipcRenderer.invoke('camera:self-heal-check'),
   onSelfHealed: callback => { const fn=()=>callback();ipcRenderer.on('camera:self-healed',fn);return ()=>ipcRenderer.removeListener('camera:self-healed',fn); },
+  listPrintFonts: () => ipcRenderer.invoke('print-fonts:list'),
+  importPrintFonts: () => ipcRenderer.invoke('print-fonts:import'),
   chooseDashboardAssets: kind => ipcRenderer.invoke('dashboard:choose-assets', kind),
   chooseStorageFolder: () => ipcRenderer.invoke('storage:choose-folder'),
   openPrinterProperties: name => ipcRenderer.invoke('printer:open-properties', name),
