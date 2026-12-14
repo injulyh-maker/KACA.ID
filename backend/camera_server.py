@@ -4384,12 +4384,20 @@ class Handler(BaseHTTPRequestHandler):
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['10'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
             self.send_response(200); self.send_header('Cache-Control','no-store'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.end_headers(); last_id=-1; last_sent_at=0.0
+            stream_started=time.monotonic();last_progress=stream_started
             try:
                 while True:
-                    payload, current_id = _get_preview_jpeg(secondary=True, quality=stream_quality); now=time.monotonic()
-                    if payload is None or current_id==last_id or now-last_sent_at < (1.0/stream_fps): time.sleep(.01); continue
+                    now=time.monotonic()
+                    if now-last_progress>12:
+                        print('[SECONDARY_STREAM_IDLE_CLOSED] no new frames for 12 seconds',flush=True)
+                        break
+                    if now-last_sent_at < (1.0/stream_fps):
+                        time.sleep(.012);continue
+                    payload, current_id = _get_preview_jpeg(secondary=True, quality=stream_quality)
+                    if payload is None or current_id==last_id:
+                        time.sleep(.012);continue
                     packet=b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '+str(len(payload)).encode()+b'\r\n\r\n'+payload+b'\r\n'
-                    self.wfile.write(packet); self.wfile.flush(); last_id=current_id; last_sent_at=now
+                    self.wfile.write(packet); self.wfile.flush(); last_id=current_id; last_sent_at=time.monotonic();last_progress=last_sent_at
             except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError,OSError): pass
             return
         if path == '/api/stream.mjpg':
@@ -4397,13 +4405,22 @@ class Handler(BaseHTTPRequestHandler):
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['15'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
             self.send_response(200); self.send_header('Cache-Control','no-store, no-cache, must-revalidate'); self.send_header('Pragma','no-cache'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.send_header('Connection','keep-alive'); self.end_headers()
-            last_sent_id=-1; last_sent_at=0.0
+            last_sent_id=-1; last_sent_at=0.0;last_progress=time.monotonic()
             try:
                 while True:
-                    payload,current_id=_get_preview_jpeg(secondary=False, quality=stream_quality); now=time.monotonic()
-                    if payload is None or current_id==last_sent_id or now-last_sent_at < (1.0/stream_fps): time.sleep(.008); continue
+                    now=time.monotonic()
+                    if now-last_progress>12:
+                        print('[PRIMARY_STREAM_IDLE_CLOSED] no new frames for 12 seconds',flush=True)
+                        break
+                    # Check rate before preview encoding: previous code encoded
+                    # at every 8 ms poll even with a 15 FPS stream limit.
+                    if now-last_sent_at < (1.0/stream_fps):
+                        time.sleep(.012);continue
+                    payload,current_id=_get_preview_jpeg(secondary=False, quality=stream_quality)
+                    if payload is None or current_id==last_sent_id:
+                        time.sleep(.012);continue
                     packet=b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '+str(len(payload)).encode()+b'\r\n\r\n'+payload+b'\r\n'
-                    self.wfile.write(packet); self.wfile.flush(); last_sent_id=current_id; last_sent_at=now
+                    self.wfile.write(packet); self.wfile.flush();last_sent_id=current_id;last_sent_at=time.monotonic();last_progress=last_sent_at
             except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError,OSError): pass
             return
         # Animation fallback for Electron builds whose codecs reject an otherwise valid WebM.
