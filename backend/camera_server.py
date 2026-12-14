@@ -2476,6 +2476,9 @@ def _normalize_live_photo_duration(path, target_seconds, output_fps):
         duration = output_frames / output_fps_actual if output_fps_actual else 0
         if output_frames < required-1 or abs(duration-target_seconds) > 0.25:
             raise RuntimeError(f'Durasi hasil Live Photo tidak sesuai ({duration:.2f}s != {target_seconds}s).')
+        # Windows rejects os.replace when OpenCV still holds the original MP4.
+        # Explicitly release the reopened source before replacing its path.
+        source.release()
         os.replace(tmp, path)
         print(f'[LIVE_DURATION_FIXED] {count} -> {output_frames} frames, {target_seconds}s',flush=True)
         return output_frames, round(duration,2)
