@@ -154,6 +154,7 @@ jobs:
           node --check src/app.js
           node tests/text_rn_frame_title_regression_test.js
           node tests/local_print_fonts_test.js
+          node tests/camera_persistent_reconnect_test.js
           node --check cloud_control/agent.js
           ./runtime/python/python.exe -I -m py_compile backend/camera_server.py cloud_control/web_gallery.py
           node -e "const fs=require('fs'); const code=fs.readFileSync('backend/camera_server.py','utf8'); const page=fs.readFileSync('cloud_control/web_gallery.py','utf8'); if(!code.includes('qr_url_fingerprint')||!page.includes('Foto Original')||!page.includes('Live Photo')) process.exit(1);"
