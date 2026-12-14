@@ -2015,3 +2015,12 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   color:#0b1e48!important;
   text-shadow:none!important;
 }
+
+
+/* The user-visible "PILIH FRAME" is a :before pseudo-element, not flowTitle. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="2"] #flowFramePanel::before{
+ color:#0b1e48!important;
+ -webkit-text-fill-color:#0b1e48!important;
+ text-shadow:none!important;
+ opacity:1!important;
+}
