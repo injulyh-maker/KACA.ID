@@ -1960,3 +1960,51 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
   }
 }
+
+
+/* 2026-12-14: one-row horizontal captured-photo tray.
+   Override the older three-column grid at the end of this stylesheet. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker:not([hidden]) {
+  min-width:0!important;
+  width:100%!important;
+  overflow:hidden!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker:not([hidden]) .filter-photo-picker-list {
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:stretch!important;
+  grid-template-columns:none!important;
+  grid-auto-flow:unset!important;
+  grid-auto-rows:unset!important;
+  gap:12px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:thin;
+  scroll-snap-type:x proximity;
+  padding:5px 5px 12px!important;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker .filter-photo-chip {
+  flex:0 0 clamp(120px,11vw,174px)!important;
+  width:clamp(120px,11vw,174px)!important;
+  min-width:120px!important;
+  max-width:174px!important;
+  height:clamp(144px,19vh,192px)!important;
+  scroll-snap-align:start;
+}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker .filter-photo-chip img {
+  width:100%!important;
+  height:calc(100% - 26px)!important;
+  min-height:0!important;
+  object-fit:contain!important;
+}
+@media(max-width:740px){
+  body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel #filterPhotoPicker .filter-photo-chip{
+    flex-basis:112px!important;width:112px!important;min-width:112px!important;
+  }
+}
