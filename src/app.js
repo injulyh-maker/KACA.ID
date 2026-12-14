@@ -1644,6 +1644,13 @@ const photoExitButton=$('#flowExit');
  photoExitButton.classList.add('kaca-operator-session-exit');
  root.appendChild(photoExitButton); // Keep button visible even when flow headers are hidden.
  photoExitButton.onclick=()=>{
+   // Frame selection can be abandoned without touching the camera backend:
+   // no /session/cancel request, no round-trip, no USB operation.
+   if(!session){
+     window.kacaFrameCameraWatchStop?.();
+     void go('dashboard').catch(err=>console.warn('[KACA_FRAME_EXIT]',err));
+     return;
+   }
    const configured=String(settings.exitSessionPin||'').trim();
    if(!/^\d{4,12}$/.test(configured)){
      alert('Atur PIN kembali ke Dasbor terlebih dahulu di Pengaturan Sesi.');
@@ -1681,8 +1688,10 @@ const photoExitButton=$('#flowExit');
          const confirmed=await kacaConfirm('Batalkan sesi foto aktif dan kembali ke dasbor? Foto yang sudah tersimpan akan tetap ada. Sesi yang dibatalkan tidak dicetak.');
          if(!confirmed){submit.disabled=false;return;}
        }
-       // Idempotent on an inactive session; never finalize/print from this exit path.
-       await api('/api/session/cancel',{method:'POST',body:'{}'});
+       // Cancel on backend only when a real session exists. Calling this
+       // endpoint for a frame-only page could time out behind a blocked USB
+       // driver, trapping the operator in the frame screen.
+       if(session)await api('/api/session/cancel',{method:'POST',body:'{}'});
        gate.remove();
        if(timerHandle)clearInterval(timerHandle);
        if(completionDelayHandle)clearInterval(completionDelayHandle);
@@ -1691,6 +1700,16 @@ const photoExitButton=$('#flowExit');
      }catch(err){error.textContent='Tidak dapat keluar dengan aman: '+err.message;submit.disabled=false;}
    };
  };
+ // Keep a visible escape route on the frame page, even when the icon in the
+ // full-screen header is obscured by the modern layout.
+ const frameExitButton=document.createElement('button');
+ frameExitButton.id='kacaFrameBackDashboard';
+ frameExitButton.type='button';
+ frameExitButton.className='btn secondary kaca-frame-back-dashboard';
+ frameExitButton.textContent='Kembali ke Dasbor';
+ frameExitButton.onclick=()=>photoExitButton.click();
+ const frameActions=$('#flowFramePanel');
+ if(frameActions)frameActions.appendChild(frameExitButton);
  
  const live=$cap('#captureLive'),noVideo=$cap('#captureNoVideo'),overlay=$cap('#countOverlay'),status=$cap('#captureStatus'),start=$cap('#startSession'),take=$cap('#takePhoto'),retake=$cap('#retakePhoto'),endCapture=$cap('#endCapture'),finish=$cap('#finishSession'),gallery=$cap('#shotGallery'),counter=$cap('#shotCounter'),progress=$cap('#shotProgress'),timerEl=$cap('#sessionTimer'),liveStatus=$cap('#livePhotoStatus'),selectionControls=$cap('#selectionControls');
  let session=null,photos=[],busy=false,retakes=0,selectionMode=false,endingCapture=false,selectedNumbers=[],activeSlotIndex=0,retakePending=false,retakeSavedSlots=null,timerHandle=null,completionDelayHandle=null,deadline=0,recordingOK=false;
