@@ -1604,13 +1604,21 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  // Recover a physically reconnected USB camera without restarting the app.
  // This monitor operates only while choosing a frame, never while a shutter
  // or print job is running. Saved device IDs are authoritative.
- let frameCameraWaitBusy=false;
+ let frameCameraWaitBusy=false,frameCameraWaitStopped=false;
+ const mountedFramePanel=$('#flowFramePanel');
+ window.kacaFrameCameraWatchStop?.();
+ const stopFrameCameraWait=()=>{frameCameraWaitStopped=true;clearInterval(frameCameraWaitTimer);if(window.kacaFrameCameraWatchStop===stopFrameCameraWait)window.kacaFrameCameraWatchStop=null;};
  const frameCameraWaitTimer=setInterval(async()=>{
-   if(!root.isConnected){clearInterval(frameCameraWaitTimer);return;}
-   if(frameCameraWaitBusy||flowStep!==2||session||root!==$('#content')||$('#flowFrameNext')?.disabled)return;
+   // #content is reused across all menus: checking root.isConnected alone
+   // kept a new timer alive after EVERY completed customer session.
+   if(frameCameraWaitStopped||!mountedFramePanel?.isConnected||window.kacaCurrentMenu!=='capture'||root!==$('#content')){
+     stopFrameCameraWait();return;
+   }
+   if(frameCameraWaitBusy||flowStep!==2||session||$('#flowFrameNext')?.disabled)return;
    frameCameraWaitBusy=true;
    try{
      const st=await api('/api/status');
+     if(frameCameraWaitStopped||!mountedFramePanel.isConnected||window.kacaCurrentMenu!=='capture')return;
      if(kacaPrimaryStreamIsHealthy(st,kacaPreferredPrimaryId())){
        captureCameraReady=true;captureCameraCheckedAt=Date.now();
        const notice=$('#flowFrameStatus');
@@ -1620,20 +1628,29 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
      // Do not reactivate a still-working camera. The shared restore helper
      // opens only the specifically configured device if its frames have stopped.
      await kacaRestorePreferredPrimary();
+     if(frameCameraWaitStopped||!mountedFramePanel.isConnected||window.kacaCurrentMenu!=='capture')return;
      captureCameraReady=true;captureCameraCheckedAt=Date.now();
      const notice=$('#flowFrameStatus');
      if(notice)notice.textContent='Kamera tersimpan kembali terhubung. Tekan Lanjut.';
    }catch(err){
      captureCameraReady=false;
      const notice=$('#flowFrameStatus');
-     if(notice&&flowStep===2)notice.textContent='Menunggu kamera yang dipilih di Pengaturan tersambung kembali. Frame tetap dapat dipilih.';
+     if(!frameCameraWaitStopped&&mountedFramePanel.isConnected&&notice&&flowStep===2)notice.textContent='Menunggu kamera yang dipilih di Pengaturan tersambung kembali. Frame tetap dapat dipilih.';
    }finally{frameCameraWaitBusy=false;}
  },7000);
+ window.kacaFrameCameraWatchStop=stopFrameCameraWait;
 const photoExitButton=$('#flowExit');
  photoExitButton.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14 3v4H8a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h6v-4H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h6v4l8-6-8-6Z"/></svg>';photoExitButton.setAttribute('aria-label','Kembali ke Dasbor');photoExitButton.title='Kembali ke Dasbor';
  photoExitButton.classList.add('kaca-operator-session-exit');
  root.appendChild(photoExitButton); // Keep button visible even when flow headers are hidden.
  photoExitButton.onclick=()=>{
+   // Frame selection can be abandoned without touching the camera backend:
+   // no /session/cancel request, no round-trip, no USB operation.
+   if(!session){
+     window.kacaFrameCameraWatchStop?.();
+     void go('dashboard').catch(err=>console.warn('[KACA_FRAME_EXIT]',err));
+     return;
+   }
    const configured=String(settings.exitSessionPin||'').trim();
    if(!/^\d{4,12}$/.test(configured)){
      alert('Atur PIN kembali ke Dasbor terlebih dahulu di Pengaturan Sesi.');
@@ -1671,8 +1688,10 @@ const photoExitButton=$('#flowExit');
          const confirmed=await kacaConfirm('Batalkan sesi foto aktif dan kembali ke dasbor? Foto yang sudah tersimpan akan tetap ada. Sesi yang dibatalkan tidak dicetak.');
          if(!confirmed){submit.disabled=false;return;}
        }
-       // Idempotent on an inactive session; never finalize/print from this exit path.
-       await api('/api/session/cancel',{method:'POST',body:'{}'});
+       // Cancel on backend only when a real session exists. Calling this
+       // endpoint for a frame-only page could time out behind a blocked USB
+       // driver, trapping the operator in the frame screen.
+       if(session)await api('/api/session/cancel',{method:'POST',body:'{}'});
        gate.remove();
        if(timerHandle)clearInterval(timerHandle);
        if(completionDelayHandle)clearInterval(completionDelayHandle);
@@ -1681,6 +1700,16 @@ const photoExitButton=$('#flowExit');
      }catch(err){error.textContent='Tidak dapat keluar dengan aman: '+err.message;submit.disabled=false;}
    };
  };
+ // Keep a visible escape route on the frame page, even when the icon in the
+ // full-screen header is obscured by the modern layout.
+ const frameExitButton=document.createElement('button');
+ frameExitButton.id='kacaFrameBackDashboard';
+ frameExitButton.type='button';
+ frameExitButton.className='btn secondary kaca-frame-back-dashboard';
+ frameExitButton.textContent='Kembali ke Dasbor';
+ frameExitButton.onclick=()=>photoExitButton.click();
+ const frameActions=$('#flowFramePanel');
+ if(frameActions)frameActions.appendChild(frameExitButton);
  
  const live=$cap('#captureLive'),noVideo=$cap('#captureNoVideo'),overlay=$cap('#countOverlay'),status=$cap('#captureStatus'),start=$cap('#startSession'),take=$cap('#takePhoto'),retake=$cap('#retakePhoto'),endCapture=$cap('#endCapture'),finish=$cap('#finishSession'),gallery=$cap('#shotGallery'),counter=$cap('#shotCounter'),progress=$cap('#shotProgress'),timerEl=$cap('#sessionTimer'),liveStatus=$cap('#livePhotoStatus'),selectionControls=$cap('#selectionControls');
  let session=null,photos=[],busy=false,retakes=0,selectionMode=false,endingCapture=false,selectedNumbers=[],activeSlotIndex=0,retakePending=false,retakeSavedSlots=null,timerHandle=null,completionDelayHandle=null,deadline=0,recordingOK=false;
@@ -3590,7 +3619,7 @@ let navigationGeneration=0;
 // Prevent repeat navigation while an asynchronous renderer remains unresolved.
 let kacaMenuInFlight=null;
 
-async function renderKacaMenuOnce(page){window.kacaCameraWatchStop?.();if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='pricing'){await renderPriceSettings();return;}else if(page==='analytics'){await renderWindowsAnalytics();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
+async function renderKacaMenuOnce(page){window.kacaFrameCameraWatchStop?.();window.kacaCameraWatchStop?.();if(window.kacaCurrentMenu==='generalSettings'&&page!=='generalSettings')window.kacaCameraPreviewStop?.();const pageGeneration=++navigationGeneration;window.kacaCurrentMenu=page;document.body.classList.toggle('dashboard-mode',page==='dashboard');document.body.classList.toggle('photo-session-mode',page==='capture'||page==='videoCapture');document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#pageTitle').textContent=titles[page]||'Dashboard';$('#content').innerHTML=`<div class="panel menu-loading-state"><h3>Memuat ${esc(titles[page]||page)}…</h3><p class="muted">Menyiapkan data pengaturan. Menu tetap tersedia meskipun perangkat eksternal sedang tidak terhubung.</p></div>`;try{if(activeEvent()&&((page==='capture'&&settings.enablePhotoMode===false)||(page==='videoCapture'&&settings.enableVideoMode===false))){$('#content').innerHTML=`<div class="panel"><h3>Fitur tidak aktif pada event ini</h3><p class="muted">Aktifkan fitur melalui Manajemen Event sebelum memulai sesi.</p><button type="button" class="btn" id="openEventSettings">Manajemen Event</button></div>`;$('#openEventSettings').onclick=()=>go('events');return;}if(page==='dashboard'){$('#content').innerHTML=dashboard();$('#adminHome').onclick=openAdminPin;if($('#startPhotoSession'))$('#startPhotoSession').onclick=()=>go('capture');if($('#startVideoSession'))$('#startVideoSession').onclick=()=>go('videoCapture');initDashboardPreview();return;}else if(page==='appearance'){await renderAppearance();return;}else if(page==='generalSettings'){await renderGeneralSettings();return;}else if(page==='events'){await renderEvents();return;}else if(page==='cloudControl'){await renderCloudControl();return;}else if(page==='license'){await renderLicense();return;}else if(page==='devices'){renderDevices();return;}else if(page==='pricing'){await renderPriceSettings();return;}else if(page==='analytics'){await renderWindowsAnalytics();return;}else if(page==='printers'){await renderPrinters();return;}else if(page==='capture'){await renderCapture();}else if(page==='videoCapture'){await renderVideoCapture();}else if(page==='sessionSettings'){await renderSessionSettings();}else if(page==='frames'){await renderFrames();}else if(page==='filters'){await renderFilters();}else if(page==='archive'||page==='output'){await renderSessions(page);}else if(page==='voucher'){await renderVoucherAdmin();}else if(page==='payment'){await renderPaymentSettings();}else $('#content').innerHTML=renderForm(page);document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));const save=$('#save');if(save)save.onclick=async()=>{document.querySelectorAll('[data-key]').forEach(el=>settings[el.dataset.key]=el.value);await saveScopedSettings();save.textContent='Tersimpan ✓';setTimeout(()=>save.textContent='Simpan Pengaturan',1600);};const reset=$('#reset');if(reset)reset.onclick=()=>go(page);if(pageGeneration===navigationGeneration&&!$('#content').textContent.trim())throw new Error('Halaman tidak mengembalikan konten.');}catch(error){if(pageGeneration!==navigationGeneration)return;console.error('[KACA_SETTINGS_MENU]',page,error);$('#content').innerHTML=`<div class="panel menu-error-state"><h3>Menu ${esc(titles[page]||page)} gagal dimuat</h3><p>${esc(error?.message||String(error))}</p><p class="muted">Periksa koneksi backend, lalu coba memuat menu ini kembali. Data tersimpan tidak berubah.</p><button id="retryMenu" class="btn">Coba Muat Ulang</button><button id="menuBack" class="btn secondary">Dashboard</button></div>`;$('#retryMenu').onclick=()=>go(page);$('#menuBack').onclick=()=>go('dashboard');}}
 // v0.9.84 — bounded structural menu self-healing.
 // A non-empty page is NOT necessarily a complete page. Each admin page has a
 // minimal contract of controls that must exist (hidden submenu controls count).

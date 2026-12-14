@@ -2027,3 +2027,27 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 
 /* Space the per-booth font importer without changing the text editor layout. */
 body.kaca-neo-blue #kacaFontImportStatus{display:block;margin-top:6px;line-height:1.4}
+
+
+/* A dedicated escape action on frame selection must remain visible even
+   when the camera backend is blocked on a Windows USB driver. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="2"] .kaca-frame-back-dashboard{
+ position:fixed!important;
+ top:68px!important;
+ left:20px!important;
+ z-index:250!important;
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:auto!important;
+ max-width:230px!important;
+ min-height:44px!important;
+ padding:8px 16px!important;
+ border:1px solid #c6d5ed!important;
+ border-radius:14px!important;
+ background:#ffffff!important;
+ color:#142549!important;
+ font:600 14px/1.25 Arial,sans-serif!important;
+ box-shadow:0 6px 22px rgba(18,36,74,.16)!important;
+ cursor:pointer!important;
+}
