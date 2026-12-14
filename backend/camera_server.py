@@ -5698,9 +5698,15 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
             except Exception as exc:
                 return self.send_json({'ok':False,'error':str(exc)},500)
         if path == '/api/session/start':
+            start_clock=time.monotonic()
+            def session_start_trace(stage):
+                print('[SESSION_START_STAGE]',stage,'elapsed_ms',round((time.monotonic()-start_clock)*1000),flush=True)
+            session_start_trace('request_received')
             frame_error=event_frame_owner_error(data.get('frame_id'),data.get('event_id'),'photo')
             if frame_error: return self.send_json({'ok':False,'error':frame_error},409)
+            session_start_trace('waiting_session_lock')
             with session_lock:
+                session_start_trace('session_lock_acquired')
                 if active_session and active_session.get('status') == 'active':
                     return self.send_json({'ok':False,'error':'Masih ada sesi yang aktif. Selesaikan sesi sebelumnya.'},409)
                 requested_angle = 1 if int(data.get('camera_angle', 0) or 0) == 1 else 0
@@ -5753,12 +5759,15 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 'content_consent_at':now if data.get('content_consent_enabled') is True else None,
                 **(voucher_snapshot or {}),
                 'payment_verification':'success' if payment_verified else 'unverified','payment_invoice':str(data.get('payment_invoice') or '') if payment_method in ('qris_doku','qris_midtrans') else None,'voucher_code':voucher_code if payment_method=='voucher' else None,'capture_open':True,'recording':False}
+                session_start_trace('creating_session_directory')
                 os.makedirs(os.path.join(SESSIONS_DIR,sid),exist_ok=True)
                 session['live_photo_enabled'] = bool(data.get('live_photo_enabled', False))
                 session['live_photo_duration_seconds'] = max(5, min(30, int(data.get('live_photo_duration', 5) or 5)))
                 session['recording'] = False
                 session['live_video'] = None
+                session_start_trace('creating_local_archive')
                 create_local_session_archive(session)
+                session_start_trace('local_archive_ready')
                 if not _drive_upload_enabled():
                     session['drive_folder_status']='disabled'
                     session['drive_status']='local_only'
@@ -5771,10 +5780,13 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     session['drive_folder_status'] = 'waiting_auth'
                     session['drive_status'] = 'waiting_auth'
                     session['drive_error'] = 'Hubungkan Google Drive untuk membuat tautan dan QR sesi.'
+                session_start_trace('persisting_session')
                 _write_local_session_info(session)
                 write_manifest(session); active_session=session
+                session_start_trace('session_committed')
                 if session['drive_folder_status'] == 'creating':
                     _start_session_drive_folder_provision(sid)
+                session_start_trace('response_ready')
                 return self.send_json({'ok':True,'session':session,'recording':False,'live_photo_enabled':session['live_photo_enabled'],'recording_warning':None})
         if path == '/api/session/mirror':
             with session_lock:
