@@ -3466,6 +3466,18 @@ def open_canon_camera(camera_id='canon_edsdk_0'):
     match = re.fullmatch(r'canon_edsdk_(\d+)', str(camera_id))
     if not match:
         return {'ok': False, 'error': 'ID kamera Canon tidak valid.'}
+    # Never stop and reopen a healthy Canon device. Its Live View worker is
+    # already supplying frames and may block while Windows tears it down.
+    with state_lock:
+        reuse_canon = bool(
+            state.get('camera_open') and state.get('backend') == 'Canon EDSDK Live View'
+            and str(state.get('selected')) == str(camera_id)
+            and state.get('last_frame_time')
+            and time.time()-float(state['last_frame_time']) < 5
+        )
+        existing_canon_state = dict(state) if reuse_canon else None
+    if existing_canon_state is not None and canon_controller is not None:
+        return {'ok': True, **existing_canon_state, 'reused': True}
     with canon_lifecycle_lock:
         if not close_canon_camera():
             return {
@@ -5588,6 +5600,24 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
         if path == '/api/canon/close':
             close_canon_camera()
             return self.send_json({'ok': True, 'closed': True})
+        if path == '/api/camera/ensure':
+            # Status-only check for the preferred camera; never creates a new
+            # VideoCapture or interrupts the live camera while it is healthy.
+            requested=str(data.get('id') or data.get('index') or '')
+            with state_lock:
+                snapshot=dict(state)
+            last=snapshot.get('last_frame_time')
+            fresh=bool(last and time.time()-float(last)<5)
+            matches=(str(snapshot.get('selected'))==requested)
+            connected=bool(snapshot.get('camera_open') and snapshot.get('reader_alive') and fresh and matches)
+            return self.send_json({
+                'ok':True, 'ready':connected, 'selected':snapshot.get('selected'),
+                'requested':requested, 'camera_open':snapshot.get('camera_open'),
+                'reader_alive':snapshot.get('reader_alive'),
+                'last_frame_age_ms':round((time.time()-float(last))*1000) if last else None,
+                'camera_lifecycle_busy':primary_camera_operation_lock.locked(),
+                'reused':connected
+            })
         if path == '/api/camera/open':
             idx = data.get('index')
             if idx is None:
@@ -5600,7 +5630,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
             camera_operation_diagnostics.update({'operation': 'open', 'started_monotonic': started})
             try:
                 with state_lock:
-                    already_open = bool(state.get('camera_open') and str(state.get('selected')) == str(idx) and state.get('reader_alive'))
+                    already_open = bool(state.get('camera_open') and str(state.get('selected')) == str(idx) and state.get('reader_alive') and state.get('last_frame_time') and time.time()-float(state['last_frame_time']) < 5)
                     existing = dict(state) if already_open else None
                 if existing is not None:
                     return self.send_json({'ok': True, **existing, 'reused': True})
