@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.117",
-  "description": "KACA.ID 0.9.117 horizontal photo tray, reliable word keyboard and Wedding Cold Wind filter",
+  "version": "0.9.118",
+  "description": "KACA.ID 0.9.118 preserves N/R in photo frame lettering and improves frame title contrast",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
