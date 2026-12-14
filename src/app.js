@@ -246,7 +246,7 @@ function applyUiDesignerTheme(){
  let style=document.getElementById('uiDesignerDynamicStyle');if(!style){style=document.createElement('style');style.id='uiDesignerDynamicStyle';document.head.appendChild(style);}let css='';for(const [screen,parts] of Object.entries(selectors)){for(const [key,selector] of Object.entries(parts)){const c=settings.uiDesignerApplied?.[screen]?.[key];if(!c)continue;const d=defaults[screen][key]||[0,0];css+=`${selector}{translate:${(c.x-d[0])}vw ${(c.y-d[1])}vh;scale:${Number(c.scale||100)/100}!important;width:${c.w}%;height:${c.h}vh!important;min-height:${c.h}vh!important;opacity:${Number(c.opacity??100)/100};background-color:${c.color}!important;}`;}}style.textContent=css;
 }
 function applyAppTheme(){
- // Modern is an optional presentation layer; preserve the installed Default theme unless explicitly selected.
+ // Modern is the factory default on a fresh installation; respect existing saved theme choices.
  document.body.classList.toggle('kaca-neo-blue',settings.kacaUiTheme==='modern');
  const light=settings.dashboardTheme==='light';
  document.body.classList.toggle('kaca-light-theme',light);
