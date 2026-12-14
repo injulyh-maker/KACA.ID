@@ -32,4 +32,6 @@ assert(liveNormalize.includes('source.release()\n        os.replace(tmp, path)')
 assert(backend.includes('[PRIMARY_STREAM_IDLE_CLOSED]'), 'primary stream must close when idle');
 assert(backend.includes('[SECONDARY_STREAM_IDLE_CLOSED]'), 'secondary stream must close when idle');
 assert(backend.includes("if now-last_sent_at < (1.0/stream_fps):"), 'preview encoding must be rate limited');
+const main=fs.readFileSync('main.js','utf8');
+assert(main.includes("active.active===true || active.session?.status==='active'"),'self-heal must protect real /api/session/active response');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
