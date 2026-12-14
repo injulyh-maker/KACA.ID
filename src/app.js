@@ -1795,7 +1795,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
   $('#kacaMasukanKata').onclick=e=>{e.preventDefault();showWordModal();};
   $('#kacaWordCancel').onclick=closeWordModal;
   $('#kacaWordApply').onclick=()=>{
-    textEntry.value=modalInput.value.replace(/[\\r\\n]/g,' ').slice(0,100);
+    textEntry.value=modalInput.value.replace(/[\r\n]/g,' ').slice(0,100);
     closeWordModal();updateText();
   };
   modalInput.addEventListener('keydown',e=>{
@@ -1803,7 +1803,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#kacaWordApply').click();}
   });
   const updateText=()=>{
-    printText={...printText,text:textEntry.value.replace(/[\\r\\n]/g,' ').slice(0,100),
+    printText={...printText,text:textEntry.value.replace(/[\r\n]/g,' ').slice(0,100),
       font:$('#kacaPrintFont').value,color:$('#kacaPrintColor').value,size:Number($('#kacaPrintSize').value)/1000};
     markDirty();void drawFilterReview();
     // Only Simpan Text commits raster changes, avoiding repeated text renders.
