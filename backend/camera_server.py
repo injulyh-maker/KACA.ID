@@ -1430,6 +1430,47 @@ def apply_filter(frame, filter_name):
         edge = cv2.adaptiveThreshold(gray_blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 2)
         edge_colored = cv2.cvtColor(edge, cv2.COLOR_GRAY2BGR)
         return cv2.bitwise_and(color, edge_colored)
+    if name == 'wedding-cold-wind':
+        # Approximate the supplied Adobe Camera Raw XMP in OpenCV.
+        # Preserve originals. ACR camera-profile and ProcessVersion rendering
+        # are proprietary, so this is a documented visual adaptation.
+        source = frame.astype(np.float32)
+        # XMP: custom composite tone curve [1,36], [60,57], [126,133], [255,255].
+        knots_x = np.array([0,1,60,126,255], dtype=np.float32)
+        knots_y = np.array([36,36,57,133,255], dtype=np.float32)
+        curve = np.interp(np.arange(256), knots_x, knots_y).astype(np.uint8)
+        result = cv2.LUT(frame, curve)
+        # ACR-like local shadow lift, slight highlight recovery and soft contrast.
+        v = result.astype(np.float32) / 255.
+        shadow_weight = (1. - v) ** 2
+        highlight_weight = v ** 3
+        v = np.clip(v + (.065 * shadow_weight) - (.035 * highlight_weight), 0, 1)
+        result = np.clip((v - .5) * 1.05 + .5, 0, 1)
+        result = (result * 255).astype(np.uint8)
+        hsv = cv2.cvtColor(result, cv2.COLOR_BGR2HSV).astype(np.float32)
+        hue, sat, lum = cv2.split(hsv)
+        degrees = hue * 2.
+        # XMP per-color HSL approximation, including reduced green/yellow
+        # saturation and blue/green luminance, plus Vibrance +17 / Saturation -5.
+        def hue_distance(center):
+            d = np.abs(degrees - center)
+            return np.minimum(d, 360. - d)
+        yellow = np.clip(1. - hue_distance(60) / 45., 0., 1.)
+        green = np.clip(1. - hue_distance(120) / 60., 0., 1.)
+        blue = np.clip(1. - hue_distance(240) / 60., 0., 1.)
+        aqua = np.clip(1. - hue_distance(180) / 45., 0., 1.)
+        orange = np.clip(1. - hue_distance(30) / 30., 0., 1.)
+        hue = np.mod(hue + green * 10. - aqua * 1., 180.)
+        sat = np.clip(sat * (.95 + .17 * (1. - sat / 255.))
+                      * (1. - .13 * yellow - .22 * green), 0, 255)
+        lum = np.clip(lum * (1. - .27 * green - .18 * blue -
+                             .03 * aqua - .04 * orange), 0, 255)
+        hsv = cv2.merge((hue, sat, lum)).astype(np.uint8)
+        result = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+        # XMP blue-channel tonal curve [0,0], [122,130], [255,255].
+        blue_curve = np.interp(np.arange(256), [0,122,255], [0,130,255]).astype(np.uint8)
+        result[:, :, 0] = cv2.LUT(result[:, :, 0], blue_curve)
+        return result
     if name in ('mono', 'bw', 'black & white', 'hitam putih', 'monochrome'):
         gray = matrix(frame, np.array([[.2126,.7152,.0722]]*3, dtype=np.float32))
         return contrast(gray, 1.20)
@@ -4789,7 +4830,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({'ok':False,'error':'Path preview filter tidak valid.'},400)
             sid,filter_id,filename=parts[3],parts[5],unquote(parts[6])
             if (not re.fullmatch(r'[A-Za-z0-9-]{1,64}',sid)
-                    or filter_id not in ('pencil','cartoon')
+                    or filter_id not in ('pencil','cartoon','wedding-cold-wind')
                     or not re.fullmatch(r'original_\d+\.jpg',filename)):
                 return self.send_json({'ok':False,'error':'Parameter preview filter tidak valid.'},400)
             file_path=os.path.join(SESSIONS_DIR,sid,filename)
