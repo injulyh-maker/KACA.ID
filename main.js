@@ -95,7 +95,9 @@ async function selfHealCheck(force=false){
       writeAppLog('warn','[SELF_HEAL] Session state unknown: refusing restart to protect active photos and print queue.');
       return {...selfHealState};
     }
-    if(active.session_active===true || active.photo_active===true || active.video_active===true){selfHealState.status='session-protected';return {...selfHealState};}
+    // /api/session/active returns {ok, active, session, photos}. Protect
+    // photo sessions even though this endpoint does not use session_active.
+    if(active.active===true || active.session?.status==='active' || active.session_active===true || active.photo_active===true || active.video_active===true){selfHealState.status='session-protected';return {...selfHealState};}
     // The print queue persists jobs across restart, but a submitting job's
     // Windows spool outcome is uncertain. Do not interrupt that critical window.
     const printState=await localJson('/api/print-queue',2000);
