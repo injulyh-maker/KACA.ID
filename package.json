@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.122",
-  "description": "KACA.ID 0.9.122 Modern theme enabled by default on first installation",
+  "version": "0.9.123",
+  "description": "KACA.ID 0.9.123 camera watchdog cleanup and reliable return to dashboard",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
