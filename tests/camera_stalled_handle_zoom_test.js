@@ -16,6 +16,6 @@ assert(backend.includes("result['camera_lifecycle_busy'] = primary_camera_operat
 const section=css.slice(css.indexOf('@keyframes kacaModalPanelEnter{'),css.indexOf('}',css.indexOf('@keyframes kacaModalPanelEnter{'))+1);
 assert(section.includes('transform:scale(.86)')&&section.includes('transform:scale(1)'), 'zoom must go small to normal');
 assert(!section.includes('translateY'), 'no slide permitted');
-assert(css.includes('animation:kacaModalPanelEnter 400ms'), 'modal zoom must be 0.4 seconds');
+assert(css.includes('animation:kacaModalPanelEnter 200ms'), 'modal zoom must be 0.2 seconds');
 assert(css.includes('prefers-reduced-motion:reduce'),'accessibility reduced motion must remain');
-console.log('PASS: stalled-native camera open prevented, safe retry, 400ms zoom');
+console.log('PASS: stalled-native camera open prevented, safe retry, 200ms zoom');
