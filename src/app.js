@@ -1564,15 +1564,20 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    await ensureCaptureCamera();
  }catch(firstCameraError){
    if(frameNotice)frameNotice.textContent='Kamera tidak siap. Memeriksa pemulihan otomatis yang aman…';
-   let healing=null;
-   try{healing=await window.kaca?.selfHealCheck?.();}catch(healErr){console.warn('[KACA_FRAME_AUTO_HEAL]',healErr);}
-   // A disconnected USB device is not a failed backend. Keep its saved ID,
-   // never restart a healthy service and let the frame-page watcher retry.
-   if(healing?.status==='healthy'){
-     throw new Error('Menunggu kamera tersimpan tersambung kembali: '+firstCameraError.message);
-   }else{
-     throw new Error(firstCameraError.message+(healing?.status?' · Pemulihan: '+healing.status:''));
+   // Camera absence is not service failure. Avoid the process watchdog
+   // unless even /health is unreachable; preserve active sessions and prints.
+   let backendHealthy=false;
+   try{backendHealthy=Boolean((await api('/health')).ok);}catch(healthErr){
+     console.warn('[KACA_CAMERA_HEALTH_CHECK]',healthErr.message);
    }
+   if(!backendHealthy){
+     try{await window.kaca?.selfHealCheck?.();}catch(healErr){
+       console.warn('[KACA_FRAME_SERVICE_HEAL]',healErr);
+     }
+   }
+   throw new Error(backendHealthy
+     ?'Kamera tersimpan belum mengirim gambar. Hubungkan kembali perangkat; aplikasi akan memeriksa otomatis. '+firstCameraError.message
+     :'Layanan kamera belum merespons. '+firstCameraError.message);
  }
  await requestContentConsent();if(typeof start.onclick!=='function')throw new Error('Handler sesi belum siap.');start.dataset.lastError='';await start.onclick();if(!session)throw new Error(start.dataset.lastError||$cap('#captureStatus')?.textContent||'Backend belum mengonfirmasi sesi aktif.');const recoveredButton=$('#kacaRecoverCameraNow');if(recoveredButton)recoveredButton.remove();setFlowStep(3);take.hidden=false;status.textContent='Sesi aktif. Tekan AMBIL FOTO untuk mengambil foto.';if(frameNotice)frameNotice.textContent='Kamera siap. Sesi pemotretan dimulai.';}catch(e){if(autoStartPhotoFrame&&flowStep!==2)setFlowStep(2);if(frameNotice)frameNotice.textContent='Tidak dapat melanjutkan: '+e.message;status.textContent='Tidak dapat melanjutkan: '+e.message;if(frameLoadingLabel)frameLoadingLabel.textContent='Kamera belum siap: '+e.message;if(frameRetry){frameRetry.hidden=false;frameRetry.textContent='Coba Lagi';frameRetry.onclick=()=>{captureCameraReady=false;void beginConfiguredPhotoSession();};}
  const existingRecovery=$('#kacaRecoverCameraNow');
