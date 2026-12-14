@@ -2015,3 +2015,16 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
   color:#0b1e48!important;
   text-shadow:none!important;
 }
+
+
+/* The user-visible "PILIH FRAME" is a :before pseudo-element, not flowTitle. */
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="2"] #flowFramePanel::before{
+ color:#0b1e48!important;
+ -webkit-text-fill-color:#0b1e48!important;
+ text-shadow:none!important;
+ opacity:1!important;
+}
+
+/* Space the per-booth font importer without changing the text editor layout. */
+body.kaca-neo-blue #kacaImportPrintFonts{margin-top:7px;max-width:240px}
+body.kaca-neo-blue #kacaFontImportStatus{display:block;margin-top:6px;line-height:1.4}
