@@ -27,4 +27,6 @@ assert(backend.includes('class BoundedSessionLock:'),'start lock guard must be p
 assert(backend.includes('with BoundedSessionLock(session_lock, 2.5) as lock_acquired:'),'session-start lock must have a bounded wait');
 assert(backend.includes("'code':'SESSION_LOCK_BUSY'"),'lock timeout must be reported separately from camera failures');
 assert(backend.includes("session_start_trace('session_lock_timeout')"),'lock failures must be traceable');
+const liveNormalize=backend.slice(backend.indexOf('def _normalize_live_photo_duration('),backend.indexOf('def stop_shot_live_photo('));
+assert(liveNormalize.includes('source.release()\n        os.replace(tmp, path)'), 'Windows Live Photo must close VideoCapture before replacing MP4');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
