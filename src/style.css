@@ -2141,3 +2141,35 @@ body.photo-session-mode #content.photo-session-content[data-flow-step="3"]
  .capture-preview #countOverlay.countdown-center[hidden]{
   display:none!important;
 }
+
+
+/* Smooth appearance for operator PIN, voucher, QRIS, confirmation, gallery
+   and other dynamic dialogs. CSS only; no delays in click/PIN handlers. */
+@keyframes kacaModalBackdropEnter{
+ from{opacity:0}
+ to{opacity:1}
+}
+@keyframes kacaModalPanelEnter{
+ from{opacity:0;transform:translateY(20px) scale(.94)}
+ 70%{opacity:1;transform:translateY(-3px) scale(1.008)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+:is(.admin-pin-overlay,.session-pin-overlay,.kaca-confirm-overlay,.session-detail-overlay,.kaca-share-overlay){
+ animation:kacaModalBackdropEnter 180ms ease-out both;
+}
+:is(.admin-pin-overlay>.admin-pin-card,
+    .session-pin-overlay>.session-pin-card,
+    .kaca-confirm-overlay>.kaca-confirm-card,
+    .session-detail-overlay>.session-detail-modal,
+    .kaca-share-overlay>.kaca-share-card){
+ transform-origin:center center;
+ animation:kacaModalPanelEnter 290ms cubic-bezier(.2,.8,.25,1) both;
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.admin-pin-overlay,.session-pin-overlay,.kaca-confirm-overlay,.session-detail-overlay,.kaca-share-overlay),
+ :is(.admin-pin-overlay>.admin-pin-card,.session-pin-overlay>.session-pin-card,
+     .kaca-confirm-overlay>.kaca-confirm-card,.session-detail-overlay>.session-detail-modal,
+     .kaca-share-overlay>.kaca-share-card){
+  animation:none!important;
+ }
+}
