@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.120",
-  "description": "KACA.ID 0.9.120 automatic local/Windows font detection without manual import controls",
+  "version": "0.9.121",
+  "description": "KACA.ID 0.9.121 persistent camera reuse, reconnection and non-disruptive frame-to-capture transition",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
