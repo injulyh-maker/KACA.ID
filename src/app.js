@@ -189,7 +189,15 @@ async function kacaRestorePreferredPrimary(){
  const work=(async()=>{
    const st=await api('/api/status');
    if(kacaPrimaryStreamIsHealthy(st,savedId))return st;
-   if(Date.now()-kacaPrimaryReconnectLastFailure<8000)throw new Error('Menghubungkan kamera tersimpan kembali…');
+   // If a native camera is still marked open, never call VideoCapture.open
+   // again on that same handle. A stalled DirectShow/EDSDK read can keep it
+   // locked indefinitely: delegate safe recovery to the isolated watchdog.
+   if(st.camera_open===true){
+     if(!st.camera_lifecycle_busy)void window.kaca?.selfHealCheck?.().catch(()=>{});
+     throw new Error('Kamera masih terdaftar tetapi tidak mengirim frame. Memeriksa pemulihan driver yang aman.');
+   }
+   if(st.camera_lifecycle_busy)throw new Error('Operasi kamera sebelumnya masih berjalan. Menunggu tanpa membuka kamera kedua kali.');
+   if(Date.now()-kacaPrimaryReconnectLastFailure<30000)throw new Error('Menunggu jeda pemulihan kamera tersimpan…');
    // The saved Canon EDSDK ID is authoritative. Do not fall back to webcam.
    try{
      let opened;
@@ -1638,8 +1646,15 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
        if(notice&&notice.textContent.includes('kamera'))notice.textContent='Kamera tersimpan aktif dan siap. Tekan Lanjut untuk memulai sesi.';
        return;
      }
-     // Do not reactivate a still-working camera. The shared restore helper
-     // opens only the specifically configured device if its frames have stopped.
+     // Only attempt an automatic open if the camera is really closed
+     // and its backend lifecycle lock is free. Reopening a stalled native
+     // handle on every seven-second poll causes overlapping driver operations.
+     if(st.camera_open||st.camera_lifecycle_busy){
+       captureCameraReady=false;
+       const notice=$('#flowFrameStatus');
+       if(notice)notice.textContent='Kamera belum mengirim frame. Menunggu pemulihan aman tanpa membuka kamera berulang.';
+       return;
+     }
      await kacaRestorePreferredPrimary();
      if(frameCameraWaitStopped||!mountedFramePanel.isConnected||window.kacaCurrentMenu!=='capture')return;
      captureCameraReady=true;captureCameraCheckedAt=Date.now();

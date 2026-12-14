@@ -4217,6 +4217,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/status':
             with state_lock:
                 result = dict(state)
+                result['camera_lifecycle_busy'] = primary_camera_operation_lock.locked()
                 result['secondary_camera_open'] = (secondary_cap is not None and secondary_cap.isOpened()) or canon_secondary_controller is not None
                 result['secondary_selected'] = secondary_selected_index
                 result['active_camera_angle'] = active_camera_angle
