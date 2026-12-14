@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.118",
-  "description": "KACA.ID 0.9.118 preserves N/R in photo frame lettering and improves frame title contrast",
+  "version": "0.9.119",
+  "description": "KACA.ID 0.9.119 readable frame title and six user-importable local print fonts",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
