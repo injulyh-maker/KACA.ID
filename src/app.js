@@ -1566,9 +1566,10 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    if(frameNotice)frameNotice.textContent='Kamera tidak siap. Memeriksa pemulihan otomatis yang aman…';
    let healing=null;
    try{healing=await window.kaca?.selfHealCheck?.();}catch(healErr){console.warn('[KACA_FRAME_AUTO_HEAL]',healErr);}
+   // A disconnected USB device is not a failed backend. Keep its saved ID,
+   // never restart a healthy service and let the frame-page watcher retry.
    if(healing?.status==='healthy'){
-     captureCameraReady=false;
-     await ensureCaptureCamera();
+     throw new Error('Menunggu kamera tersimpan tersambung kembali: '+firstCameraError.message);
    }else{
      throw new Error(firstCameraError.message+(healing?.status?' · Pemulihan: '+healing.status:''));
    }
@@ -1593,7 +1594,37 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
    }catch(recoveryError){status.textContent='Pemulihan kamera gagal: '+recoveryError.message;cameraRecovery.hidden=false;}
    finally{cameraRecovery.disabled=false;cameraRecovery.textContent='Pulihkan Layanan Kamera (Tanpa Menutup Aplikasi)';}
  };
- hideFlowSlideLoading();}finally{btn.textContent='LANJUT';btn.disabled=!activeFrameList.length||!!session;}};$('#flowFrameNext').onclick=beginConfiguredPhotoSession;const photoExitButton=$('#flowExit');
+ hideFlowSlideLoading();}finally{btn.textContent='LANJUT';btn.disabled=!activeFrameList.length||!!session;}};$('#flowFrameNext').onclick=beginConfiguredPhotoSession;
+
+ // Recover a physically reconnected USB camera without restarting the app.
+ // This monitor operates only while choosing a frame, never while a shutter
+ // or print job is running. Saved device IDs are authoritative.
+ let frameCameraWaitBusy=false;
+ const frameCameraWaitTimer=setInterval(async()=>{
+   if(!root.isConnected){clearInterval(frameCameraWaitTimer);return;}
+   if(frameCameraWaitBusy||flowStep!==2||session||root!==$('#content')||$('#flowFrameNext')?.disabled)return;
+   frameCameraWaitBusy=true;
+   try{
+     const st=await api('/api/status');
+     if(kacaPrimaryStreamIsHealthy(st,kacaPreferredPrimaryId())){
+       captureCameraReady=true;captureCameraCheckedAt=Date.now();
+       const notice=$('#flowFrameStatus');
+       if(notice&&notice.textContent.includes('kamera'))notice.textContent='Kamera tersimpan aktif dan siap. Tekan Lanjut untuk memulai sesi.';
+       return;
+     }
+     // Do not reactivate a still-working camera. The shared restore helper
+     // opens only the specifically configured device if its frames have stopped.
+     await kacaRestorePreferredPrimary();
+     captureCameraReady=true;captureCameraCheckedAt=Date.now();
+     const notice=$('#flowFrameStatus');
+     if(notice)notice.textContent='Kamera tersimpan kembali terhubung. Tekan Lanjut.';
+   }catch(err){
+     captureCameraReady=false;
+     const notice=$('#flowFrameStatus');
+     if(notice&&flowStep===2)notice.textContent='Menunggu kamera yang dipilih di Pengaturan tersambung kembali. Frame tetap dapat dipilih.';
+   }finally{frameCameraWaitBusy=false;}
+ },7000);
+const photoExitButton=$('#flowExit');
  photoExitButton.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14 3v4H8a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h6v-4H8a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h6v4l8-6-8-6Z"/></svg>';photoExitButton.setAttribute('aria-label','Kembali ke Dasbor');photoExitButton.title='Kembali ke Dasbor';
  photoExitButton.classList.add('kaca-operator-session-exit');
  root.appendChild(photoExitButton); // Keep button visible even when flow headers are hidden.
@@ -2448,7 +2479,7 @@ const angleSwitch=angleSwitchEl;const syncAngleSwitch=()=>{const angle=Number(se
  renderFilterChoices();
  const target=()=>{const layout=Array.isArray(settings.layoutSlots)?settings.layoutSlots:[];if(layout.length){const used=layout.map((v,i)=>Number.isInteger(Number(v.photo_index))?Number(v.photo_index):i);return Math.max(1,Math.min(8,Math.max(...used)+1));}return Math.max(1,Math.min(8,Number(settings.frameSlots||4)));};
  const update=()=>{mirrorToggleEl.disabled=busy;angleSwitchEl.disabled=busy||!settings.multicamEnabled||(!settings.multicamCamera2Ready&&Number(settings.activeCameraAngle||0)===0);counter.textContent=mode==='fixed_count'?`${photos.length} / ${target()} kesempatan foto`:`${photos.length} foto terkumpul`;if(mode==='fixed_count')progress.style.width=`${Math.min(100,photos.length/target()*100)}%`;take.disabled=!session||busy||selectionMode||(mode==='fixed_count'&&photos.length>=target());retake.disabled=!session||busy||photos.length===0;endCapture.disabled=!session||busy||selectionMode||mode!=='timed';finish.disabled=!session||busy||!selectionMode&&!(mode==='fixed_count'&&photos.length>=target());};
- const ensureCaptureCamera=async()=>{try{let st=await kacaRestorePreferredPrimary();if(st.camera_open===true || (st.ok===true && st.camera_open!==false)){if(settings.multicamEnabled&&settings.multicamCamera2!==null&&settings.multicamCamera2!==undefined){try{const secondId=String(settings.multicamCamera2);if(secondId.startsWith('canon_edsdk_'))await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id:secondId})});else await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(secondId)})});settings.multicamCamera2Ready=true;angleSwitchEl.disabled=false;}catch(e){settings.multicamCamera2Ready=false;angleSwitchEl.disabled=true;status.textContent='Kamera utama aktif; kamera kedua gagal dibuka: '+e.message;}}const previewRotation=Number(settings.cameraRotation??0),previewFlipX=!!settings.cameraFlipHorizontal,previewFlipY=!!settings.cameraFlipVertical,previewMirror=mirrorToggleEl.checked;live.style.transform=`scaleX(${(previewFlipX?-1:1)*(previewMirror?-1:1)}) scaleY(${previewFlipY?-1:1}) rotate(${previewRotation}deg)`;live.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;const angle=settings.multicamEnabled&&Number(settings.activeCameraAngle||0)===1&&settings.multicamCamera2Ready?1:0;await api('/api/camera/angle',{method:'POST',body:JSON.stringify({angle})}).catch(()=>{});live.src=`http://127.0.0.1:8765/${angle===1?'api/stream-secondary.mjpg':'api/stream.mjpg'}?capture=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;syncAngleSwitch();live.onload=()=>{noVideo.style.display='none';};live.onerror=()=>{noVideo.textContent='Stream kamera terputus. Periksa koneksi kamera.';};status.textContent=`Kamera aktif: index ${st.selected}, ${st.frame_width}×${st.frame_height}. Siap memulai sesi.`;}else throw new Error('Kamera belum dapat dibuka otomatis. Periksa menu Perangkat.');captureCameraReady=true;captureCameraCheckedAt=Date.now();}catch(e){captureCameraReady=false;status.textContent='Kamera belum siap: '+e.message;throw e;}};let captureCameraReady=false,captureCameraCheckedAt=0;
+ const ensureCaptureCamera=async()=>{try{let st=await kacaRestorePreferredPrimary();if(st.camera_open===true || (st.ok===true && st.camera_open!==false)){if(settings.multicamEnabled&&settings.multicamCamera2!==null&&settings.multicamCamera2!==undefined){try{const secondId=String(settings.multicamCamera2);if(st.secondary_camera_open && String(st.secondary_selected)===secondId){settings.multicamCamera2Ready=true;angleSwitchEl.disabled=false;}else if(secondId.startsWith('canon_edsdk_'))await api('/api/camera/secondary/canon/open',{method:'POST',body:JSON.stringify({id:secondId})});else await api('/api/camera/secondary/open',{method:'POST',body:JSON.stringify({index:Number(secondId)})});settings.multicamCamera2Ready=true;angleSwitchEl.disabled=false;}catch(e){settings.multicamCamera2Ready=false;angleSwitchEl.disabled=true;status.textContent='Kamera utama aktif; kamera kedua gagal dibuka: '+e.message;}}const previewRotation=Number(settings.cameraRotation??0),previewFlipX=!!settings.cameraFlipHorizontal,previewFlipY=!!settings.cameraFlipVertical,previewMirror=mirrorToggleEl.checked;live.style.transform=`scaleX(${(previewFlipX?-1:1)*(previewMirror?-1:1)}) scaleY(${previewFlipY?-1:1}) rotate(${previewRotation}deg)`;live.style.filter=`brightness(${Number(settings.livePreviewBrightness??100)}%)`;const angle=settings.multicamEnabled&&Number(settings.activeCameraAngle||0)===1&&settings.multicamCamera2Ready?1:0;await api('/api/camera/angle',{method:'POST',body:JSON.stringify({angle})}).catch(()=>{});live.src=`http://127.0.0.1:8765/${angle===1?'api/stream-secondary.mjpg':'api/stream.mjpg'}?capture=${Date.now()}&quality=${Number(settings.livePreviewQuality??76)}&fps=${Number(settings.livePreviewFps??15)}`;syncAngleSwitch();live.onload=()=>{noVideo.style.display='none';};live.onerror=()=>{noVideo.textContent='Stream kamera terputus. Periksa koneksi kamera.';};status.textContent=`Kamera aktif: index ${st.selected}, ${st.frame_width}×${st.frame_height}. Siap memulai sesi.`;}else throw new Error('Kamera belum dapat dibuka otomatis. Periksa menu Perangkat.');captureCameraReady=true;captureCameraCheckedAt=Date.now();}catch(e){captureCameraReady=false;status.textContent='Kamera belum siap: '+e.message;throw e;}};let captureCameraReady=false,captureCameraCheckedAt=0;
  // Only recover the current session's camera when a shutter/countdown is NOT running.
  // Recovery leaves the photo session and its photos intact.
  window.kacaCameraWatchStop?.();
