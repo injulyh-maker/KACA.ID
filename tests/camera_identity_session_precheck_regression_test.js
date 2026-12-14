@@ -22,4 +22,9 @@ assert(app.includes("if(diagnostic.reason==='device_mismatch')"),
 assert(app.includes('[KACA_FRAME_CAMERA_PRECHECK_FAILED]'));
 assert(app.includes('[KACA_PHOTO_SESSION_START_FAILED]'));
 assert(app.includes('Gagal membuat sesi foto: '));
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+assert(backend.includes('class BoundedSessionLock:'),'start lock guard must be present');
+assert(backend.includes('with BoundedSessionLock(session_lock, 2.5) as lock_acquired:'),'session-start lock must have a bounded wait');
+assert(backend.includes("'code':'SESSION_LOCK_BUSY'"),'lock timeout must be reported separately from camera failures');
+assert(backend.includes("session_start_trace('session_lock_timeout')"),'lock failures must be traceable');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
