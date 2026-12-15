@@ -51,4 +51,7 @@ assert(statusHandler.includes("'code':'CAMERA_STATUS_LOCK_BUSY'"), 'lock content
 assert(app.includes('function kacaReleaseDetachedCameraStreams()'), 'navigation must explicitly close old MJPEG streams');
 assert(app.includes('window.kacaCameraWatchStop?.();kacaReleaseDetachedCameraStreams();'), 'cleanup must run before page DOM replacement');
 assert(app.includes("img.removeAttribute('src');"), 'old preview HTTP request must be detached');
+assert(backend.includes("tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp', dir=folder)"), 'session JSON writers must use unique temp filenames');
+assert(backend.includes('_write_json_atomic_unique(manifest_path, session)'), 'manifest must be saved through unique atomic writer');
+assert(backend.includes("_write_json_atomic_unique(os.path.join(folder, 'Session_Info.json'), info)"), 'archive info must use unique atomic writer');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
