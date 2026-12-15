@@ -72,4 +72,6 @@ assert(backend.includes("monitor_native_call('live.VideoWriter.release')"), 'Liv
 assert(backend.includes("monitor_native_call('session.VideoWriter.release')"), 'session recording release must be monitored');
 assert(backend.includes("'[KACA_NATIVE_OPERATION_STALL]'"), 'stalled native operation must be reported');
 assert(backend.includes("'[KACA_NATIVE_OPERATION_STACK]'"), 'native operation stack must be reported');
+assert(backend.includes('render_media_limit = threading.BoundedSemaphore(1)'), 'background Live/GIF workers must be serialized');
+assert(backend.includes('with render_media_limit:\\n            with render_heavy_limit:'.replace('\\n','\n')), 'background media must not consume both heavy render slots');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
