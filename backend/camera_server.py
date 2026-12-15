@@ -5078,10 +5078,22 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get('auto_print'):
                 return self.send_json({'ok':False,'error':'Antrean ini khusus cetak otomatis'},400)
             try:
-                job=print_queue.enqueue(sid, data)
+                secondary_enabled = data.get('secondary_printer_enabled') is True
+                primary = str(data.get('printer_name') or '').strip()
+                secondary = str(data.get('secondary_printer_name') or '').strip()
+                if not primary:
+                    raise ValueError('Printer utama belum dipilih')
+                if secondary_enabled and (not secondary or secondary.casefold() == primary.casefold()):
+                    raise ValueError('Secondary Printer harus dipilih dan berbeda dari printer utama')
+                job=print_queue.enqueue(sid, data, kind='auto')
+                secondary_job=None
+                if secondary_enabled:
+                    secondary_settings=dict(data, printer_name=secondary)
+                    secondary_job=print_queue.enqueue(sid, secondary_settings, kind='secondary')
             except ValueError as exc:
                 return self.send_json({'ok':False,'error':str(exc)},400)
-            return self.send_json({'ok':True,'job':job,'message':'Pekerjaan cetak tersimpan. Pencetakan berjalan meski pelanggan menekan Selesai.'})
+            return self.send_json({'ok':True,'job':job,'secondary_job':secondary_job,
+                'message':'Antrean printer utama dan printer kedua tersimpan terpisah.' if secondary_job else 'Pekerjaan cetak tersimpan. Pencetakan berjalan meski pelanggan menekan Selesai.'})
         if path == '/api/print-queue/retry':
             try:
                 job=print_queue.retry(data.get('job_id'))
@@ -5597,8 +5609,11 @@ class Handler(BaseHTTPRequestHandler):
             image_path=asset['path']
             if manifest.get('drive_qr_enabled'):
                 write_manifest(manifest)
-            if bool(data.get('auto_print')) and manifest.get('auto_print_completed'):
-                return self.send_json({'ok':True,'already_printed':True,'message':'Cetak otomatis sudah pernah dikirim untuk sesi ini.'})
+            print_target = 'secondary' if data.get('print_target') == 'secondary' else 'primary'
+            completed_key = 'auto_print_completed_secondary' if print_target == 'secondary' else 'auto_print_completed'
+            if bool(data.get('auto_print')) and manifest.get(completed_key):
+                return self.send_json({'ok':True,'already_printed':True,'print_target':print_target,
+                                       'message':'Cetak otomatis sudah pernah dikirim ke printer ini untuk sesi ini.'})
             if sys.platform!='win32': return self.send_json({'ok':False,'error':'Cetak langsung hanya didukung pada Windows.'},501)
             printer=str(data.get('printer_name') or '').strip()
             if not printer: return self.send_json({'ok':False,'error':'Pilih dan simpan printer pada menu Printer & Kertas terlebih dahulu.'},400)
@@ -5670,13 +5685,13 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 result=subprocess.check_output([ps_path,'-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',ps],stderr=subprocess.STDOUT,timeout=45,text=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env)
                 if bool(data.get('auto_print')):
                     updated=read_manifest(sid) or manifest
-                    updated['auto_print_completed']=True
-                    updated['auto_print_completed_at']=datetime.datetime.now().isoformat(timespec='seconds')
+                    updated[completed_key]=True
+                    updated[completed_key+'_at']=datetime.datetime.now().isoformat(timespec='seconds')
                     write_manifest(updated)
                 if extra_transaction:
                     # Do not retain print-job history once Windows accepted the spool.
                     extra_print_manager.completed(extra_transaction)
-                return self.send_json({'ok':True,'message':f'Hasil sesi berhasil dikirim ke antrean printer {printer} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {paper} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {copies} salinan.','printer':printer,'paper_size':paper,'copies':copies,'details':result.strip()})
+                return self.send_json({'ok':True,'print_target':print_target,'message':f'Hasil sesi berhasil dikirim ke antrean printer {printer} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {paper} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {copies} salinan.','printer':printer,'paper_size':paper,'copies':copies,'details':result.strip()})
             except subprocess.CalledProcessError as exc:
                 if extra_transaction:extra_print_manager.failed(extra_transaction)
                 detail=(exc.output or str(exc)).strip()[-1800:]
