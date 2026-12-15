@@ -60,6 +60,25 @@ class PrintQueueHTTPTests(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertEqual(len(queued['jobs']), 1)
 
+    def test_dual_printer_queue_and_validation(self):
+        sid='test-session-012345'
+        payload={'printer_name':'Primary','secondary_printer_enabled':True,
+                 'secondary_printer_name':'Secondary','auto_print':True}
+        with patch.object(server,'read_manifest',return_value={'id':sid}):
+            status,result=self.request(f'/api/session/{sid}/print-queue',payload)
+            self.assertEqual(status,200,result)
+            self.assertEqual(result['job']['kind'],'auto')
+            self.assertEqual(result['secondary_job']['kind'],'secondary')
+            status,again=self.request(f'/api/session/{sid}/print-queue',payload)
+            self.assertEqual(status,200,again)
+            self.assertEqual(result['secondary_job']['id'],again['secondary_job']['id'])
+            status,listed=self.request('/api/print-queue')
+            self.assertEqual(status,200)
+            self.assertEqual({x['kind'] for x in listed['jobs']},{'auto','secondary'})
+            status,invalid=self.request(f'/api/session/{sid}/print-queue',{
+                **payload,'secondary_printer_name':'primary'})
+            self.assertEqual(status,400,invalid)
+
     def test_never_print_unfinished_or_unpainted_text(self):
         sid = 'test-session-012345'
         folder = Path(self.tmp.name) / sid
