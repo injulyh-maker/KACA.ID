@@ -3998,6 +3998,8 @@ class Handler(BaseHTTPRequestHandler):
         if download_name:
             safe_name = re.sub(r'[^A-Za-z0-9._-]', '_', download_name)
             self.send_header('Content-Disposition', f'attachment; filename=\"{safe_name}\"')
+        self.send_header('Connection', 'close')
+        self.close_connection = True
         self.end_headers()
         with open(file_path, 'rb') as stream:
             shutil.copyfileobj(stream, self.wfile, length=256 * 1024)
@@ -4029,6 +4031,8 @@ class Handler(BaseHTTPRequestHandler):
         if requested:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
         self.send_header('Content-Length',str(count))
         self.send_header('Cache-Control','no-store')
+        self.send_header('Connection','close')
+        self.close_connection=True
         self.end_headers()
         with open(file_path,'rb') as video:
             video.seek(start)
