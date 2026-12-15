@@ -78,6 +78,37 @@ class PrintQueueTests(unittest.TestCase):
         self.assertFalse(self.queue.process_once())
         self.assertEqual(self.queue.retry(job['id'])['status'], 'pending')
 
+    def test_two_printers_are_independent_and_idempotent(self):
+        primary=self.queue.enqueue('session-012345', self.settings, kind='auto')
+        second_settings={**self.settings,'printer_name':'Second Windows Printer'}
+        secondary=self.queue.enqueue('session-012345', second_settings, kind='secondary')
+        self.assertNotEqual(primary['id'],secondary['id'])
+        self.assertEqual(secondary['kind'],'secondary')
+        self.assertEqual(self.queue.enqueue('session-012345',second_settings,kind='secondary')['id'],secondary['id'])
+        with patch('urllib.request.urlopen',return_value=FakeResponse()) as urlopen:
+            self.assertTrue(self.queue.process_once())
+            self.assertTrue(self.queue.process_once())
+            self.assertFalse(self.queue.process_once())
+            self.assertEqual(urlopen.call_count,2)
+            payloads=[json.loads(call.args[0].data.decode('utf-8')) for call in urlopen.call_args_list]
+            self.assertEqual({p['printer_name'] for p in payloads},{'Test printer','Second Windows Printer'})
+            self.assertEqual({p['print_target'] for p in payloads},{'primary','secondary'})
+        self.assertEqual(self.queue.list(),[])
+
+    def test_secondary_failure_does_not_replay_primary(self):
+        self.queue.enqueue('session-012345',self.settings,kind='auto')
+        self.queue.enqueue('session-012345',{**self.settings,'printer_name':'Secondary'},kind='secondary')
+        with patch('urllib.request.urlopen',return_value=FakeResponse()):
+            self.queue.process_once()
+        with patch('urllib.request.urlopen',side_effect=TimeoutError('secondary spool uncertain')):
+            self.queue.process_once()
+        jobs=self.queue.list()
+        self.assertEqual(len(jobs),1)
+        self.assertEqual(jobs[0]['kind'],'secondary')
+        self.assertEqual(jobs[0]['status'],'uncertain')
+        with self.queue._connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM print_jobs WHERE kind='auto' AND status='submitted'").fetchone()[0],1)
+
     def test_invalid_inputs(self):
         with self.assertRaises(ValueError): self.queue.enqueue('../../etc/passwd', self.settings)
         with self.assertRaises(ValueError): self.queue.enqueue('session-012345', {})
