@@ -6110,6 +6110,48 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
         return self.send_json({'ok': False, 'error': 'Not found'}, 404)
 
 
+def _native_lock_stall_watchdog(stop_event):
+    """Capture stack evidence for native OpenCV/encoder stalls without altering camera state.
+
+    A long cv2.VideoWriter.write or .release can hold video_lock while a session
+    HTTP worker holds session_lock. Record stacks only after a sustained stall.
+    This observer never acquires session or video locks in blocking mode.
+    """
+    locks = (('video_lock', video_lock), ('session_lock', session_lock))
+    since = {}
+    last_report = {}
+    while not stop_event.wait(1.0):
+        now = time.monotonic()
+        for name, lock in locks:
+            acquired = lock.acquire(blocking=False)
+            if acquired:
+                lock.release()
+                since.pop(name, None)
+                continue
+            since.setdefault(name, now)
+            elapsed = now - since[name]
+            if elapsed < 8.0 or now - last_report.get(name, 0) < 30.0:
+                continue
+            last_report[name] = now
+            print('[KACA_NATIVE_LOCK_STALL]', name,
+                  'blocked_seconds', round(elapsed, 1),
+                  'python_threads', threading.active_count(), flush=True)
+            frames = sys._current_frames()
+            for thread in threading.enumerate():
+                if thread.ident not in frames or thread.name == 'kaca-native-lock-watchdog':
+                    continue
+                if not (thread.name.startswith('Thread-') or
+                        any(term in thread.name.lower() for term in
+                            ('camera', 'session', 'render', 'live', 'http', 'drive', 'archive'))):
+                    continue
+                trace = traceback.extract_stack(frames[thread.ident], limit=16)
+                detail = ' <- '.join(
+                    f'{os.path.basename(entry.filename)}:{entry.lineno}:{entry.name}'
+                    for entry in trace[-12:])
+                print('[KACA_NATIVE_THREAD_STACK]', name, thread.name,
+                      'ident', thread.ident, detail, flush=True)
+
+
 if __name__ == '__main__':
     print(f'[BACKEND_DIAGNOSTIC] python={sys.executable} version={sys.version.split()[0]} platform={sys.platform}', flush=True)
     if cv2 is None:
@@ -6119,6 +6161,10 @@ if __name__ == '__main__':
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     print_queue.start()
+    native_lock_watchdog_stop=threading.Event()
+    threading.Thread(target=_native_lock_stall_watchdog,
+                     args=(native_lock_watchdog_stop,),
+                     name='kaca-native-lock-watchdog',daemon=True).start()
     render_recovery_stop=threading.Event()
     threading.Thread(target=render_recovery_watchdog,args=(render_recovery_stop,),name='kaca-render-recovery',daemon=True).start()
     print(f'KACA_CAMERA_BACKEND_READY http://{HOST}:{PORT} opencv={cv2.__version__ if cv2 else "UNAVAILABLE"}', flush=True)
@@ -6127,6 +6173,7 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     finally:
+        native_lock_watchdog_stop.set()
         render_recovery_stop.set()
         stop_session_video()
         close_camera()
