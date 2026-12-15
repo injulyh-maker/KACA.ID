@@ -4243,33 +4243,42 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'ok':True,'session_active':photo_active or video_active,
                                    'photo_active':photo_active,'video_active':video_active})
         if path == '/api/status':
-            with state_lock:
+            # Do not make routine status polling depend on native camera calls
+            # or a high-resolution Live Photo encoder holding video_lock.
+            # If state_lock is unexpectedly stuck, return an actionable 503
+            # instead of exhausting the renderer's six-second timeout.
+            if not state_lock.acquire(timeout=0.25):
+                print('[CAMERA_STATUS_LOCK_BUSY] state_lock wait exceeded 250 ms',flush=True)
+                return self.send_json({'ok':False,'code':'CAMERA_STATUS_LOCK_BUSY',
+                    'error':'Pembacaan status kamera tertahan oleh operasi internal.'},503)
+            try:
                 result = dict(state)
                 result['camera_lifecycle_busy'] = primary_camera_operation_lock.locked()
-                result['secondary_camera_open'] = (secondary_cap is not None and secondary_cap.isOpened()) or canon_secondary_controller is not None
+                # Never call OpenCV .isOpened() while serving /api/status:
+                # a native driver stall can block the entire HTTP worker.
+                result['secondary_camera_open'] = secondary_cap is not None or canon_secondary_controller is not None
                 result['secondary_selected'] = secondary_selected_index
                 result['active_camera_angle'] = active_camera_angle
-                if state['last_frame_time']:
-                    result['last_frame_age_ms'] = round((time.time() - state['last_frame_time']) * 1000)
-                else:
-                    result['last_frame_age_ms'] = None
-            controller = canon_controller
-            if controller is not None:
+                last_time = state.get('last_frame_time')
+                result['last_frame_age_ms'] = round((time.time() - last_time) * 1000) if last_time else None
+            finally:
+                state_lock.release()
+            # Canon EDSDK diagnostics can touch an isolated native worker.
+            # Keep routine polling independent; diagnostic details are
+            # available from the dedicated Canon diagnostic flows.
+            if result.get('backend') == 'Canon EDSDK Live View' and canon_controller is not None:
+                result['canon_diagnostics_deferred'] = True
+            if video_lock.acquire(timeout=0.05):
                 try:
-                    canon_diag = controller.status()
-                    result['canon_diagnostics'] = canon_diag
-                    if result.get('backend') == 'Canon EDSDK Live View':
-                        result['reader_alive'] = bool(
-                            canon_diag.get('worker_alive') and canon_diag.get('frame_reader_alive')
-                        )
-                except Exception as diag_exc:
-                    result['canon_diagnostics'] = {'diagnostic_error': str(diag_exc)}
-            with video_lock:
-                result['live_photo_recording'] = bool(shot_video_path)
-                result['live_photo_frames'] = shot_video_frame_count
-                result['live_photo_target_seconds'] = shot_video_target_seconds if shot_video_path else 0
-                result['live_photo_session_id'] = shot_video_session_id
-                result['live_photo_number'] = shot_video_number
+                    result['live_photo_recording'] = bool(shot_video_path)
+                    result['live_photo_frames'] = shot_video_frame_count
+                    result['live_photo_target_seconds'] = shot_video_target_seconds if shot_video_path else 0
+                    result['live_photo_session_id'] = shot_video_session_id
+                    result['live_photo_number'] = shot_video_number
+                finally:
+                    video_lock.release()
+            else:
+                result['live_photo_status_busy'] = True
             return self.send_json(result)
         if path == '/api/video-test.mp4':
             fp=os.path.join(DATA_DIR,'video-test.mp4')
