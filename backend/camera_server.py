@@ -5038,6 +5038,12 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({'ok': False, 'error': 'Not found'}, 404)
 
     def do_POST(self):
+        # Entry point before JSON body parsing: distinguishes a missing HTTP
+        # handler from a blocked body read or a slow session-start operation.
+        is_session_start = urlparse(self.path).path == '/api/session/start'
+        request_started = time.monotonic()
+        if is_session_start:
+            print('[SESSION_HTTP_ACCEPT]', 'thread', threading.current_thread().name, flush=True)
         try:
             return self._do_POST()
         except Exception as exc:
@@ -5049,6 +5055,10 @@ class Handler(BaseHTTPRequestHandler):
                 # The client may already have disconnected; keep the traceback in
                 # the backend log so the root cause is still visible.
                 return None
+        finally:
+            if is_session_start:
+                print('[SESSION_HTTP_DONE]', 'elapsed_ms',
+                      round((time.monotonic()-request_started)*1000), flush=True)
 
     def _do_POST(self):
         global active_session, video_test_writer, video_test_path, video_test_started, video_test_frames, video_test_fps, video_test_width, video_test_height, video_test_passed
