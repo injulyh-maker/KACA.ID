@@ -1,5 +1,6 @@
 import json, threading, time, sys, traceback, os, uuid, datetime, re, base64, zipfile, copy, shutil, queue, subprocess, hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import contextmanager
 from urllib.parse import urlparse, unquote, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from google_drive import GoogleDriveManager
@@ -65,6 +66,26 @@ preview_encoded_secondary_quality = PREVIEW_JPEG_QUALITY
 reader_thread = None
 stop_reader = threading.Event()
 video_lock = threading.RLock()
+
+# Track long-running native calls independently of Python lock acquisition.
+# These records never hold a camera/encoder lock and preserve normal behavior.
+native_operation_lock = threading.Lock()
+native_operations = {}
+@contextmanager
+def monitor_native_call(name):
+    started = time.monotonic()
+    ident = threading.get_ident()
+    with native_operation_lock:
+        native_operations[ident] = (name, started)
+    try:
+        yield
+    finally:
+        elapsed = time.monotonic() - started
+        with native_operation_lock:
+            native_operations.pop(ident, None)
+        if elapsed > 1.0:
+            print('[KACA_NATIVE_SLOW_CALL]', name, 'duration_ms',
+                  round(elapsed * 1000), 'thread', threading.current_thread().name, flush=True)
 session_video_writer = None
 session_video_path = None
 session_video_id = None
@@ -1997,7 +2018,8 @@ def stop_session_video():
         session_video_id = None
     if writer is not None:
         try:
-            writer.release()
+            with monitor_native_call('session.VideoWriter.release'):
+                writer.release()
             print(f'[VIDEO] session recording stopped: {path}', flush=True)
         except Exception as exc:
             print('[VIDEO_STOP_ERROR]', repr(exc), flush=True)
@@ -2278,7 +2300,8 @@ def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, m
     writer = None
     chosen = None
     for candidate in ('mp4v', 'avc1', 'H264', 'MP4V'):
-        trial = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*candidate), fps, (w, h))
+        with monitor_native_call('live.VideoWriter.open.' + candidate):
+            trial = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*candidate), fps, (w, h))
         if trial is not None and trial.isOpened():
             try:
                 if hasattr(cv2,'VIDEOWRITER_PROP_QUALITY'): trial.set(cv2.VIDEOWRITER_PROP_QUALITY, {'high':70,'balanced':55,'compact':40}.get(str(quality),55))
@@ -2530,7 +2553,9 @@ def stop_shot_live_photo(discard=False):
     elapsed = max(0.0, time.monotonic() - started) if started else 0.0
     raw_frame_count = count  # preserve real camera frame throughput before duration retiming
     if writer is not None:
-        try: writer.release()
+        try:
+            with monitor_native_call('live.VideoWriter.release'):
+                writer.release()
         except Exception: pass
     if discard or not path or count < 2:
         if path:
@@ -3093,7 +3118,8 @@ def _encode_preview_jpeg(frame, quality=PREVIEW_JPEG_QUALITY):
         h, w = frame.shape[:2]
         scale = min(1.0, 1280.0 / max(1, w), 720.0 / max(1, h))
         preview = cv2.resize(frame, (max(1,int(w*scale)), max(1,int(h*scale))), interpolation=cv2.INTER_AREA) if scale < 1.0 else frame
-        ok, encoded = cv2.imencode('.jpg', preview, [int(cv2.IMWRITE_JPEG_QUALITY), max(40, min(95, int(quality or PREVIEW_JPEG_QUALITY)))])
+        with monitor_native_call('preview.cv2.imencode'):
+            ok, encoded = cv2.imencode('.jpg', preview, [int(cv2.IMWRITE_JPEG_QUALITY), max(40, min(95, int(quality or PREVIEW_JPEG_QUALITY)))])
         return encoded.tobytes() if ok else None
     except Exception as exc:
         print('[PREVIEW_ENCODE_ERROR]', repr(exc), flush=True); return None
@@ -3149,7 +3175,8 @@ def publish_frame(frame):
                     shot_frame = _apply_camera_orientation(frame, shot_video_rotation, shot_video_flip_horizontal, shot_video_flip_vertical, shot_video_mirror)
                     if shot_frame.shape[1] != shot_video_width or shot_frame.shape[0] != shot_video_height:
                         shot_frame = cv2.resize(shot_frame, (shot_video_width, shot_video_height), interpolation=cv2.INTER_AREA)
-                    shot_video_writer.write(__import__('numpy').ascontiguousarray(shot_frame))
+                    with monitor_native_call('live.VideoWriter.write'):
+                        shot_video_writer.write(__import__('numpy').ascontiguousarray(shot_frame))
                     shot_video_frame_count += 1
                     shot_video_last_write = now_mono
             except Exception as exc:
@@ -3157,7 +3184,8 @@ def publish_frame(frame):
         if video_test_writer is not None:
             try:
                 test_frame = cv2.flip(frame, 1) if False else frame
-                video_test_writer.write(__import__('numpy').ascontiguousarray(test_frame))
+                with monitor_native_call('test.VideoWriter.write'):
+                    video_test_writer.write(__import__('numpy').ascontiguousarray(test_frame))
                 video_test_frames += 1
             except Exception as exc:
                 print('[VIDEO_TEST_WRITE_ERROR]', repr(exc), flush=True)
@@ -3165,7 +3193,8 @@ def publish_frame(frame):
         writer = session_video_writer
         if writer is not None and (now_mono - session_video_last_write) >= 0.05:
             try:
-                writer.write(frame)
+                with monitor_native_call('session.VideoWriter.write'):
+                    writer.write(frame)
                 session_video_last_write = now_mono
             except Exception as exc:
                 print('[VIDEO_WRITE_ERROR]', repr(exc), flush=True)
@@ -3444,7 +3473,8 @@ def reader():
             ok, frame = False, None
         else:
             try:
-                ok, frame = current.read()
+                with monitor_native_call('camera.VideoCapture.read'):
+                    ok, frame = current.read()
             except Exception as e:
                 ok, frame = False, None
                 with state_lock:
@@ -6140,6 +6170,19 @@ def _native_lock_stall_watchdog(stop_event):
     last_report = {}
     while not stop_event.wait(1.0):
         now = time.monotonic()
+        with native_operation_lock:
+            native_snapshot = list(native_operations.items())
+        for ident, (op, started) in native_snapshot:
+            elapsed = now - started
+            if elapsed >= 8.0 and now - last_report.get(('native', ident, op), 0) >= 30.0:
+                last_report[('native', ident, op)] = now
+                print('[KACA_NATIVE_OPERATION_STALL]', op, 'thread_ident', ident,
+                      'elapsed_seconds', round(elapsed, 1), flush=True)
+                frame = sys._current_frames().get(ident)
+                if frame:
+                    print('[KACA_NATIVE_OPERATION_STACK]', op,
+                          ' | '.join(f'{os.path.basename(item.filename)}:{item.lineno}:{item.name}'
+                                     for item in traceback.extract_stack(frame, limit=16)), flush=True)
         for name, lock in locks:
             acquired = lock.acquire(blocking=False)
             if acquired:
