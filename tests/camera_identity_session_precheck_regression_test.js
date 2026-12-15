@@ -42,4 +42,10 @@ assert(handler.includes("self.send_header('Connection','close')"), 'Video-range 
 assert(handler.includes('self.close_connection = True'), 'JSON handlers must release worker threads');
 assert(backend.includes("'http_thread_count': threading.active_count()"), 'health endpoint should expose active thread count');
 assert(!backend.includes("self.send_header('Connection','keep-alive')"), 'MJPEG stream must not force persistent connections');
+const statusHandler=backend.slice(backend.indexOf("        if path == '/api/status':"),backend.indexOf("        if path == '/api/video-test.mp4':"));
+assert(statusHandler.includes('state_lock.acquire(timeout=0.25)'), 'status must bound state lock wait');
+assert(statusHandler.includes('video_lock.acquire(timeout=0.05)'), 'status must not wait indefinitely for recording encoder');
+assert(!statusHandler.includes('secondary_cap.isOpened()'), 'status must not invoke native camera calls');
+assert(!statusHandler.includes('canon_controller.status()'), 'status must avoid blocking Canon status calls');
+assert(statusHandler.includes("'code':'CAMERA_STATUS_LOCK_BUSY'"), 'lock contention must report precise error');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
