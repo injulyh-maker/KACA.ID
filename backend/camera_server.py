@@ -4048,8 +4048,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
         self.send_header('Access-Control-Allow-Private-Network', 'true')
         self.send_header('Vary', 'Origin')
+        # Each keep-alive socket holds an HTTP worker thread on Windows.
+        # JSON polling must release the worker after each response.
+        self.send_header('Connection', 'close')
+        self.close_connection = True
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            print('[JSON_CLIENT_DISCONNECTED]', self.path.split('?')[0], flush=True)
 
     def do_OPTIONS(self):
         # Electron loads the UI from file:// and talks to the local camera API.
@@ -4063,6 +4070,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Max-Age', '600')
         self.send_header('Content-Length', '0')
         self.send_header('Vary', 'Origin')
+        self.send_header('Connection', 'close')
+        self.close_connection = True
         self.end_headers()
 
     def do_GET(self):
@@ -4383,7 +4392,7 @@ class Handler(BaseHTTPRequestHandler):
             stream_query = parse_qs(urlparse(self.path).query)
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['10'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
-            self.send_response(200); self.send_header('Cache-Control','no-store'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.end_headers(); last_id=-1; last_sent_at=0.0
+            self.send_response(200); self.send_header('Cache-Control','no-store'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.send_header('Connection','close'); self.close_connection=True; self.end_headers(); last_id=-1; last_sent_at=0.0
             stream_started=time.monotonic();last_progress=stream_started
             try:
                 while True:
@@ -4404,7 +4413,7 @@ class Handler(BaseHTTPRequestHandler):
             stream_query = parse_qs(urlparse(self.path).query)
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['15'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
-            self.send_response(200); self.send_header('Cache-Control','no-store, no-cache, must-revalidate'); self.send_header('Pragma','no-cache'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.send_header('Connection','keep-alive'); self.end_headers()
+            self.send_response(200); self.send_header('Cache-Control','no-store, no-cache, must-revalidate'); self.send_header('Pragma','no-cache'); self.send_header('Content-Type','multipart/x-mixed-replace; boundary=frame'); self.send_header('Connection','close'); self.close_connection=True; self.end_headers()
             last_sent_id=-1; last_sent_at=0.0;last_progress=time.monotonic()
             try:
                 while True:
