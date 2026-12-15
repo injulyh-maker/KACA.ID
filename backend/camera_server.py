@@ -4083,7 +4083,7 @@ class Handler(BaseHTTPRequestHandler):
             if cv2 is None:
                 return self.send_json({'ok': False, 'pid': os.getpid(), 'opencv': None,
                     'error': 'OpenCV gagal dimuat. Jalankan setup.bat dan periksa log Python.'}, 503)
-            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3')), 'camera_lifecycle_busy': primary_camera_operation_lock.locked(), 'camera_lifecycle_diagnostics': {**camera_operation_diagnostics, 'active_for_ms': round((time.monotonic() - camera_operation_diagnostics['started_monotonic'])*1000) if camera_operation_diagnostics.get('started_monotonic') is not None and primary_camera_operation_lock.locked() else 0}})
+            return self.send_json({'ok': True, 'pid': os.getpid(), 'opencv': cv2.__version__, 'camera_engine': 'OpenCV', 'app_version': os.environ.get('KACA_APP_VERSION', '0.9.63'), 'backend_protocol': int(os.environ.get('KACA_BACKEND_PROTOCOL', '3')), 'http_thread_count': threading.active_count(), 'camera_lifecycle_busy': primary_camera_operation_lock.locked(), 'camera_lifecycle_diagnostics': {**camera_operation_diagnostics, 'active_for_ms': round((time.monotonic() - camera_operation_diagnostics['started_monotonic'])*1000) if camera_operation_diagnostics.get('started_monotonic') is not None and primary_camera_operation_lock.locked() else 0}})
         if path == '/api/print-queue':
             return self.send_json({'ok': True, 'jobs': print_queue.list()})
         if path == '/api/google-drive/callback':
