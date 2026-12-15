@@ -283,13 +283,25 @@ def read_manifest(session_id):
             print('[GOOGLE_DRIVE_MANIFEST_RECOVERY_WRITE_WARNING]', session_id, repr(recovery_write_error), flush=True)
         return recovered
 
+def _write_json_atomic_unique(path, data, indent=2):
+    """Never share a .tmp filename across concurrent session/media workers."""
+    import tempfile
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp', dir=folder)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=indent)
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            try: os.remove(temp)
+            except OSError: pass
+
+
 def write_manifest(session):
     folder, manifest_path = session_manifest(session['id'])
-    os.makedirs(folder, exist_ok=True)
-    temp = manifest_path + '.tmp'
-    with open(temp, 'w', encoding='utf-8') as f:
-        json.dump(session, f, ensure_ascii=False, indent=2)
-    os.replace(temp, manifest_path)
+    _write_json_atomic_unique(manifest_path, session)
 
 DEFAULT_LOCAL_ARCHIVE_ROOT = os.path.abspath(os.environ.get('KACA_DEFAULT_ARCHIVE_DIR') or os.path.join(os.path.expanduser('~'), 'Pictures', 'KACA STUDIO'))
 LOCAL_ARCHIVE_ROOT = os.path.abspath(os.environ.get('KACA_LOCAL_ARCHIVE_DIR') or DEFAULT_LOCAL_ARCHIVE_ROOT)
@@ -908,10 +920,7 @@ def _write_local_session_info(session):
     os.makedirs(folder, exist_ok=True)
     info = dict(session)
     info['local_archive_path'] = os.path.basename(folder)
-    temp = os.path.join(folder, 'Session_Info.json.tmp')
-    with open(temp, 'w', encoding='utf-8') as f:
-        json.dump(info, f, ensure_ascii=False, indent=2)
-    os.replace(temp, os.path.join(folder, 'Session_Info.json'))
+    _write_json_atomic_unique(os.path.join(folder, 'Session_Info.json'), info)
 
 def _qr_matrix_to_png(matrix, target, scale=8, quiet_zone=4):
     """Write a QR matrix as a grayscale PNG using only the Python standard library."""
