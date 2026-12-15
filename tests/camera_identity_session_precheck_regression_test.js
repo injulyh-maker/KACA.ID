@@ -48,4 +48,7 @@ assert(statusHandler.includes('video_lock.acquire(timeout=0.05)'), 'status must 
 assert(!statusHandler.includes('secondary_cap.isOpened()'), 'status must not invoke native camera calls');
 assert(!statusHandler.includes('canon_controller.status()'), 'status must avoid blocking Canon status calls');
 assert(statusHandler.includes("'code':'CAMERA_STATUS_LOCK_BUSY'"), 'lock contention must report precise error');
+assert(app.includes('function kacaReleaseDetachedCameraStreams()'), 'navigation must explicitly close old MJPEG streams');
+assert(app.includes('window.kacaCameraWatchStop?.();kacaReleaseDetachedCameraStreams();'), 'cleanup must run before page DOM replacement');
+assert(app.includes("img.removeAttribute('src');"), 'old preview HTTP request must be detached');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
