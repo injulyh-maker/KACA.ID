@@ -64,4 +64,12 @@ assert(backend.includes("preview_stream_secondary_generation = 0"), 'secondary p
 assert(backend.includes("stream_generation < preview_stream_main_generation - 1"), 'stale primary MJPEG clients should terminate');
 assert(backend.includes("stream_generation < preview_stream_secondary_generation - 1"), 'stale secondary MJPEG clients should terminate');
 assert(backend.includes("'[PRIMARY_STREAM_SUPERSEDED]'"), 'primary stream cleanup must be logged');
+assert(backend.includes("def monitor_native_call(name):"), 'native OpenCV calls must be timed');
+assert(backend.includes("monitor_native_call('camera.VideoCapture.read')"), 'camera read must have latency telemetry');
+assert(backend.includes("monitor_native_call('preview.cv2.imencode')"), 'JPEG preview encoder must have latency telemetry');
+assert(backend.includes("monitor_native_call('live.VideoWriter.write')"), 'Live Photo encoder must have latency telemetry');
+assert(backend.includes("monitor_native_call('live.VideoWriter.release')"), 'Live Photo encoder release must be monitored');
+assert(backend.includes("monitor_native_call('session.VideoWriter.release')"), 'session recording release must be monitored');
+assert(backend.includes("'[KACA_NATIVE_OPERATION_STALL]'"), 'stalled native operation must be reported');
+assert(backend.includes("'[KACA_NATIVE_OPERATION_STACK]'"), 'native operation stack must be reported');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
