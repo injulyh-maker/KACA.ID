@@ -137,6 +137,10 @@ render_jobs = {}
 render_jobs_lock = threading.RLock()
 # Bound CPU-heavy rendering and cache immutable PNG decodes within 48 MiB.
 render_heavy_limit = threading.BoundedSemaphore(2)
+# Reserve one heavy-work slot for printable JPG work while Live/GIF jobs
+# from earlier sessions are still encoding. Only one background media job
+# can compete at a time; nothing is discarded or cancelled.
+render_media_limit = threading.BoundedSemaphore(1)
 frame_decode_lock = threading.RLock()
 frame_decode_cache = {}
 frame_decode_cache_bytes = 0
@@ -2860,10 +2864,11 @@ def _render_session_media_worker(session_id, snapshot, selected, version):
     try:
         by_number={int(p.get('number',0)):p for p in snapshot.get('photos',[])}
         photos=[by_number[int(n)] for n in selected if int(n) in by_number] if selected else list(snapshot.get('photos',[]))
-        with render_heavy_limit:
-            live_output=compose_live_output(snapshot,photos) if snapshot.get('live_photo_enabled') else None
-            live_preview=snapshot.get('live_output_preview') if live_output else None
-            gif_file=create_session_gif(snapshot)
+        with render_media_limit:
+            with render_heavy_limit:
+                live_output=compose_live_output(snapshot,photos) if snapshot.get('live_photo_enabled') else None
+                live_preview=snapshot.get('live_output_preview') if live_output else None
+                gif_file=create_session_gif(snapshot)
         snapshot['live_output']=live_output
         snapshot['live_output_preview']=live_preview
         snapshot['gif_output']=gif_file
