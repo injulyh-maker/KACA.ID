@@ -54,4 +54,9 @@ assert(app.includes("img.removeAttribute('src');"), 'old preview HTTP request mu
 assert(backend.includes("tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp', dir=folder)"), 'session JSON writers must use unique temp filenames');
 assert(backend.includes('_write_json_atomic_unique(manifest_path, session)'), 'manifest must be saved through unique atomic writer');
 assert(backend.includes("_write_json_atomic_unique(os.path.join(folder, 'Session_Info.json'), info)"), 'archive info must use unique atomic writer');
+assert(backend.includes('def _native_lock_stall_watchdog(stop_event):'), 'native lock stall watchdog must exist');
+assert(backend.includes("'[KACA_NATIVE_LOCK_STALL]'"), 'lock stalls must be logged');
+assert(backend.includes("'[KACA_NATIVE_THREAD_STACK]'"), 'Python stack must be logged on sustained stall');
+assert(backend.includes("name='kaca-native-lock-watchdog'"), 'backend must start lock watchdog');
+assert(backend.includes('native_lock_watchdog_stop.set()'), 'lock watchdog must stop on shutdown');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
