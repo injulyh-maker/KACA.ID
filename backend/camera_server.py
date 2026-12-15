@@ -50,6 +50,10 @@ preview_jpeg_main = None
 preview_jpeg_main_id = 0
 preview_jpeg_secondary = None
 preview_jpeg_secondary_id = 0
+# Supersede stale MJPEG client streams without closing camera capture.
+preview_stream_generation_lock = threading.Lock()
+preview_stream_main_generation = 0
+preview_stream_secondary_generation = 0
 preview_encoded_main_source_id = -1
 preview_encoded_secondary_source_id = -1
 secondary_frame_id = 0
@@ -4411,6 +4415,10 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return
         if path == '/api/stream-secondary.mjpg':
+            global preview_stream_secondary_generation
+            with preview_stream_generation_lock:
+                preview_stream_secondary_generation += 1
+                stream_generation = preview_stream_secondary_generation
             stream_query = parse_qs(urlparse(self.path).query)
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['10'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
@@ -4418,6 +4426,9 @@ class Handler(BaseHTTPRequestHandler):
             stream_started=time.monotonic();last_progress=stream_started
             try:
                 while True:
+                    if stream_generation < preview_stream_secondary_generation - 1:
+                        print('[SECONDARY_STREAM_SUPERSEDED]', 'generation', stream_generation, flush=True)
+                        break
                     now=time.monotonic()
                     if now-last_progress>12:
                         print('[SECONDARY_STREAM_IDLE_CLOSED] no new frames for 12 seconds',flush=True)
@@ -4432,6 +4443,10 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError,OSError): pass
             return
         if path == '/api/stream.mjpg':
+            global preview_stream_main_generation
+            with preview_stream_generation_lock:
+                preview_stream_main_generation += 1
+                stream_generation = preview_stream_main_generation
             stream_query = parse_qs(urlparse(self.path).query)
             stream_fps = max(5.0, min(30.0, float((stream_query.get('fps') or ['15'])[0])))
             stream_quality = max(40, min(95, int((stream_query.get('quality') or ['76'])[0])))
@@ -4439,6 +4454,9 @@ class Handler(BaseHTTPRequestHandler):
             last_sent_id=-1; last_sent_at=0.0;last_progress=time.monotonic()
             try:
                 while True:
+                    if stream_generation < preview_stream_main_generation - 1:
+                        print('[PRIMARY_STREAM_SUPERSEDED]', 'generation', stream_generation, flush=True)
+                        break
                     now=time.monotonic()
                     if now-last_progress>12:
                         print('[PRIMARY_STREAM_IDLE_CLOSED] no new frames for 12 seconds',flush=True)
