@@ -49,12 +49,13 @@ class PrintQueue:
     def enqueue(self, sid, settings, kind='auto'):
         if not VALID_SID.fullmatch(str(sid)):
             raise ValueError('ID sesi tidak valid')
-        if kind != 'auto':
-            raise ValueError('Antrean otomatis hanya menerima jenis auto')
+        if kind not in ('auto', 'secondary'):
+            raise ValueError('Jenis antrean cetak tidak dikenal')
         if not isinstance(settings, dict) or not str(settings.get('printer_name') or '').strip():
             raise ValueError('Printer belum dipilih')
         settings = dict(settings)
         settings['auto_print'] = True
+        settings['print_target'] = 'secondary' if kind == 'secondary' else 'primary'
         now = self.clock()
         with self.lock, self._connect() as db:
             count = db.execute("SELECT COUNT(*) FROM print_jobs WHERE status IN ('pending','submitting')").fetchone()[0]
@@ -149,6 +150,11 @@ class PrintQueue:
                 self.stop_event.wait(1.0)
 
     def start(self):
-        thread = threading.Thread(target=self.run, name='kaca-print-worker', daemon=True)
-        thread.start()
-        return thread
+        # Independent workers let Windows spool to both physical printers
+        # without waiting for one printer's slow driver to finish first.
+        threads = []
+        for index in (1, 2):
+            thread = threading.Thread(target=self.run, name=f'kaca-print-worker-{index}', daemon=True)
+            thread.start()
+            threads.append(thread)
+        return threads
