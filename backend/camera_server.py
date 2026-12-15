@@ -216,6 +216,7 @@ DATA_DIR = os.environ.get('KACA_DATA_DIR', os.path.join(os.path.dirname(__file__
 SESSIONS_DIR = os.path.join(DATA_DIR, 'sessions')
 FRAMES_DIR = os.path.join(DATA_DIR, 'frames')
 print_queue = PrintQueue(os.path.join(DATA_DIR, 'print-queue.sqlite3'), f'http://{HOST}:{PORT}')
+print_spool_ack_lock = threading.Lock()  # Preserve acknowledgements from both independent printer jobs.
 PREVIEW_CACHE_DIR = os.path.join(DATA_DIR, 'preview-cache')
 os.makedirs(SESSIONS_DIR, exist_ok=True)
 os.makedirs(FRAMES_DIR, exist_ok=True)
@@ -5684,10 +5685,11 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 env=os.environ.copy(); env['KACA_PRINT_PAYLOAD']=encoded
                 result=subprocess.check_output([ps_path,'-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',ps],stderr=subprocess.STDOUT,timeout=45,text=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env)
                 if bool(data.get('auto_print')):
-                    updated=read_manifest(sid) or manifest
-                    updated[completed_key]=True
-                    updated[completed_key+'_at']=datetime.datetime.now().isoformat(timespec='seconds')
-                    write_manifest(updated)
+                    with print_spool_ack_lock:
+                        updated=read_manifest(sid) or manifest
+                        updated[completed_key]=True
+                        updated[completed_key+'_at']=datetime.datetime.now().isoformat(timespec='seconds')
+                        write_manifest(updated)
                 if extra_transaction:
                     # Do not retain print-job history once Windows accepted the spool.
                     extra_print_manager.completed(extra_transaction)
