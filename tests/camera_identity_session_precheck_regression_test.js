@@ -59,4 +59,9 @@ assert(backend.includes("'[KACA_NATIVE_LOCK_STALL]'"), 'lock stalls must be logg
 assert(backend.includes("'[KACA_NATIVE_THREAD_STACK]'"), 'Python stack must be logged on sustained stall');
 assert(backend.includes("name='kaca-native-lock-watchdog'"), 'backend must start lock watchdog');
 assert(backend.includes('native_lock_watchdog_stop.set()'), 'lock watchdog must stop on shutdown');
+assert(backend.includes("preview_stream_main_generation = 0"), 'primary preview should track stream generation');
+assert(backend.includes("preview_stream_secondary_generation = 0"), 'secondary preview should track stream generation');
+assert(backend.includes("stream_generation < preview_stream_main_generation - 1"), 'stale primary MJPEG clients should terminate');
+assert(backend.includes("stream_generation < preview_stream_secondary_generation - 1"), 'stale secondary MJPEG clients should terminate');
+assert(backend.includes("'[PRIMARY_STREAM_SUPERSEDED]'"), 'primary stream cleanup must be logged');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
