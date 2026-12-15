@@ -2835,7 +2835,7 @@ def _commit_still_for_local_print(session_id, snapshot, version):
     latest=read_manifest(session_id) or {}
     # Media/cloud writers may already have added fields while the still was
     # rendering. Preserve their latest values and preserve spool acknowledgements.
-    protected=('auto_print_completed','auto_print_completed_at','drive_folder_id',
+    protected=('auto_print_completed','auto_print_completed_at','auto_print_completed_secondary','auto_print_completed_secondary_at','drive_folder_id',
                'drive_url','drive_folder_status','drive_status','web_url',
                'drive_share_warning','drive_error','drive_uploaded_assets',
                'drive_upload_manifest_complete')
