@@ -74,4 +74,6 @@ assert(backend.includes("'[KACA_NATIVE_OPERATION_STALL]'"), 'stalled native oper
 assert(backend.includes("'[KACA_NATIVE_OPERATION_STACK]'"), 'native operation stack must be reported');
 assert(backend.includes('render_media_limit = threading.BoundedSemaphore(1)'), 'background Live/GIF workers must be serialized');
 assert(backend.includes('with render_media_limit:\\n            with render_heavy_limit:'.replace('\\n','\n')), 'background media must not consume both heavy render slots');
+assert(backend.includes("'[SESSION_HTTP_ACCEPT]'"), 'session requests must be traced before JSON body parse');
+assert(backend.includes("'[SESSION_HTTP_DONE]'"), 'session request completion must be traced');
 console.log('PASS: healthy camera reused, ID mismatch separated, stale reader and session failures classified');
