@@ -91,6 +91,11 @@ checks = {
     "Completed Android video capture enters persistent upload queue": 'galleryQueue.add(videoJob)' in tablet and 'persistGalleryQueue()' in tablet and 'sync();' in tablet and '"video_uri"' in tablet,
     "Photo slot preserves original and framed URIs separately": 'JSONObject.quote(source.toString())' in tablet and 'slot.originalUri=originalUri||' in ui and 'slot.mediaUri=mediaUri||' in ui,
     "Composed archive uses raw originals and framed collage": 'slot.optString("originalUri",slot.optString("uri",""))' in main and 'composedFramedUris.contains(pending.optString("framed_uri",""))' in main and 'originalUri:x.originalUri||' in ui,
+    "Native GIF89a encoder uses bounded 2-12 frame source set": '"GIF89a"' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'sourceUris.length() < 2' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'sourceUris.length() > 12' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8"),
+    "GIF frames are encoded at 500ms with 3-3-2 palette": '0x04,0x32,0x00,0x00,0x00' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'writeLzwPixels' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8"),
+    "Composite session generates GIF asynchronously from originals": 'scheduleSessionGif(item.optString("id"),originalUris)' in main and 'AndroidGifEncoder.write(getContentResolver(),stableSources,temp)' in main and 'Uri.fromFile(target).toString()' in main,
+    "Pending GIF blocks Cloud archive until ready and resumes after restart": '"pending".equals(item.optString("gif_status",""))' in main and 'resumePendingGifs();' in main and 'item.put("gif_status","ready")' in main,
+
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
