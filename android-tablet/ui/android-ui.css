@@ -225,3 +225,10 @@ body.android-tablet-ui .android-event-row h4{margin:0 0 5px}
 .android-slot-edit input[type=range]{width:100%;min-width:0;accent-color:#79a8ff}
 .android-slot-edit output{text-align:right;font-variant-numeric:tabular-nums;color:#a9c7ff}
 @media(max-width:520px){.android-slot-edit label{grid-template-columns:1fr 1.2fr 38px;font-size:11px}}
+/* Android multi-frame library */
+body.android-tablet-ui .android-frame-library{display:grid;gap:9px;margin:12px 0}
+body.android-tablet-ui .android-frame-library-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;padding:12px 14px;border:1px solid #39465f;border-radius:10px;background:#111827;color:#e7edf8}
+body.android-tablet-ui .android-frame-library-item>span:first-child{min-width:0;overflow-wrap:anywhere}
+body.android-tablet-ui .android-frame-library-item small{color:#a9c7ff;font-size:11px;font-weight:700}
+body.android-tablet-ui .android-frame-library-actions{display:flex;gap:7px;flex-wrap:wrap}
+body.android-tablet-ui .android-frame-library-actions .btn{min-width:76px}
