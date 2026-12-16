@@ -232,3 +232,16 @@ body.android-tablet-ui .android-frame-library-item>span:first-child{min-width:0;
 body.android-tablet-ui .android-frame-library-item small{color:#a9c7ff;font-size:11px;font-weight:700}
 body.android-tablet-ui .android-frame-library-actions{display:flex;gap:7px;flex-wrap:wrap}
 body.android-tablet-ui .android-frame-library-actions .btn{min-width:76px}
+
+
+/* Android 0.9.107: make the operator settings surface a real, visibly scrollable viewport. */
+html body.android-tablet-ui .app{display:flex!important;min-height:0!important;height:100dvh!important;overflow:hidden!important}
+html body.android-tablet-ui .main{position:relative!important;display:block!important;flex:1 1 auto!important;min-width:0!important;min-height:0!important;height:100dvh!important;max-height:100dvh!important;overflow-x:hidden!important;overflow-y:scroll!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;scrollbar-gutter:stable!important}
+html body.android-tablet-ui .main::-webkit-scrollbar{width:9px!important;display:block!important}
+html body.android-tablet-ui .main::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
+html body.android-tablet-ui .main::-webkit-scrollbar-thumb{background:#7888a3!important;border:2px solid #171a22!important;border-radius:9px!important;min-height:36px!important}
+html body.android-tablet-ui .main::-webkit-scrollbar-thumb:active{background:#b7c9e8!important}
+html body.android-tablet-ui #content{display:block!important;min-height:max-content!important;height:auto!important;max-height:none!important;overflow:visible!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important;touch-action:pan-y!important}
+html body.android-tablet-ui #content>.android-settings{display:block!important;min-height:max-content!important;height:auto!important;max-height:none!important;overflow:visible!important}
+html body.android-tablet-ui .android-settings-pane{min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important}
+@media(max-width:900px){html body.android-tablet-ui .main{width:100%!important;max-width:100%!important}}
