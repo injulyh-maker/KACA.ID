@@ -48,6 +48,9 @@ checks = {
     "USB PTP capture protocol": "INITIATE_CAPTURE=0x100E" in ptp and "GET_OBJECT=0x1009" in ptp,
     "Android Print Framework": "PrintManager" in printer and "PrintDocumentAdapter" in printer,
     "Android operator UI": "function generalSettings()" in ui and "function devices()" in ui,
+    "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
+    "arbitrary slot retake": "data-retake-slot" in ui and "activePhotoSession.currentSlot=Number(btn.dataset.retakeSlot)" in ui,
+    "configurable session slot count": "id=\"photoSlots\"" in ui and "settings.photoSlots" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
