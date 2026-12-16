@@ -39,7 +39,7 @@ GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK ar
 - Operators can generate a high-resolution local collage from at least two completed slots using 2-column grid, 3-column grid, vertical strip, or horizontal strip layouts.
 - Native composition reads the original saved result files (not the small review thumbnails), writes a new JPEG to Pictures/KACA-ID/Results, and records a PHOTO_COMPOSITE metadata queue entry.
 - The collage becomes the current printable/shareable result for the Android print/share actions.
-- Limitations: layouts are generic collage presets, not the Windows drag-and-drop frame-slot editor; per-slot crop/position controls, custom canvas ratios, and event/cloud media synchronization are still outstanding. Existing individual slot outputs remain saved separately.
+- Limitations: layouts are generic collage presets, not the Windows drag-and-drop frame-slot editor; event/cloud media synchronization and a full drag-and-drop frame editor are still outstanding. Existing individual slot outputs remain saved separately.
 
 
 ### Per-slot crop editor (incremental)
@@ -47,3 +47,11 @@ GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK ar
 - Values persist with the recoverable local session record and are sent as normalized slot settings to native composition.
 - Native rendering applies each slot's crop transform while clipping to its cell; source slot photos remain unchanged.
 - These controls adjust crop at composition time; live drag handles, freeform frame placement, per-slot rotation, arbitrary canvas dimensions and custom templates remain outstanding.
+
+
+
+### Collage canvas controls (incremental)
+- Session review now lets the operator choose 3:4 portrait, 4:3 landscape, 1:1 square, or 9:16 story output.
+- The operator can choose spacing between cells (0–48 px presets) and one of four validated background colors.
+- Native composition applies the selected ratio, spacing and background while preserving each slot's crop settings and the original slot files.
+- This is a controlled preset editor, not a freeform canvas: arbitrary dimensions, custom background colors, decorative layers, drag-and-drop placement and reusable template management remain outstanding.
