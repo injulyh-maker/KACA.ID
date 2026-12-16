@@ -119,6 +119,14 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - CI verifies the theme and motion assets are present and that the incompatible Windows gallery script is not referenced.
 
 
+## v0.9.106 beta
+
+- Added event-specific frame assignment. Each local event can select its own saved PNG frame or inherit the default frame.
+- The selected event frame is activated before a new photo session and is used by the existing native photo-composition path.
+- Removing a frame also clears event assignments that pointed to it, preventing stale references.
+- CI validates assignment persistence, session activation and cleanup.
+- Still outstanding: full Windows frame editor parity, multi-slot frame geometry, Cloud frame catalogue sync and hardware validation.
+
 ## v0.9.105 beta
 
 - Added a persistent local Frame Library: operators can import multiple named transparent PNG frames, switch the active frame, and delete unused frames.
