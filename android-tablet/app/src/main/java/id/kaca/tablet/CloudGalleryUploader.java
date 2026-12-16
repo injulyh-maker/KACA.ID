@@ -34,7 +34,7 @@ final class CloudGalleryUploader {
     if(in==null)throw new IOException("Hasil frame tidak dapat dibaca.");copy(in,out);
    }
    if(preview.length()<32||preview.length()>20L*1024*1024)throw new IOException("Preview harus JPEG maksimal 20 MB.");
-   call(prefs,"POST",base+"/upload"+query+"&kind=preview",read(preview),"image/jpeg");
+   callFile(prefs,"POST",base+"/upload"+query+"&kind=preview",preview,"image/jpeg");
    try(ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(archive))){
     zip.setLevel(Deflater.NO_COMPRESSION);
     String originals=item.optString("original_uris","");
@@ -49,7 +49,7 @@ final class CloudGalleryUploader {
     zip.putNextEntry(new ZipEntry("Session_Info.json"));zip.write(info.toString(2).getBytes(StandardCharsets.UTF_8));zip.closeEntry();
    }
    if(archive.length()<32||archive.length()>200L*1024*1024)throw new IOException("Arsip ZIP melebihi batas 200 MB.");
-   JSONObject uploaded=call(prefs,"POST",base+"/upload"+query+"&kind=archive",read(archive),"application/zip");
+   JSONObject uploaded=callFile(prefs,"POST",base+"/upload"+query+"&kind=archive",archive,"application/zip");
    String url=uploaded.optString("url",reserved.optString("url",""));
    if(url.isEmpty())throw new IOException("Cloud tidak mengembalikan tautan sesi.");
    prefs.edit().putString("gallery_url_"+sid,url).apply();
@@ -65,6 +65,17 @@ final class CloudGalleryUploader {
  private static byte[] read(File file)throws Exception{
   if(file.length()>200L*1024*1024)throw new IOException("File melebihi batas upload Cloud.");
   ByteArrayOutputStream out=new ByteArrayOutputStream((int)file.length());try(InputStream in=new FileInputStream(file)){copy(in,out);}return out.toByteArray();
+ }
+ private static JSONObject callFile(SharedPreferences prefs,String method,String route,File file,String mime)throws Exception{
+  URL url=new URL(CLOUD+route);if(!"https".equals(url.getProtocol()))throw new IOException("Cloud wajib HTTPS.");
+  HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(20000);c.setReadTimeout(90000);c.setRequestMethod(method);c.setDoOutput(true);
+  c.setRequestProperty("X-Booth-Id",prefs.getString("booth_id",""));c.setRequestProperty("X-Booth-Key",prefs.getString("booth_key",""));
+  c.setRequestProperty("Content-Type",mime);c.setFixedLengthStreamingMode(file.length());
+  try(InputStream in=new FileInputStream(file);OutputStream out=c.getOutputStream()){copy(in,out);}
+  int status=c.getResponseCode();InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();
+  ByteArrayOutputStream bytes=new ByteArrayOutputStream();if(stream!=null)try(InputStream in=stream){copy(in,bytes);}
+  c.disconnect();JSONObject result=new JSONObject(bytes.toString("UTF-8"));
+  if(status<200||status>=300)throw new IOException(result.optString("detail","Cloud Gallery HTTP "+status));return result;
  }
  private static JSONObject call(SharedPreferences prefs,String method,String route,byte[] body,String mime)throws Exception{
   URL url=new URL(CLOUD+route);if(!"https".equals(url.getProtocol()))throw new IOException("Cloud wajib HTTPS.");
