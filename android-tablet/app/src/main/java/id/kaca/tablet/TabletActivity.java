@@ -345,8 +345,10 @@ public final class TabletActivity extends MainActivity {
                 JSONObject opts=new JSONObject(raw);
                 int quality=opts.optInt("jpegQuality",95);
                 int duration=opts.optInt("videoDuration",30);
+                String filter=opts.optString("photoFilter","none");
                 if(quality<65||quality>100||duration<5||duration>180)throw new Exception("Nilai pengaturan di luar batas");
-                prefs.edit().putInt("jpeg_quality",quality).putInt("video_duration_seconds",duration).apply();
+                if(!Arrays.asList("none","mono","sepia","warm","cool","vivid").contains(filter))throw new Exception("Filter foto tidak dikenal");
+                prefs.edit().putInt("jpeg_quality",quality).putInt("video_duration_seconds",duration).putString("photo_filter",filter).apply();
             }catch(Exception e){notice("Pengaturan Android gagal: "+e.getMessage());}
         }
         @JavascriptInterface public String status(){
