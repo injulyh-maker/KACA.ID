@@ -53,6 +53,7 @@ public final class TabletActivity extends MainActivity {
     private static final int FILE_PICKER_REQUEST=230;
     private static final int VIDEO_CAPTURE_REQUEST=231;
     private static final int CAMERA_PERMISSION_REQUEST=232;
+    private static final int LIVE_PHOTO_REQUEST=233;
     private WebView web;
     private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> fileCallback;
@@ -181,6 +182,15 @@ public final class TabletActivity extends MainActivity {
         }catch(Exception e){notice("Preview kolase tidak dapat ditampilkan: "+e.getMessage());}
     }
 
+    @Override void capture(){
+        try{
+            verifiedLicense();
+            Intent intent=new Intent(this,AndroidLivePhotoActivity.class);
+            intent.putExtra("camera_facing",prefs.getString("camera_facing","back"));
+            startActivityForResult(intent,LIVE_PHOTO_REQUEST);
+        }catch(Exception e){notice("Lisensi atau kamera belum siap: "+e.getMessage());}
+    }
+
     private void recordVideo(){
         try{
             verifiedLicense();
@@ -204,6 +214,20 @@ public final class TabletActivity extends MainActivity {
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        if(requestCode==LIVE_PHOTO_REQUEST){
+            if(resultCode==RESULT_OK&&data!=null){
+                try{
+                    String still=data.getStringExtra(AndroidLivePhotoActivity.EXTRA_IMAGE_URI);
+                    String live=data.getStringExtra(AndroidLivePhotoActivity.EXTRA_VIDEO_URI);
+                    if(still==null||live==null)throw new IOException("Pasangan foto dan video Live Photo tidak lengkap.");
+                    pendingLiveVideoUri=Uri.parse(live);
+                    Uri source=Uri.parse(still);
+                    worker.execute(()->combine(source));
+                    notice("Live Photo berhasil direkam. Memproses foto ber-frame dan menyiapkan media Cloud secara terpisah.");
+                }catch(Exception e){notice("Hasil Live Photo tidak dapat diproses: "+e.getMessage());}
+            }else notice("Pengambilan Live Photo dibatalkan.");
+            return;
+        }
         if(requestCode==FILE_PICKER_REQUEST){
             if(fileCallback!=null){fileCallback.onReceiveValue(resultCode==Activity.RESULT_OK?WebChromeClient.FileChooserParams.parseResult(resultCode,data):null);fileCallback=null;}
             return;
