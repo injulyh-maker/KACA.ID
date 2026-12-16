@@ -103,7 +103,15 @@ final class CloudGalleryUploader {
   zip.closeEntry();
  }
  private static void addOptionalAsset(ContentResolver resolver,ZipOutputStream zip,Uri uri,String name,String mime)throws Exception{
-  if(!"content".equals(uri.getScheme()))throw new IOException("Media tambahan harus berupa URI lokal.");
+  // GIF is generated in the app-private files directory (file://); camera media
+  // may be supplied by MediaStore (content://). Never open remote or unknown schemes.
+  String scheme=uri.getScheme();
+  if(!"content".equals(scheme)&&!"file".equals(scheme))
+   throw new IOException("Media tambahan harus berupa file lokal: "+name);
+  boolean validGif="image/gif".equals(mime)&&name.endsWith(".gif");
+  boolean validVideo=("video/mp4".equals(mime)&&name.endsWith(".mp4"))||
+                     ("video/webm".equals(mime)&&name.endsWith(".webm"));
+  if(!validGif&&!validVideo)throw new IOException("Tipe media tambahan tidak cocok: "+name);
   zip.putNextEntry(new ZipEntry(name));
   long total=0;
   try(InputStream in=resolver.openInputStream(uri)){
