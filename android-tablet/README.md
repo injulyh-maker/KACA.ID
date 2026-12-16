@@ -87,3 +87,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Photo fitting (Fit/Fill) is calculated against the final page dimensions, reducing incorrect scale/crop when a printer driver substitutes its supported paper size for the requested 2R/4R/strip hint.
 - The app still cannot guarantee borderless output or physical print success; printer margins, supported sizes, color handling and actual paper feed remain controlled by the installed Print Service and must be checked on the target printer.
 - Beta version incremented to 0.9.99. Physical printer certification remains pending.
+
+
+## v0.9.100 beta — printer printable-area handling
+
+- Android PrintManager now reads the negotiated minimum margins from the installed Print Service in addition to the final media size.
+- The generated PDF keeps the full negotiated paper dimensions, but Fit/Fill photo placement is calculated inside the driver's printable rectangle. Fill cropping is clipped to that rectangle so content is not intentionally drawn into non-printable hardware margins.
+- Printers that support borderless output can still report zero margins. Physical margins, scaling, color and paper feed remain driver/device-specific and require real printer testing.
+- Beta version incremented to 0.9.100. This source change does not certify physical printer compatibility.
