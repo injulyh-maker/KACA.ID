@@ -73,6 +73,7 @@ checks = {
     "Android Print Framework": "PrintManager" in printer and "PrintDocumentAdapter" in printer,
     "Android print layout follows negotiated Print Service media size": "newAttributes.getMediaSize()" in printer and "synchronized(pagePoints)" in printer and "new PdfDocument.PageInfo.Builder(outputW,outputH,1)" in printer,
     "Android print output respects negotiated printable margins": "newAttributes.getMinMargins()" in printer and "getLeftMils()" in printer and "getBottomMils()" in printer and "printableW=Math.max(1,outputW-marginLeft-marginRight)" in printer and "canvas.clipRect(printableLeft,printableTop,printableLeft+printableW,printableTop+printableH)" in printer,
+    "Android print adapter honors requested page ranges": "android.print.PageRange[] pages" in printer and "requested.getStart()<=0&&requested.getEnd()>=0" in printer and "new android.print.PageRange[0]" in printer,
     "Cloud Gallery booth authentication": '"X-Booth-Id"' in gallery and '"X-Booth-Key"' in gallery,
     "Cloud Gallery opt-in storage": '"/api/agent/gallery/preferences"' in gallery and '"web".equals(storage)' in gallery,
     "Cloud Gallery reserve and raw upload": '"/reserve"' in gallery and '"/upload"' in gallery and '"image/jpeg"' in gallery and '"application/zip"' in gallery,
