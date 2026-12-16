@@ -97,7 +97,7 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
             camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE | CameraController.VIDEO_CAPTURE);
             camera.setImageCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY);
             String facing = getIntent().getStringExtra("camera_facing");
-            camera.setCameraSelector("front".equalsIgnoreCase(facing)
+            camera.setCameraSelector(("front".equalsIgnoreCase(facing) || "user".equalsIgnoreCase(facing))
                     ? androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
                     : androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA);
             preview.setController(camera);
