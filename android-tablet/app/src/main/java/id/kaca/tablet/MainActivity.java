@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
  final ExecutorService mediaWorker=Executors.newSingleThreadExecutor();
  android.content.SharedPreferences prefs;
  TextView state; ImageView preview; EditText email, password, code, name;
- Uri pendingCameraUri,frameUri,lastResultUri; Bitmap lastResult;
+ Uri pendingCameraUri,frameUri,lastResultUri,pendingLiveVideoUri; Bitmap lastResult;
  final ArrayList<JSONObject> queue=new ArrayList<>();
  final ArrayList<JSONObject> galleryQueue=new ArrayList<>();
 
@@ -177,6 +177,7 @@ public class MainActivity extends Activity {
    try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("JPEG gagal disimpan");}
    lastResultUri=dest;
    lastResult=result;JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",prefs.getString("capture_event_name","")).put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1).put("thumb_b64",thumbnailBase64(result)).put("original_uri",source.toString()).put("framed_uri",dest.toString());
+   if(pendingLiveVideoUri!=null){item.put("live_video_uri",pendingLiveVideoUri.toString());pendingLiveVideoUri=null;}
    queue.add(item);persistQueue();runOnUiThread(()->{preview.setImageBitmap(lastResult);updateStatus();message("Foto dan frame tersimpan di galeri. Sesi dapat disinkronkan nanti.");});
   }catch(Exception e){message("Gagal memproses foto: "+e.getMessage());}
  }
