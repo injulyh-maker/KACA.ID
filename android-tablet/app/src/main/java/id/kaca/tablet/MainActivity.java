@@ -399,10 +399,10 @@ public class MainActivity extends Activity {
        }
       }
       persistGalleryQueue();
-      mediaNotice.append("Preview sesi ").append(id).append(" sudah tersedia di Cloud.\\n");
+      mediaNotice.append("Preview sesi ").append(id).append(" sudah tersedia di Cloud.\n");
      }
     }catch(Exception previewError){
-     mediaNotice.append("Preview sesi ").append(id).append(" tertunda: ").append(previewError.getMessage()).append("\\n");
+     mediaNotice.append("Preview sesi ").append(id).append(" tertunda: ").append(previewError.getMessage()).append("\n");
     }
    }
    if("pending".equals(item.optString("gif_status",""))){
