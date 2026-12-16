@@ -49,7 +49,8 @@ checks = {
     "Live Photo records a bounded silent clip": "LIVE_CLIP_MILLIS = 2200L" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8") and "AudioConfig.AUDIO_DISABLED" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8"),
     "Live Photo camera screen is registered": 'android:name=".AndroidLivePhotoActivity"' in (ROOT / "android-tablet/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"),
     "Live Photo capture integrated with licensed Android flow": "LIVE_PHOTO_REQUEST" in tablet and "new Intent(this,AndroidLivePhotoActivity.class)" in tablet and "pendingLiveVideoUri=Uri.parse(live)" in tablet,
-    "Live Photo MP4 is paired with photo session metadata": "pendingLiveVideoUri.toString()" in main and '"live_video_uri"' in main,
+    "Live Photo MP4 is paired with photo session metadata": "pendingLiveVideoUri.toString()" in main and '"live_video_uri"' in main and '"live_video_mime_type","video/mp4"' in main,
+    "Cloud archive detects MediaStore Live Photo by explicit MIME": 'item.optString("live_video_mime_type","")' in gallery and '"video/mp4".equals(liveMime)' in gallery,
     "WebView preview releases camera before CameraX capture": "stopPreview();native.capture(activePhotoSession?.eventName||'')" in ui,
 
     "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
