@@ -54,7 +54,7 @@ A successful Android debug build or source validator is not proof of Cloud parit
 - The ZIP writer can include optional GIF and Live Photo MP4/WebM assets at the exact paths recognized by the public gallery. These remain dormant until Android capture pipelines generate the files.
 - MainActivity persists media upload jobs separately from metadata jobs. Jobs remain queued when Web storage is disabled or an upload fails.
 - The bundled WebView Cloud Control screen now exposes a QR/link dialog backed by the native ZXing renderer, plus Android share-sheet and copy-link actions. The UI lists only URLs saved after a successful archive upload.
-- The current app still has no Google Drive OAuth upload path, no Android GIF/Live Photo generation, and no completed VIDEO session upload pipeline.
+- The current app still has no Google Drive OAuth upload path or Live Photo producer. Android GIF generation and the initial system-camera VIDEO upload path are now implemented incrementally, but both still require Android build and physical-device/Cloud end-to-end validation.
 - Static checks and a successful Gradle build have not yet been observed for the latest branch head; no physical booth/device end-to-end test has been performed.
 
 ### Android VIDEO upload (incremental, 2026-12-16)
