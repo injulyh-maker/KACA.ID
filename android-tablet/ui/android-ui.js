@@ -163,7 +163,7 @@ function textEditor(){
  $('#clearAndroidText').onclick=()=>{settings.photoText='';$('#photoText').value='';save();saveNativeOptions();toast('Teks dihapus. Hasil foto berikutnya tanpa tulisan.');};
 }
 function saveNativeOptions(){
- if(typeof native.configure==='function')native.configure(JSON.stringify({jpegQuality:settings.jpegQuality,videoDuration:settings.videoDuration,photoFilter:settings.photoFilter||'none',photoText:settings.photoText||'',photoTextColor:settings.photoTextColor||'#FFFFFF',photoTextSize:Number(settings.photoTextSize)||48,framePhotoScale:Number(settings.framePhotoScale)||100,framePhotoX:Number(settings.framePhotoX)||0,framePhotoY:Number(settings.framePhotoY)||0,cameraFacing:settings.cameraFacing||"user"}));
+ if(typeof native.configure==='function')native.configure(JSON.stringify({jpegQuality:settings.jpegQuality,videoDuration:settings.videoDuration,photoFilter:settings.photoFilter||'none',photoText:settings.photoText||'',photoTextColor:settings.photoTextColor||'#FFFFFF',photoTextSize:Number(settings.photoTextSize)||48,framePhotoScale:Number(settings.framePhotoScale)||100,framePhotoX:Number(settings.framePhotoX)||0,framePhotoY:Number(settings.framePhotoY)||0,cameraFacing:settings.cameraFacing||"user",mirrorPreview:!!settings.mirrorPreview}));
 }
 function qualityFields(){
  return `<div class="field"><label for="jpegQuality">Kualitas JPEG hasil foto</label><select id="jpegQuality">${[70,80,90,95,100].map(n=>`<option value="${n}" ${Number(settings.jpegQuality)===n?'selected':''}>${n}%${n===95?' (disarankan)':''}</option>`).join('')}</select><small>Mengatur kompresi hasil foto Android, bukan resolusi DSLR.</small></div><div class="field"><label for="videoDuration">Durasi maksimal video</label><select id="videoDuration">${[15,30,60,120,180].map(n=>`<option value="${n}" ${Number(settings.videoDuration)===n?'selected':''}>${n} detik</option>`).join('')}</select><small>Kamera bawaan Android dapat menerapkan batasnya sendiri.</small></div>`;
@@ -352,6 +352,6 @@ document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=
 let drawerBtn=document.createElement('button');drawerBtn.id='androidDrawerToggle';drawerBtn.textContent='☰ Menu';drawerBtn.onclick=()=>document.body.classList.toggle('android-drawer-open');document.body.appendChild(drawerBtn);
 $('#kacaRecoverMenu')?.addEventListener('click',dashboard);
 $('#fullscreenToggle')?.addEventListener('click',()=>native.toggleFullscreen());
-$('#version').textContent='v0.9.93 Android USB/PTP beta';
-document.body.classList.add('android-tablet-ui');document.body.classList.remove('kaca-booting');dashboard();
+$('#version').textContent='v0.9.95 Android CameraX Live Photo beta';
+document.body.classList.add('android-tablet-ui');document.body.classList.remove('kaca-booting');saveNativeOptions();dashboard();
 })();
