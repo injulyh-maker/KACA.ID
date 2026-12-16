@@ -42,6 +42,7 @@ gallery = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/CloudGalleryU
 ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
 
 checks = {
+    "Android footer reads installed package version": "appVersion()" in tablet and "native?.appVersion?.()" in ui and "v0.9.97 Android early Cloud preview beta" not in ui,
     "device-bound offline license": "verifiedLicense()" in main and "Ed25519" in main,
     "Android camera capture intent": "MediaStore.ACTION_IMAGE_CAPTURE" in main,
     "CameraX Live Photo dependencies": all(name in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8") for name in ("camera-core:1.4.2", "camera-camera2:1.4.2", "camera-lifecycle:1.4.2", "camera-video:1.4.2", "camera-view:1.4.2")),
