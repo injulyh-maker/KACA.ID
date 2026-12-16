@@ -166,17 +166,17 @@ public class MainActivity extends Activity {
    try{
     verifiedLicense();
     if(raw==null||raw.length()>12000)throw new IOException("Data komposisi tidak valid.");
-    JSONObject request=new JSONObject(raw);JSONArray uris=request.getJSONArray("uris");
-    if(uris.length()<2||uris.length()>12)throw new IOException("Komposisi membutuhkan 2 sampai 12 foto.");
+    JSONObject request=new JSONObject(raw);JSONArray slots=request.getJSONArray("slots");
+    if(slots.length()<2||slots.length()>12)throw new IOException("Komposisi membutuhkan 2 sampai 12 foto.");
     String layout=request.optString("layout","grid2");
     if(!Arrays.asList("grid2","grid3","stripV","stripH").contains(layout))throw new IOException("Layout komposisi tidak dikenal.");
-    int cols=layout.equals("grid3")?3:layout.equals("stripV")?1:layout.equals("stripH")?uris.length():2;
-    int rows=(int)Math.ceil((double)uris.length()/cols);
+    int cols=layout.equals("grid3")?3:layout.equals("stripV")?1:layout.equals("stripH")?slots.length():2;
+    int rows=(int)Math.ceil((double)slots.length()/cols);
     int canvasW=1800,canvasH=2400,gap=18,cellW=(canvasW-gap*(cols+1))/cols,cellH=(canvasH-gap*(rows+1))/rows;
     Bitmap collage=Bitmap.createBitmap(canvasW,canvasH,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(collage);canvas.drawColor(Color.WHITE);
     Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    for(int i=0;i<uris.length();i++){
-     Uri uri=Uri.parse(uris.getString(i));
+    for(int i=0;i<slots.length();i++){
+     JSONObject slot=slots.getJSONObject(i);Uri uri=Uri.parse(slot.getString("uri"));
      if(!"content".equals(uri.getScheme()))throw new IOException("Sumber foto harus berupa media lokal Android.");
      BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
      try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
@@ -185,18 +185,22 @@ public class MainActivity extends Activity {
      Bitmap photo;try(InputStream in=getContentResolver().openInputStream(uri)){photo=BitmapFactory.decodeStream(in,null,opts);}
      if(photo==null)throw new IOException("Salah satu foto slot tidak dapat dibaca.");
      int col=i%cols,row=i/cols,left=gap+col*(cellW+gap),top=gap+row*(cellH+gap);
-     float scale=Math.max((float)cellW/photo.getWidth(),(float)cellH/photo.getHeight());
+     float zoom=Math.max(100,Math.min(180,slot.optInt("zoom",100)))/100f;
+     float offsetX=Math.max(-50,Math.min(50,slot.optInt("offsetX",0)))/100f;
+     float offsetY=Math.max(-50,Math.min(50,slot.optInt("offsetY",0)))/100f;
+     float scale=Math.max((float)cellW/photo.getWidth(),(float)cellH/photo.getHeight())*zoom;
      float sw=photo.getWidth()*scale,sh=photo.getHeight()*scale;
-     RectF dst=new RectF(left+(cellW-sw)/2f,top+(cellH-sh)/2f,left+(cellW+sw)/2f,top+(cellH+sh)/2f);
+     float cx=left+cellW/2f+offsetX*cellW,cy=top+cellH/2f+offsetY*cellH;
+     RectF dst=new RectF(cx-sw/2f,cy-sh/2f,cx+sw/2f,cy+sh/2f);
      int save=canvas.save();canvas.clipRect(left,top,left+cellW,top+cellH);canvas.drawBitmap(photo,null,dst,paint);canvas.restoreToCount(save);photo.recycle();
     }
     android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-COMPOSITE-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
     Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat membuat file komposit.");
     try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!collage.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("Komposit gagal disimpan.");}
     Bitmap previous=lastResult;lastResult=collage;lastResultUri=dest;if(previous!=null&&previous!=collage&&!previous.isRecycled())previous.recycle();
-    JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",uris.length());
+    JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",slots.length());
     queue.add(item);persistQueue();
-    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+uris.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
+    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+slots.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
    }catch(Exception e){message("Gagal membuat komposisi: "+e.getMessage());}
   });
  }
