@@ -102,3 +102,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - The one-page photo PDF adapter now checks the page ranges requested by Android Print Framework and returns an empty written-page list when page 1 was not requested, rather than writing an unrequested page.
 - Added a source-contract regression check for the page-range behaviour.
 - Beta version incremented to 0.9.101. This is a print-framework correctness fix; real paper size, margins, color and printer compatibility still require physical testing.
+
+
+## v0.9.102 beta — version identity and parity foundation
+
+- Android operator footer now reads the installed package version through the native bridge instead of displaying a stale hard-coded version string.
+- Added a CI source-contract check to prevent the Android footer version from drifting away from the installed APK version.
+- This is a parity-foundation correction only; it does not claim Windows feature parity or physical camera/printer certification.
