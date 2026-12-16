@@ -72,7 +72,8 @@ checks = {
     "native frame placement configuration": '"frame_photo_scale"' in tablet and '"frame_photo_x"' in tablet and '"frame_photo_y"' in tablet,
     "native frame photo transform": 'Phase 3: transform the customer photo' in main and "frameScale/100f" in main and "frameX/100f" in main and "frameY/100f" in main,
     "cloud sync stable operation IDs": '"operation_id"' in main and '"android-session:"' in main and '"entity_type"' in main,
-    "cloud sync acknowledgement-safe queue": 'accepted_operation_ids' in main and 'accepted_session_ids' in main and "Sisa antrean lokal" in main,
+    "cloud sync acknowledgement-safe queue": 'accepted_operation_ids' in main and 'accepted_session_ids' in main and "acknowledged.contains" in main and "it.remove()" in main and "Sisa antrean lokal" in main,
+    "cloud session preview thumbnails": "thumbnailBase64(result)" in main and "thumbnailBase64(collage)" in main and '"thumb_b64"' in main and "out.size()>100000" in main,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
