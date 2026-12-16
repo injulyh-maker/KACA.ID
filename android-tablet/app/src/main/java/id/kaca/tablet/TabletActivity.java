@@ -152,6 +152,7 @@ public final class TabletActivity extends MainActivity {
     private void js(String expr){runOnUiThread(()->{if(web!=null)web.evaluateJavascript(expr,null);});}
     private void notice(String message){js("window.kacaAndroid?.notice("+JSONObject.quote(message)+")");}
     @Override void message(String m){notice(m);}
+    @Override void activationResult(boolean ok,String detail){js("window.kacaAndroid?.onActivation("+ok+","+JSONObject.quote(detail)+")");}
     @Override void updateStatus(){super.updateStatus();js("window.kacaAndroid?.statusChanged()");}
 
     @Override void combine(Uri source){
