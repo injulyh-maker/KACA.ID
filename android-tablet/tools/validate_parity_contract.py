@@ -94,6 +94,7 @@ checks = {
     "Native GIF89a encoder uses bounded 2-12 frame source set": '"GIF89a"' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'sourceUris.length() < 2' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'sourceUris.length() > 12' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8"),
     "GIF frames are encoded at 500ms with 3-3-2 palette": '0x04,0x32,0x00,0x00,0x00' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8") and 'writeLzwPixels' in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidGifEncoder.java").read_text(encoding="utf-8"),
     "Composite session generates GIF asynchronously from originals": 'scheduleSessionGif(item.optString("id"),originalUris)' in main and 'AndroidGifEncoder.write(getContentResolver(),stableSources,temp)' in main and 'Uri.fromFile(target).toString()' in main,
+    "GIF rendering is isolated from camera and Cloud worker": 'final ExecutorService mediaWorker=Executors.newSingleThreadExecutor();' in main and 'mediaWorker.execute(()->{' in main and 'worker.execute(()->{' in main,
     "Pending GIF blocks Cloud archive until ready and resumes after restart": '"pending".equals(item.optString("gif_status",""))' in main and 'resumePendingGifs();' in main and 'item.put("gif_status","ready")' in main,
 
 }
