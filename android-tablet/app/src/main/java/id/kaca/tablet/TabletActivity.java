@@ -414,7 +414,7 @@ public final class TabletActivity extends MainActivity {
     public final class Bridge {
         @JavascriptInterface public void configure(String raw){
             try{
-                if(raw==null||raw.length()>300)throw new Exception("Input pengaturan tidak valid");
+                if(raw==null||raw.length()>600)throw new Exception("Input pengaturan tidak valid");
                 JSONObject opts=new JSONObject(raw);
                 int quality=opts.optInt("jpegQuality",95);
                 int duration=opts.optInt("videoDuration",30);
