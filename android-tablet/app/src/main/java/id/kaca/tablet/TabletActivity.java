@@ -404,6 +404,7 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
+        @JavascriptInterface public void showGalleryLinks(){runOnUiThread(()->TabletActivity.this.showGalleryLinks());}
         @JavascriptInterface public void setFrame(String dataUrl){
             worker.execute(()->{
                 try{
