@@ -114,6 +114,20 @@ public class MainActivity extends Activity {
   if(requestCode==PICK_FRAME&&resultCode==RESULT_OK&&data!=null){frameUri=data.getData();try{getContentResolver().takePersistableUriPermission(frameUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);prefs.edit().putString("frame_uri",frameUri.toString()).apply();message("Frame PNG disimpan sebagai pilihan sesi berikutnya.");}catch(Exception e){message("Frame tidak dapat dibaca: "+e.getMessage());}return;}
   if(requestCode==TAKE_PHOTO&&resultCode==RESULT_OK&&pendingCameraUri!=null){final Uri source=pendingCameraUri;worker.execute(()->combine(source));}
  }
+ Bitmap applyPhotoFilter(Bitmap source,String filter){
+  if(source==null||filter==null||"none".equals(filter))return source;
+  ColorMatrix matrix=new ColorMatrix();
+  switch(filter){
+   case "mono": matrix.setSaturation(0f); break;
+   case "sepia": matrix.set(new float[]{0.393f,0.769f,0.189f,0,0,0.349f,0.686f,0.168f,0,0,0.272f,0.534f,0.131f,0,0,0,0,0,1,0}); break;
+   case "warm": matrix.set(new float[]{1.08f,0,0,0,8,0,1.01f,0,0,2,0,0,0.90f,0,0,0,0,0,1,0}); break;
+   case "cool": matrix.set(new float[]{0.92f,0,0,0,0,0,1.01f,0,0,0,0,0,1.10f,0,8,0,0,0,1,0}); break;
+   case "vivid": matrix.setSaturation(1.28f); break;
+   default:return source;
+  }
+  Bitmap result=Bitmap.createBitmap(source.getWidth(),source.getHeight(),Bitmap.Config.ARGB_8888);
+  Canvas c=new Canvas(result);Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);p.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrix));c.drawBitmap(source,0,0,p);return result;
+ }
  void combine(Uri source){try{
    // Decode a bounded bitmap to avoid OOM on 50MP cameras.
    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
@@ -122,6 +136,7 @@ public class MainActivity extends Activity {
    o.inJustDecodeBounds=false;o.inSampleSize=sample;
    Bitmap photo;try(InputStream is=getContentResolver().openInputStream(source)){photo=BitmapFactory.decodeStream(is,null,o);}
    if(photo==null)throw new IOException("Foto kosong");
+   Bitmap filtered=applyPhotoFilter(photo,prefs.getString("photo_filter","none"));if(filtered!=photo){photo.recycle();photo=filtered;}
    // Result orientation follows the captured JPEG metadata; do not stretch aspect ratio.
    int width=photo.getWidth(),height=photo.getHeight();Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
    canvas.drawBitmap(photo,0,0,null);
