@@ -26,6 +26,16 @@ The ZIP is created only after the final local archive is ready and `Final_Result
 - Current Cloud gallery has only one ZIP/archive field per session. A later archive replacement replaces the previous archive; therefore Android should upload only after the archive is complete, or deliberately re-upload the completed archive when late assets become available.
 - Since the existing server does not provide per-file asset IDs or checksums, local deletion must remain disabled until the exact uploaded archive and preview are confirmed and the product's retention policy permits deletion.
 
+## Android uploader extension (2026-12-16)
+
+The native uploader now accepts optional completed-media URIs on a queued session item:
+
+- `gif_uri` is archived as `Final_Results/GIF_Originals.gif`.
+- `live_video_uri` is archived as `Live_Photos/Live_Photo_Frame.mp4` or `.webm`, selected from the actual URI filename.
+- Each optional asset is streamed into the ZIP and limited to 150 MiB; the complete archive remains subject to the Cloud 200 MiB limit.
+
+This is an archive-consumer capability only. The current Android capture/session producer does not yet generate or populate these optional fields, so GIF and Live Photo must still be treated as unsupported on Android until their capture pipelines are implemented and tested. No placeholder media is generated.
+
 ## Validation gate
 
 For an Android test session, compare ZIP entry names and file hashes against the Android source files. Confirm that the Cloud public page displays the framed still and exposes the expected downloadable archive. Verify retry behavior by uploading the same completed archive twice and confirming it replaces the session archive rather than creating a second gallery session.
