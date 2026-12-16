@@ -86,6 +86,8 @@ checks = {
     "Cloud Gallery QR and share UI": "showGalleryLinks()" in main and "showGalleryQr(String url)" in main and "BarcodeFormat.QR_CODE" in main and "Intent.ACTION_SEND" in main,
     "Cloud Gallery QR is reachable from WebView UI": "showGalleryLinks()" in tablet and "native.showGalleryLinks()" in ui and "cloudGalleryLinks" in ui,
     "QR library dependency": 'com.google.zxing:core:3.5.3' in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8"),
+    "Cloud Gallery VIDEO upload uses verified MP4 endpoint": '"VIDEO".equals(mode)' in gallery and '"&kind=video"' in gallery and '"video/mp4"' in gallery and '150L*1024*1024' in gallery,
+    "Completed Android video capture enters persistent upload queue": 'galleryQueue.add(videoJob)' in tablet and 'persistGalleryQueue()' in tablet and 'sync();' in tablet and '"video_uri"' in tablet,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
