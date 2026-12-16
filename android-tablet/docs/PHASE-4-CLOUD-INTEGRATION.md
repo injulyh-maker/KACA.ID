@@ -67,7 +67,7 @@ A successful Android debug build or source validator is not proof of Cloud parit
 ### Android multi-slot GIF producer (2026-12-16)
 
 - Added a dependency-free Android GIF89a encoder using a fixed 3-3-2 RGB palette. It produces a looping animated GIF from 2–12 original photo URIs, scales frames to a maximum 480-pixel dimension, and uses 500 ms frame delays.
-- The encoder runs on the existing single-thread background worker after the composed session is saved. It does not run in the still-photo render/print callback.
+- The encoder runs on a dedicated single-thread media worker after the composed session is saved, isolated from the primary camera-processing and Cloud-sync worker. It does not run in the still-photo render/print callback. Queue-state updates are serialized back onto the primary worker.
 - The session queue records `gif_status=pending`; the Cloud archive worker waits for GIF generation to finish. On success the internal GIF file URI is attached as `gif_uri`, which activates the already-implemented `Final_Results/GIF_Originals.gif` ZIP entry. On failure the queue marks the GIF failed and still allows the photo/archive upload to proceed without it.
 - Pending GIF jobs are recovered after app restart from their stored original-photo URI list. The temporary output is renamed only after a complete GIF is written, preventing partial files from being uploaded.
 - This GIF producer currently runs for the **multi-slot collage session** path. The separate “finish without collage” path and single-shot mode do not yet create an animated GIF. Live Photo production remains unimplemented.
