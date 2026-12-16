@@ -40,4 +40,6 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 ## v0.9.94 beta — Cloud GIF archive compatibility
 
 - Cloud Gallery archive uploader accepts app-private `file://` URIs for locally generated GIFs, while continuing to allow `content://` media and rejecting remote/unknown URI schemes.
-- Added regression coverage for the generated-GIF URI path. Android Beta build #117 compiled and uploaded successfully; this is still a test build and requires physical-device verification.
+- Added regression coverage for the generated-GIF URI path and corrected Cloud sync version reporting to read the installed package version.
+- Event names are now carried into still-photo, USB/PTP capture and video metadata.
+- Android Beta CI #128 compiled successfully. Its artifact label was found to be stale (0.9.93) despite the Gradle package version being 0.9.94-beta; the workflow now derives the artifact name from `app/build.gradle`. A fresh CI run must confirm the corrected artifact before distributing this beta.
