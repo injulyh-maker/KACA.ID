@@ -68,6 +68,9 @@ checks = {
     "native per-slot crop rendering": "slot.optInt" in main and "offsetX*cellW" in main,
     "collage canvas ratio options": '"androidCanvasRatio"' in ui and 'canvasRatio' in main and '"9:16".equals(ratio)' in main,
     "collage gap and background options": '"androidCanvasGap"' in ui and '"androidCanvasBackground"' in ui and 'backgroundColor' in main and 'Math.min(60,request.optInt("gap",24))' in main,
+    "frame placement controls": '"framePhotoScale"' in ui and '"framePhotoX"' in ui and '"framePhotoY"' in ui,
+    "native frame placement configuration": '"frame_photo_scale"' in tablet and '"frame_photo_x"' in tablet and '"frame_photo_y"' in tablet,
+    "native frame photo transform": '"Phase 3: transform the customer photo"' in main and "frameScale/100f" in main and "frameX/100f" in main and "frameY/100f" in main,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
