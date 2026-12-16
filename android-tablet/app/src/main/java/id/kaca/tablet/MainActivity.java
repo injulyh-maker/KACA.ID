@@ -28,12 +28,12 @@ public class MainActivity extends Activity {
  android.content.SharedPreferences prefs;
  TextView state; ImageView preview; EditText email, password, code, name;
  Uri pendingCameraUri,frameUri,lastResultUri; Bitmap lastResult;
- final ArrayList<JSONObject> queue=new ArrayList<>();
+ final ArrayList<JSONObject> queue=new ArrayList<>();\n final ArrayList<JSONObject> galleryQueue=new ArrayList<>();
 
  @Override public void onCreate(Bundle b){super.onCreate(b);
   prefs=getSharedPreferences("kaca_tablet",MODE_PRIVATE);
   if(prefs.getString("device_id","").isEmpty())prefs.edit().putString("device_id",UUID.randomUUID().toString()).apply();
-  try{JSONArray a=new JSONArray(prefs.getString("pending","[]"));for(int i=0;i<a.length();i++)queue.add(a.getJSONObject(i));}catch(Exception ignored){}
+  try{JSONArray a=new JSONArray(prefs.getString("pending","[]"));for(int i=0;i<a.length();i++)queue.add(a.getJSONObject(i));}catch(Exception ignored){}\n  try{JSONArray a=new JSONArray(prefs.getString("gallery_pending","[]"));for(int i=0;i<a.length();i++)galleryQueue.add(a.getJSONObject(i));}catch(Exception ignored){}
   try{String saved=prefs.getString("frame_uri","");if(!saved.isEmpty())frameUri=Uri.parse(saved);}catch(Exception ignored){}
   draw();updateStatus();
  }
@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){return "";}
   finally{if(scaled!=null&&scaled!=source&&!scaled.isRecycled())scaled.recycle();}
  }
- void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
+ void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}\n void persistGalleryQueue(){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}
  // Stable operation IDs make retries safe; never discard a local session on an ambiguous/partial acknowledgement.
  void preparePendingOperations()throws Exception{
   for(JSONObject item:queue){
@@ -260,41 +260,45 @@ public class MainActivity extends Activity {
   persistQueue();
  }
  void sync(){try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
-  if(queue.isEmpty()){message("Tidak ada sesi yang menunggu sinkronisasi.");return;}
+  if(queue.isEmpty()&&galleryQueue.isEmpty()){message("Tidak ada sesi atau media yang menunggu sinkronisasi.");return;}
   worker.execute(()->{try{
-   preparePendingOperations();
-   JSONArray batch=new JSONArray(queue);
-   JSONObject payload=new JSONObject().put("version","0.9.93-tablet").put("remote_until",0).put("sessions",batch);
-   JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
-   if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
    java.util.HashSet<String> acknowledged=new java.util.HashSet<>();
-   JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
-   if(ackOps==null)ackOps=response.optJSONArray("accepted_ids");
-   JSONArray ackSessions=response.optJSONArray("accepted_session_ids");
-   if(ackOps!=null)for(int i=0;i<ackOps.length();i++)acknowledged.add(ackOps.optString(i));
-   if(ackSessions!=null)for(int i=0;i<ackSessions.length();i++)acknowledged.add("android-session:"+ackSessions.optString(i));
-   int acceptedCount=response.optInt("accepted_sessions",-1);
-   if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size()){
-    for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
+   if(!queue.isEmpty()){
+    preparePendingOperations();
+    JSONArray batch=new JSONArray(queue);
+    JSONObject payload=new JSONObject().put("version","0.9.93-tablet").put("remote_until",0).put("sessions",batch);
+    JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
+    if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
+    JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
+    if(ackOps==null)ackOps=response.optJSONArray("accepted_ids");
+    JSONArray ackSessions=response.optJSONArray("accepted_session_ids");
+    if(ackOps!=null)for(int i=0;i<ackOps.length();i++)acknowledged.add(ackOps.optString(i));
+    if(ackSessions!=null)for(int i=0;i<ackSessions.length();i++)acknowledged.add("android-session:"+ackSessions.optString(i));
+    int acceptedCount=response.optInt("accepted_sessions",-1);
+    if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size())for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
+    if(!acknowledged.isEmpty()){
+     java.util.Iterator<JSONObject> it=queue.iterator();
+     while(it.hasNext()){
+      JSONObject item=it.next();
+      if(acknowledged.contains(item.optString("operation_id"))){galleryQueue.add(new JSONObject(item.toString()));it.remove();}
+     }
+     persistQueue();persistGalleryQueue();
+    }
    }
    StringBuilder mediaNotice=new StringBuilder();
-   if(!acknowledged.isEmpty()){
-    java.util.Iterator<JSONObject> it=queue.iterator();
-    while(it.hasNext()){
-     JSONObject item=it.next();
-     if(!acknowledged.contains(item.optString("operation_id")))continue;
-     try{
-      String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
-      if(galleryUrl!=null)mediaNotice.append(galleryUrl).append("\n");
-      it.remove();
-     }catch(Exception mediaError){
-      mediaNotice.append("Upload media ").append(item.optString("id")).append(" tertunda: ").append(mediaError.getMessage()).append("\n");
-     }
+   java.util.Iterator<JSONObject> mediaIt=galleryQueue.iterator();
+   while(mediaIt.hasNext()){
+    JSONObject item=mediaIt.next();
+    try{
+     String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
+     if(galleryUrl!=null){mediaNotice.append(galleryUrl).append("\n");mediaIt.remove();}
+    }catch(Exception mediaError){
+     mediaNotice.append("Upload media ").append(item.optString("id")).append(" tertunda: ").append(mediaError.getMessage()).append("\n");
     }
-    persistQueue();
    }
-   final int synced=acknowledged.size(),remaining=queue.size();final String galleryMessage=mediaNotice.toString();
-   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean lokal: "+remaining+".\n"+(galleryMessage.isEmpty()?"Media Web tidak diunggah karena penyimpanan Web tidak aktif atau tidak ada media tertunda.":galleryMessage));});
+   persistGalleryQueue();
+   final int synced=acknowledged.size(),remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
+   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean metadata: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan baru; media Web menunggu pilihan penyimpanan Web atau koneksi Cloud.":galleryMessage));});
   }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
