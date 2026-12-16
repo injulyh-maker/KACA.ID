@@ -400,7 +400,7 @@ public class MainActivity extends Activity {
        }
       }
       persistGalleryQueue();
-      mediaNotice.append("Preview sesi ").append(id).append(" sudah tersedia di Cloud.\n");
+      mediaNotice.append("Preview sesi ").append(id).append(previewUrl.isEmpty()?" sudah diunggah; tautan menyusul setelah arsip selesai.\n":" sudah tersedia di Cloud.\n");
      }
     }catch(Exception previewError){
      mediaNotice.append("Preview sesi ").append(id).append(" tertunda: ").append(previewError.getMessage()).append("\n");
