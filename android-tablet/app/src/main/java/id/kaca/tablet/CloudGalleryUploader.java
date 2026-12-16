@@ -14,6 +14,36 @@ import org.json.*;
 final class CloudGalleryUploader {
  private static final String CLOUD="https://kacastudio.id";
  private CloudGalleryUploader(){}
+ static String uploadPreview(MainActivity activity,JSONObject item,SharedPreferences prefs)throws Exception{
+  JSONObject pref=call(prefs,"GET","/api/agent/gallery/preferences",null,null);
+  String storage=pref.optString("mode","drive");
+  if(!"web".equals(storage)&&!"both".equals(storage))return null;
+  String sid=item.optString("id","");
+  if(!sid.matches("[A-Za-z0-9_-]{6,100}"))throw new IOException("ID sesi tidak valid untuk Cloud Gallery.");
+  String event=item.optString("event_name","");
+  String base="/api/agent/gallery/"+URLEncoder.encode(sid,"UTF-8");
+  String query="?mode=PHOTO&event_name="+URLEncoder.encode(event,"UTF-8");
+  JSONObject reserved;
+  if(item.optBoolean("gallery_reserved",false)){
+   reserved=new JSONObject().put("url",item.optString("gallery_reserved_url",""));
+  }else{
+   reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
+  }
+  Uri framed=Uri.parse(item.optString("framed_uri",""));
+  if(framed.toString().isEmpty())throw new IOException("Hasil frame lokal tidak ditemukan.");
+  File preview=File.createTempFile("kaca-preview-",".jpg",activity.getCacheDir());
+  try{
+   if(!item.optBoolean("preview_uploaded",false)){
+    try(InputStream in=activity.getContentResolver().openInputStream(framed);OutputStream out=new FileOutputStream(preview)){
+     if(in==null)throw new IOException("Hasil frame tidak dapat dibaca.");copy(in,out);
+    }
+    if(preview.length()<32||preview.length()>20L*1024*1024)throw new IOException("Preview harus JPEG maksimal 20 MB.");
+    callFile(prefs,"POST",base+"/upload"+query+"&kind=preview",preview,"image/jpeg");
+   }
+   return reserved.optString("url","");
+  }finally{preview.delete();}
+ }
+
  static String upload(MainActivity activity,JSONObject item,SharedPreferences prefs)throws Exception{
   JSONObject pref=call(prefs,"GET","/api/agent/gallery/preferences",null,null);
   String storage=pref.optString("mode","drive");
