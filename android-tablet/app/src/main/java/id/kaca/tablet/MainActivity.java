@@ -149,7 +149,19 @@ public class MainActivity extends Activity {
    Bitmap filtered=applyPhotoFilter(photo,prefs.getString("photo_filter","none"));if(filtered!=photo){photo.recycle();photo=filtered;}
    // Result orientation follows the captured JPEG metadata; do not stretch aspect ratio.
    int width=photo.getWidth(),height=photo.getHeight();Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
-   canvas.drawBitmap(photo,0,0,null);
+   // Phase 3: transform the customer photo beneath the transparent frame overlay.
+   int frameScale=Math.max(50,Math.min(200,prefs.getInt("frame_photo_scale",100)));
+   int frameX=Math.max(-50,Math.min(50,prefs.getInt("frame_photo_x",0)));
+   int frameY=Math.max(-50,Math.min(50,prefs.getInt("frame_photo_y",0)));
+   canvas.save();
+   float scale=frameScale/100f;
+   float drawW=width*scale,drawH=height*scale;
+   float dx=(width-drawW)/2f+(width*frameX/100f);
+   float dy=(height-drawH)/2f+(height*frameY/100f);
+   RectF photoRect=new RectF(dx,dy,dx+drawW,dy+drawH);
+   canvas.clipRect(0,0,width,height);
+   canvas.drawBitmap(photo,null,photoRect,new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG));
+   canvas.restore();
    if(frameUri!=null){try(InputStream f=getContentResolver().openInputStream(frameUri)){Bitmap frame=BitmapFactory.decodeStream(f);if(frame!=null){canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));frame.recycle();}}}
    drawCustomerText(canvas,width,height);
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RESULT-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
