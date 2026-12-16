@@ -271,11 +271,11 @@ public class MainActivity extends Activity {
   finally{if(scaled!=null&&scaled!=source&&!scaled.isRecycled())scaled.recycle();}
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
- void persistGalleryQueue(){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}
+ void persistGalleryQueue(){synchronized(galleryQueue){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}}
  void updateGifQueueItem(String id,String uri,String status){
   try{
    for(JSONObject item:queue)if(id.equals(item.optString("id"))){item.put("gif_status",status);if(!uri.isEmpty())item.put("gif_uri",uri);}
-   for(JSONObject item:galleryQueue)if(id.equals(item.optString("id"))){item.put("gif_status",status);if(!uri.isEmpty())item.put("gif_uri",uri);}
+   synchronized(galleryQueue){for(JSONObject item:galleryQueue)if(id.equals(item.optString("id"))){item.put("gif_status",status);if(!uri.isEmpty())item.put("gif_uri",uri);}}
    persistQueue();persistGalleryQueue();
   }catch(Exception ignored){}
  }
@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
  void resumePendingGifs(){
   ArrayList<JSONObject> pending=new ArrayList<>();
   for(JSONObject item:queue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
-  for(JSONObject item:galleryQueue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
+  synchronized(galleryQueue){for(JSONObject item:galleryQueue)if("pending".equals(item.optString("gif_status","")))pending.add(item);}
   for(JSONObject item:pending){
    try{
     JSONArray sources=new JSONArray(item.optString("original_uris","[]"));
@@ -335,51 +335,78 @@ public class MainActivity extends Activity {
   }
   persistQueue();
  }
- void sync(){try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
+ void sync(){
+  try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
   if(queue.isEmpty()&&galleryQueue.isEmpty()){message("Tidak ada sesi atau media yang menunggu sinkronisasi.");return;}
-  worker.execute(()->{try{
+  // Metadata and large media uploads use different executors. A slow ZIP/MP4
+  // transfer can no longer hold up the next metadata sync or camera work.
+  if(!queue.isEmpty())worker.execute(this::syncMetadataQueue);
+  if(!galleryQueue.isEmpty())galleryWorker.execute(this::syncGalleryQueue);
+ }
+
+ private void syncMetadataQueue(){
+  try{
+   if(queue.isEmpty())return;
    java.util.HashSet<String> acknowledged=new java.util.HashSet<>();
-   if(!queue.isEmpty()){
-    preparePendingOperations();
-    JSONArray batch=new JSONArray(queue);
-    JSONObject payload=new JSONObject().put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("remote_until",0).put("sessions",batch);
-    JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
-    if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
-    JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
-    if(ackOps==null)ackOps=response.optJSONArray("accepted_ids");
-    JSONArray ackSessions=response.optJSONArray("accepted_session_ids");
-    if(ackOps!=null)for(int i=0;i<ackOps.length();i++)acknowledged.add(ackOps.optString(i));
-    if(ackSessions!=null)for(int i=0;i<ackSessions.length();i++)acknowledged.add("android-session:"+ackSessions.optString(i));
-    int acceptedCount=response.optInt("accepted_sessions",-1);
-    if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size())for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
-    if(!acknowledged.isEmpty()){
-     java.util.Iterator<JSONObject> it=queue.iterator();
-     while(it.hasNext()){
-      JSONObject item=it.next();
-      if(acknowledged.contains(item.optString("operation_id"))){galleryQueue.add(new JSONObject(item.toString()));it.remove();}
+   preparePendingOperations();
+   JSONArray batch=new JSONArray(queue);
+   JSONObject payload=new JSONObject().put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("remote_until",0).put("sessions",batch);
+   JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
+   if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
+   JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
+   if(ackOps==null)ackOps=response.optJSONArray("accepted_ids");
+   JSONArray ackSessions=response.optJSONArray("accepted_session_ids");
+   if(ackOps!=null)for(int i=0;i<ackOps.length();i++)acknowledged.add(ackOps.optString(i));
+   if(ackSessions!=null)for(int i=0;i<ackSessions.length();i++)acknowledged.add("android-session:"+ackSessions.optString(i));
+   int acceptedCount=response.optInt("accepted_sessions",-1);
+   if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size())for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
+   if(!acknowledged.isEmpty()){
+    java.util.Iterator<JSONObject> it=queue.iterator();
+    while(it.hasNext()){
+     JSONObject item=it.next();
+     if(acknowledged.contains(item.optString("operation_id"))){
+      synchronized(galleryQueue){galleryQueue.add(new JSONObject(item.toString()));}
+      it.remove();
      }
-     persistQueue();persistGalleryQueue();
     }
+    persistQueue();persistGalleryQueue();
    }
-   StringBuilder mediaNotice=new StringBuilder();
-   java.util.Iterator<JSONObject> mediaIt=galleryQueue.iterator();
-   while(mediaIt.hasNext()){
-    JSONObject item=mediaIt.next();
-    if("pending".equals(item.optString("gif_status",""))){
-     mediaNotice.append("GIF sesi ").append(item.optString("id")).append(" masih diproses; arsip menunggu GIF selesai.\n");
-     continue;
-    }
-    try{
-     String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
-     if(galleryUrl!=null){mediaNotice.append(galleryUrl).append("\n");mediaIt.remove();}
-    }catch(Exception mediaError){
-     mediaNotice.append("Upload media ").append(item.optString("id")).append(" tertunda: ").append(mediaError.getMessage()).append("\n");
-    }
+   final int synced=acknowledged.size(),remaining=queue.size();
+   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean metadata: "+remaining+". Media diproses melalui antrean terpisah.");});
+   if(!galleryQueue.isEmpty())galleryWorker.execute(this::syncGalleryQueue);
+  }catch(Exception e){message("Sinkronisasi metadata gagal; antrean lokal tetap aman: "+e.getMessage());}
+ }
+
+ private void syncGalleryQueue(){
+  ArrayList<JSONObject> snapshot=new ArrayList<>();
+  synchronized(galleryQueue){
+   for(JSONObject item:galleryQueue)try{snapshot.add(new JSONObject(item.toString()));}catch(Exception ignored){}
+  }
+  if(snapshot.isEmpty())return;
+  StringBuilder mediaNotice=new StringBuilder();
+  for(JSONObject item:snapshot){
+   String id=item.optString("id","");
+   if("pending".equals(item.optString("gif_status",""))){
+    mediaNotice.append("GIF sesi ").append(id).append(" masih diproses; arsip menunggu GIF selesai.\\n");
+    continue;
    }
-   persistGalleryQueue();
-   final int synced=acknowledged.size(),remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
-   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean lokal metadata: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan baru; media Web menunggu pilihan penyimpanan Web atau koneksi Cloud.":galleryMessage));});
-  }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
+   try{
+    String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
+    if(galleryUrl!=null){
+     mediaNotice.append(galleryUrl).append("\\n");
+     synchronized(galleryQueue){
+      java.util.Iterator<JSONObject> it=galleryQueue.iterator();
+      while(it.hasNext())if(id.equals(it.next().optString("id",""))){it.remove();break;}
+     }
+     persistGalleryQueue();
+    }
+   }catch(Exception mediaError){
+    mediaNotice.append("Upload media ").append(id).append(" tertunda: ").append(mediaError.getMessage()).append("\\n");
+   }
+  }
+  persistGalleryQueue();
+  final int remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
+  runOnUiThread(()->{updateStatus();message("Antrean metadata lokal: "+remaining+", media Web: "+pendingMedia+".\\n"+(galleryMessage.isEmpty()?"Tidak ada tautan media baru; antrean media tetap tersimpan bila Cloud belum siap.":galleryMessage));});
  }
  void showGalleryLinks(){
   TreeMap<String,String> links=new TreeMap<>(Collections.reverseOrder());
