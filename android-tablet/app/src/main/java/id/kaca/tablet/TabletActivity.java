@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.content.ContentValues;
+import android.content.SharedPreferences;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
@@ -35,6 +36,7 @@ import android.widget.TextView;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
