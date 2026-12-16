@@ -233,11 +233,45 @@ public class MainActivity extends Activity {
   });
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
+ // Stable operation IDs make retries safe; never discard a local session on an ambiguous/partial acknowledgement.
+ void preparePendingOperations()throws Exception{
+  for(JSONObject item:queue){
+   String id=item.optString("id","");
+   if(id.isEmpty())throw new Exception("Sesi lokal tidak memiliki ID stabil; antrean dipertahankan.");
+   if(item.optString("operation_id","").isEmpty())item.put("operation_id","android-session:"+id);
+   item.put("entity_type","session");
+   item.put("entity_id",id);
+   if(item.optString("created_at","").isEmpty())item.put("created_at",item.optString("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())));
+   item.put("attempt",Math.max(0,item.optInt("attempt",0))+1);
+  }
+  persistQueue();
+ }
  void sync(){try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
-  worker.execute(()->{try{JSONObject request=new JSONObject().put("version","0.9.90-tablet").put("remote_until",0).put("sessions",new JSONArray(queue));
-   JSONObject response=request("/api/agent/sync",request,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
-   int synced=response.optInt("accepted_sessions",0);queue.clear();persistQueue();runOnUiThread(()->{updateStatus();message("Sinkronisasi berhasil: "+synced+" sesi.");});
-  }catch(Exception e){message("Sinkronisasi akan dicoba lagi: "+e.getMessage());}});
+  if(queue.isEmpty()){message("Tidak ada sesi yang menunggu sinkronisasi.");return;}
+  worker.execute(()->{try{
+   preparePendingOperations();
+   JSONArray batch=new JSONArray(queue);
+   JSONObject payload=new JSONObject().put("version","0.9.93-tablet").put("remote_until",0).put("sessions",batch);
+   JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
+   if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
+   java.util.HashSet<String> acknowledged=new java.util.HashSet<>();
+   JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
+   if(ackOps==null)ackOps=response.optJSONArray("accepted_ids");
+   JSONArray ackSessions=response.optJSONArray("accepted_session_ids");
+   if(ackOps!=null)for(int i=0;i<ackOps.length();i++)acknowledged.add(ackOps.optString(i));
+   if(ackSessions!=null)for(int i=0;i<ackSessions.length();i++)acknowledged.add("android-session:"+ackSessions.optString(i));
+   int acceptedCount=response.optInt("accepted_sessions",-1);
+   if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size()){
+    for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
+   }
+   if(!acknowledged.isEmpty()){
+    java.util.Iterator<JSONObject> it=queue.iterator();
+    while(it.hasNext()){JSONObject item=it.next();if(acknowledged.contains(item.optString("operation_id")))it.remove();}
+    persistQueue();
+   }
+   final int synced=acknowledged.size(),remaining=queue.size();
+   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" sesi. Sisa antrean lokal: "+remaining+".");});
+  }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
 }
