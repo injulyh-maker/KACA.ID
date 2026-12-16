@@ -418,14 +418,14 @@ public final class TabletActivity extends MainActivity {
                 JSONObject opts=new JSONObject(raw);
                 int quality=opts.optInt("jpegQuality",95);
                 int duration=opts.optInt("videoDuration",30);
-                String filter=opts.optString("photoFilter","none");String cameraFacing=opts.optString("cameraFacing","user");
+                String filter=opts.optString("photoFilter","none");String cameraFacing=opts.optString("cameraFacing","user");boolean mirrorPreview=opts.optBoolean("mirrorPreview",false);
                 String photoText=opts.optString("photoText","");String textColor=opts.optString("photoTextColor","#FFFFFF");int textSize=opts.optInt("photoTextSize",48);
                 int frameScale=opts.optInt("framePhotoScale",100),frameX=opts.optInt("framePhotoX",0),frameY=opts.optInt("framePhotoY",0);
                 if(quality<65||quality>100||duration<5||duration>180||textSize<24||textSize>96||frameScale<50||frameScale>200||frameX< -50||frameX>50||frameY< -50||frameY>50)throw new Exception("Nilai pengaturan di luar batas");
                 if(!Arrays.asList("none","mono","sepia","warm","cool","vivid").contains(filter))throw new Exception("Filter foto tidak dikenal");
                 if(!Arrays.asList("user","environment").contains(cameraFacing))throw new Exception("Arah kamera tidak dikenal");
                 if(photoText.length()>100||!textColor.matches("#[0-9A-Fa-f]{6}"))throw new Exception("Pengaturan teks tidak valid");
-                prefs.edit().putInt("jpeg_quality",quality).putInt("video_duration_seconds",duration).putString("photo_filter",filter).putString("photo_text",photoText).putString("photo_text_color",textColor).putInt("photo_text_size",textSize).putInt("frame_photo_scale",frameScale).putInt("frame_photo_x",frameX).putInt("frame_photo_y",frameY).putString("camera_facing",cameraFacing).apply();
+                prefs.edit().putInt("jpeg_quality",quality).putInt("video_duration_seconds",duration).putString("photo_filter",filter).putString("photo_text",photoText).putString("photo_text_color",textColor).putInt("photo_text_size",textSize).putInt("frame_photo_scale",frameScale).putInt("frame_photo_x",frameX).putInt("frame_photo_y",frameY).putString("camera_facing",cameraFacing).putBoolean("mirror_preview",mirrorPreview).apply();
             }catch(Exception e){notice("Pengaturan Android gagal: "+e.getMessage());}
         }
         @JavascriptInterface public String status(){
