@@ -55,3 +55,22 @@ The actual media API is in `cloud_control/web_gallery.py`:
 ## Verified limitations
 
 The current Cloud server has no acknowledgement-ID fields for session sync and no dedicated upload endpoint for standalone original/framed/GIF/WEBM files. Any implementation requiring those semantics needs a server contract change first; do not invent routes or response fields in Android.
+
+
+## Android adapter progress (2026-12-16)
+
+Implemented on `android-parity-implementation`:
+- Native `CloudGalleryUploader` calls the booth-authenticated preference, reserve, preview upload, and archive upload routes described above.
+- Preview and ZIP are streamed from temporary files to avoid buffering a large ZIP in memory.
+- Single-photo sessions retain the original MediaStore URI and framed-result URI in a separate durable Gallery queue.
+- Multi-slot collage sessions retain each source photo URI and the framed collage URI; the ZIP uses the Windows-recognized `Photos/Foto_XX_Original.jpg` and `Final_Results/Hasil_Frame.jpg` entries.
+- Metadata acknowledgements move items from the metadata queue to the separate Gallery queue. Media remains pending if Web storage is not enabled or an upload fails; retrying uses the same session ID. The owner must enable Web or Both storage in Cloud preferences; Android does not silently change a Drive preference.
+- On successful archive upload, Android stores the returned public session URL in app preferences.
+
+Not implemented/verified yet:
+- In-app QR rendering and a customer-facing share/QR screen.
+- MP4 video-session upload, GIF, standalone Live Photo WebM, and Windows Google Drive OAuth upload.
+- End-to-end Cloud upload test against a real activated booth and public result page.
+- Physical Android device tests, APK compilation for the latest commit, and final security review.
+
+The previous CI run for commit `62c8826` failed at the source validator because the status label had changed; the source label was restored. That run did not reach Gradle compilation. Subsequent GitHub API commits have not yet produced a new Actions run, so latest-code compilation remains unverified.
