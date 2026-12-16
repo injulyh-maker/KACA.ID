@@ -157,3 +157,12 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Enabled the native WebView vertical scrollbar, disabled fading, and kept it inset so it can be seen and dragged on touch devices.
 - License activation failure details now remain in the license status panel instead of appearing only as a temporary toast. The action button is re-enabled for retry.
 - This build improves diagnostics; it does not claim to resolve a device-specific cryptographic/runtime error until the exact failure message is captured and verified.
+
+
+## v0.9.109 beta — restore dashboard layout and isolate menu scrolling
+
+- Restored the Android stylesheet baseline from v0.9.106 so dashboard sizing, camera card, gallery, and dashboard positioning return to the previously accepted layout.
+- Applied the visible vertical scrollbar only to the active non-dashboard menu content pane. Every settings page/menu shares this scroll behavior; dashboard layout is deliberately excluded.
+- Activation failures now include the full nested Java exception/cause chain (up to five levels) and the exact stage. This helps identify whether the Android KeyStore message originates in the app runtime, Cloud response, or a platform/provider layer.
+- Repository Android Java sources do not call KeyPairGenerator or AndroidKeyStore; Cloud signs Ed25519 licenses server-side and the APK verifies them. No production VPS changes were made.
+- CI checks the dashboard baseline, all-menu scrolling, and activation cause diagnostics. Device testing remains required.
