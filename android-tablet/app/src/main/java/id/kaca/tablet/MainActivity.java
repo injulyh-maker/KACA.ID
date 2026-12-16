@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
  static final String CLOUD="https://kacastudio.id";
  static final int PICK_FRAME=101, TAKE_PHOTO=102;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
+ final ExecutorService mediaWorker=Executors.newSingleThreadExecutor();
  android.content.SharedPreferences prefs;
  TextView state; ImageView preview; EditText email, password, code, name;
  Uri pendingCameraUri,frameUri,lastResultUri; Bitmap lastResult;
@@ -279,24 +280,32 @@ public class MainActivity extends Activity {
  }
  void scheduleSessionGif(String id,JSONArray originals){
   if(id==null||id.isEmpty()||originals==null||originals.length()<2)return;
-  JSONArray stableSources=originals; // Immutable for the lifetime of this queued worker task.
-  worker.execute(()->{
+  JSONArray stableSources=originals; // Immutable for the lifetime of this queued media task.
+  mediaWorker.execute(()->{
    File folder=new File(getFilesDir(),"gallery-media");
    File target=new File(folder,id+".gif");
    File temp=new File(folder,id+".gif.tmp");
+   String generatedUri="";
+   String resultStatus="ready";
+   String resultMessage="GIF sesi berhasil dibuat dan disimpan. Upload akan mengikuti antrean Cloud.";
    try{
     AndroidGifEncoder.write(getContentResolver(),stableSources,temp);
     if(!temp.isFile()||temp.length()<32)throw new IOException("GIF hasil render kosong.");
     if(target.exists()&&!target.delete())throw new IOException("GIF lama tidak dapat diganti.");
     if(!temp.renameTo(target))throw new IOException("GIF hasil render tidak dapat disimpan.");
-    updateGifQueueItem(id,Uri.fromFile(target).toString(),"ready");
-    runOnUiThread(()->message("GIF sesi berhasil dibuat dan disimpan. Upload akan mengikuti antrean Cloud."));
+    generatedUri=Uri.fromFile(target).toString();
    }catch(Exception e){
     if(temp.exists())temp.delete();
-    updateGifQueueItem(id,"","failed");
-    runOnUiThread(()->message("GIF sesi tidak berhasil dibuat; foto asli dan hasil frame tetap aman. "+e.getMessage()));
+    resultStatus="failed";
+    resultMessage="GIF sesi tidak berhasil dibuat; foto asli dan hasil frame tetap aman. "+e.getMessage();
    }
-   sync();
+   final String completedUri=generatedUri,completedStatus=resultStatus,completedMessage=resultMessage;
+   // Queue mutation and Cloud sync remain serialized on the primary worker.
+   worker.execute(()->{
+    updateGifQueueItem(id,completedUri,completedStatus);
+    runOnUiThread(()->message(completedMessage));
+    sync();
+   });
   });
  }
  void resumePendingGifs(){
