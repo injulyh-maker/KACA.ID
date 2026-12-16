@@ -66,6 +66,8 @@ checks = {
     "slot media URI tracking": "slot.mediaUri=mediaUri||''" in ui and "composeAndroidSession" in ui,
     "per-slot zoom and pan editor": "data-slot-zoom" in ui and "data-slot-x" in ui and "data-slot-y" in ui,
     "native per-slot crop rendering": "slot.optInt" in main and "offsetX*cellW" in main,
+    "collage canvas ratio options": '"androidCanvasRatio"' in ui and 'canvasRatio' in main and '"9:16".equals(ratio)' in main,
+    "collage gap and background options": '"androidCanvasGap"' in ui and '"androidCanvasBackground"' in ui and 'backgroundColor' in main and 'Math.min(60,request.optInt("gap",24))' in main,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
