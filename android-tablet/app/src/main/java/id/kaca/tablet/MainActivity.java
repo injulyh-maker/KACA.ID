@@ -341,7 +341,7 @@ public class MainActivity extends Activity {
    if(!queue.isEmpty()){
     preparePendingOperations();
     JSONArray batch=new JSONArray(queue);
-    JSONObject payload=new JSONObject().put("version",BuildConfig.VERSION_NAME).put("remote_until",0).put("sessions",batch);
+    JSONObject payload=new JSONObject().put("version",getPackageManager().getPackageInfo(getPackageName(),0).versionName).put("remote_until",0).put("sessions",batch);
     JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
     if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
     JSONArray ackOps=response.optJSONArray("accepted_operation_ids");
