@@ -35,3 +35,9 @@ Limitations: proprietary Canon/Nikon/Sony vendor operations, camera-specific Liv
 Printer detection lists USB Printer Class hardware alongside Android Print Services. Output still uses the Android PrintManager pathway for 4R, 2R standard or 2R strip. USB presence does not establish driver compatibility. For Wi-Fi/USB photo printers install a compatible Android vendor, IPP or Mopria Print Service and confirm the media size in the print dialog.
 
 Do not publish as a 100% feature-parity release without testing the intended camera, printer and tablet. A successful CI build only confirms static checks and compilation.
+
+
+## v0.9.94 beta — Cloud GIF archive compatibility
+
+- Cloud Gallery archive uploader accepts app-private `file://` URIs for locally generated GIFs, while continuing to allow `content://` media and rejecting remote/unknown URI schemes.
+- Added regression coverage for the generated-GIF URI path. Android Beta build #117 compiled and uploaded successfully; this is still a test build and requires physical-device verification.
