@@ -2,7 +2,7 @@ name: KACA.ID - Android Tablet APK (beta)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, android-parity-implementation]
     paths:
       - 'android-tablet/**'
       - '.github/workflows/build-android-apk.yml'
@@ -30,6 +30,8 @@ jobs:
           gradle-version: '8.10.2'
       - name: Package Windows UI HTML and CSS for Android
         run: python3 android-tablet/tools/prepare_windows_ui.py
+      - name: Validate shared Android runtime contract and current adapters
+        run: python3 android-tablet/tools/validate_parity_contract.py
       - name: Verify WebView UI assets
         run: |
           node --check android-tablet/ui/android-ui.js
