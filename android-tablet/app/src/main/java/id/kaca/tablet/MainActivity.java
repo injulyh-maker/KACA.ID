@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
  void updateStatus(){String result;
   try{JSONObject v=verifiedLicense();long exp=v.getLong("exp");result="LISENSI AKTIF sampai "+new SimpleDateFormat("dd MMM yyyy HH:mm",Locale.forLanguageTag("id-ID")).format(new Date(exp*1000));}
   catch(Exception ex){result="SESI FOTO TERKUNCI • "+ex.getMessage();}
-  result+="\nAntrean sesi menunggu Cloud: "+queue.size();String r=result;runOnUiThread(()->state.setText(r));
+  result+="\nAntrean metadata Cloud: "+queue.size()+" • media Web tertunda: "+galleryQueue.size();String r=result;runOnUiThread(()->state.setText(r));
  }
  String sha256(String value)throws Exception{byte[] d=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));StringBuilder h=new StringBuilder();for(byte b:d)h.append(String.format(Locale.ROOT,"%02x",b&255));return h.toString();}
  byte[] un64(String s){return Base64.decode(s,Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);}
