@@ -149,3 +149,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Clarified the cryptographic design: the Cloud signs the device-bound Ed25519 license; Android verifies the public signature and does not need to generate an AndroidKeyStore key pair for this flow.
 - Android operator settings now use a single explicit vertical scroll owner, retain content height, and show a visible scrollbar track/thumb on supported WebView devices.
 - CI validates the activation-stage feedback, retry state, and scroll contract. Physical-device verification is still required.
+
+
+## v0.9.108 beta — all-menu scrolling and persistent activation errors
+
+- Replaced the Android menu's nested main-panel scroll with document-level vertical scrolling. The same scroll surface now applies across every menu/page, including General Settings, Session, Appearance, Frames, Events, Devices, License, Cloud Control, and other long forms.
+- Enabled the native WebView vertical scrollbar, disabled fading, and kept it inset so it can be seen and dragged on touch devices.
+- License activation failure details now remain in the license status panel instead of appearing only as a temporary toast. The action button is re-enabled for retry.
+- This build improves diagnostics; it does not claim to resolve a device-specific cryptographic/runtime error until the exact failure message is captured and verified.
