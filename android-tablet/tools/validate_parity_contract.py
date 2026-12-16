@@ -57,6 +57,9 @@ checks = {
     "photo filter UI": "function filters()" in ui and "photoFilter" in ui,
     "native photo filter processing": "applyPhotoFilter(photo" in main and "photo_filter" in main,
     "validated native filter setting": "photoFilter" in tablet and "photo_filter" in tablet,
+    "photo text editor UI": "function textEditor()" in ui and "data-page=\"textEditor\"" in ui,
+    "native photo text rendering": "drawCustomerText(canvas,width,height)" in main and "photo_text" in main,
+    "validated photo text options": "photoTextColor" in tablet and "photo_text_color" in tablet,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
