@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
    Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
    try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("JPEG gagal disimpan");}
    lastResultUri=dest;
-   lastResult=result;JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name","").put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1).put("thumb_b64",thumbnailBase64(result));
+   lastResult=result;JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name","").put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1).put("thumb_b64",thumbnailBase64(result)).put("original_uri",source.toString()).put("framed_uri",dest.toString());
    queue.add(item);persistQueue();runOnUiThread(()->{preview.setImageBitmap(lastResult);updateStatus();message("Foto dan frame tersimpan di galeri. Sesi dapat disinkronkan nanti.");});
   }catch(Exception e){message("Gagal memproses foto: "+e.getMessage());}
  }
@@ -226,7 +226,8 @@ public class MainActivity extends Activity {
     Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat membuat file komposit.");
     try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!collage.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("Komposit gagal disimpan.");}
     Bitmap previous=lastResult;lastResult=collage;lastResultUri=dest;if(previous!=null&&previous!=collage&&!previous.isRecycled())previous.recycle();
-    JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",slots.length()).put("thumb_b64",thumbnailBase64(collage));
+    JSONArray originalUris=new JSONArray();for(int i=0;i<slots.length();i++)originalUris.put(slots.getJSONObject(i).getString("uri"));
+    JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",slots.length()).put("thumb_b64",thumbnailBase64(collage)).put("original_uris",originalUris.toString()).put("framed_uri",dest.toString());
     queue.add(item);persistQueue();
     runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+slots.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
    }catch(Exception e){message("Gagal membuat komposisi: "+e.getMessage());}
@@ -276,13 +277,24 @@ public class MainActivity extends Activity {
    if(ackOps==null&&ackSessions==null&&acceptedCount==queue.size()){
     for(JSONObject item:queue)acknowledged.add(item.optString("operation_id"));
    }
+   StringBuilder mediaNotice=new StringBuilder();
    if(!acknowledged.isEmpty()){
     java.util.Iterator<JSONObject> it=queue.iterator();
-    while(it.hasNext()){JSONObject item=it.next();if(acknowledged.contains(item.optString("operation_id")))it.remove();}
+    while(it.hasNext()){
+     JSONObject item=it.next();
+     if(!acknowledged.contains(item.optString("operation_id")))continue;
+     try{
+      String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
+      if(galleryUrl!=null)mediaNotice.append(galleryUrl).append("\n");
+      it.remove();
+     }catch(Exception mediaError){
+      mediaNotice.append("Upload media ").append(item.optString("id")).append(" tertunda: ").append(mediaError.getMessage()).append("\n");
+     }
+    }
     persistQueue();
    }
-   final int synced=acknowledged.size(),remaining=queue.size();
-   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" sesi. Sisa antrean lokal: "+remaining+".");});
+   final int synced=acknowledged.size(),remaining=queue.size();final String galleryMessage=mediaNotice.toString();
+   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean lokal: "+remaining+".\n"+(galleryMessage.isEmpty()?"Media Web tidak diunggah karena penyimpanan Web tidak aktif atau tidak ada media tertunda.":galleryMessage));});
   }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
