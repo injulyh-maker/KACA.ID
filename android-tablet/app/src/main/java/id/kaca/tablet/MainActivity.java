@@ -233,7 +233,21 @@ public class MainActivity extends Activity {
     Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat membuat file komposit.");
     try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!collage.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("Komposit gagal disimpan.");}
     Bitmap previous=lastResult;lastResult=collage;lastResultUri=dest;if(previous!=null&&previous!=collage&&!previous.isRecycled())previous.recycle();
-    JSONArray originalUris=new JSONArray();for(int i=0;i<slots.length();i++)originalUris.put(slots.getJSONObject(i).getString("uri"));
+    JSONArray originalUris=new JSONArray();
+    java.util.HashSet<String> composedFramedUris=new java.util.HashSet<>();
+    for(int i=0;i<slots.length();i++){
+     JSONObject slot=slots.getJSONObject(i);
+     String originalUri=slot.optString("originalUri",slot.optString("uri",""));
+     originalUris.put(originalUri);
+     composedFramedUris.add(slot.optString("uri",""));
+    }
+    // A composed session replaces its still-pending per-shot metadata rows.
+    java.util.Iterator<JSONObject> pendingShots=queue.iterator();
+    while(pendingShots.hasNext()){
+     JSONObject pending=pendingShots.next();
+     if(composedFramedUris.contains(pending.optString("framed_uri","")))pendingShots.remove();
+    }
+    persistQueue();
     JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",slots.length()).put("thumb_b64",thumbnailBase64(collage)).put("original_uris",originalUris.toString()).put("framed_uri",dest.toString());
     queue.add(item);persistQueue();
     runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+slots.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
