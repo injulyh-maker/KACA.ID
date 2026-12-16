@@ -39,3 +39,10 @@ This is an archive-consumer capability only. The current Android capture/session
 ## Validation gate
 
 For an Android test session, compare ZIP entry names and file hashes against the Android source files. Confirm that the Cloud public page displays the framed still and exposes the expected downloadable archive. Verify retry behavior by uploading the same completed archive twice and confirming it replaces the session archive rather than creating a second gallery session.
+
+### Multi-slot photo archive correction (2026-12-16)
+
+- The native photo callback now passes both the original camera MediaStore URI and the framed-result MediaStore URI to the WebView session state.
+- A composed multi-slot archive reads each original from the original URI and uses the composed framed image as `Final_Results/Hasil_Frame.jpg`; this avoids incorrectly archiving already-framed slot previews as the originals.
+- When the collage is composed before metadata sync, its pending per-shot metadata rows are coalesced into the single composed-session row to avoid duplicate Cloud sessions. This only coalesces still-pending local rows; a session already synced before composition cannot be retroactively merged.
+- The “finish without collage” path still retains the individual per-shot records and requires a later session-grouping enhancement for exact Windows parity.
