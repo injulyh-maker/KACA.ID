@@ -1,18 +1,20 @@
 # Phase 4 — KACA Cloud integration (Android)
 
-Status: implementation gate / API contract discovery. This document deliberately does not invent a media-upload or public-share endpoint.
+Status: initial Android Web Gallery adapter implemented; real booth/device validation and full media parity remain open.
 
 ## Verified Android baseline
 
 - Android sessions can be queued locally and synchronized through the currently implemented `POST /api/agent/sync` request path.
 - Session sync assigns a stable `operation_id` (`android-session:<session-id>`) and retains pending records unless the server acknowledges them.
-- The current Android result screen explicitly states that Google Drive QR/Live Photo is not yet available on tablet.
-- The Android session queue currently carries session metadata and a thumbnail; this is not equivalent to uploading the original, framed image, GIF, or Live Photo media.
+- Android now calls the verified booth-authenticated Cloud Gallery preferences, reserve, preview and archive endpoints; Web storage remains opt-in and the booth's Drive preference is never silently changed.
+- A successful completed photo archive upload stores the exact public URL returned by Cloud. Cloud Control exposes the saved URLs as QR codes and native share/copy actions.
+- The archive includes originals and the framed still. Optional GIF and Live Photo MP4/WebM entries are supported by the ZIP writer only when completed URIs are supplied; the current Android producer does not yet generate or populate those fields.
+- /api/agent/sync returns accepted_sessions as a count of valid session rows processed, not accepted operation IDs. Android removes a whole batch only when this count exactly matches the submitted batch size; partial or ambiguous batches remain queued.
 
 ## Phase 4 acceptance criteria
 
 1. Reuse the production Cloud booth authentication and authorization rules. Never embed a shared server secret in the APK.
-2. Discover and document the exact production API contract before implementing media upload: endpoint, HTTP method, authentication headers, request fields, response fields, size limits, MIME allow-list, and error semantics.
+2. Reuse only the verified production Cloud Gallery contract: booth-authenticated preferences, reservation, and raw preview/archive/video uploads. Cloud currently accepts one ZIP archive per session, not separate records for each media kind.
 3. Upload media as separate records with stable `media_id`, `session_id`, `kind`, MIME type, byte length, SHA-256, and creation time. Required kinds: `original`, `framed`, `text_render`, `gif`, `live_video`.
 4. Use idempotency keys for every upload. A retry after timeout must not create duplicate cloud files or duplicate session records.
 5. Keep local originals and pending upload records until the server confirms the exact media IDs and checksums. A partial acknowledgement must remove only acknowledged items.
@@ -44,3 +46,13 @@ Status: implementation gate / API contract discovery. This document deliberately
 ## Release gate
 
 A successful Android debug build or source validator is not proof of Cloud parity. Phase 4 is complete only after the server contract is confirmed, the Android adapter passes the matrix above, and the same session is visible through the existing KACA Cloud web workflow.
+
+
+## Android adapter progress (2026-12-16)
+
+- CloudGalleryUploader reserves a stable session ID, uploads the JPEG preview and a Windows-compatible ZIP archive, and streams the archive from disk.
+- The ZIP writer can include optional GIF and Live Photo MP4/WebM assets at the exact paths recognized by the public gallery. These remain dormant until Android capture pipelines generate the files.
+- MainActivity persists media upload jobs separately from metadata jobs. Jobs remain queued when Web storage is disabled or an upload fails.
+- The bundled WebView Cloud Control screen now exposes a QR/link dialog backed by the native ZXing renderer, plus Android share-sheet and copy-link actions. The UI lists only URLs saved after a successful archive upload.
+- The current app still has no Google Drive OAuth upload path, no Android GIF/Live Photo generation, and no completed VIDEO session upload pipeline.
+- Static checks and a successful Gradle build have not yet been observed for the latest branch head; no physical booth/device end-to-end test has been performed.
