@@ -45,6 +45,8 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
     private PreviewView preview;
     private TextView status;
     private Button shutter;
+    private Button cancelButton;
+    private boolean captureInProgress;
     private Uri imageUri;
     private Uri videoUri;
     private boolean imageDone, videoDone, failed, stopping;
@@ -81,11 +83,11 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = 12;
         controls.addView(shutter, bp);
-        Button cancel = new Button(this);
-        cancel.setText("Kembali");
-        cancel.setAllCaps(false);
-        cancel.setOnClickListener(v -> { setResult(RESULT_CANCELED); finish(); });
-        controls.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
+        cancelButton = new Button(this);
+        cancelButton.setText("Kembali");
+        cancelButton.setAllCaps(false);
+        cancelButton.setOnClickListener(v -> { setResult(RESULT_CANCELED); finish(); });
+        controls.addView(cancelButton, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         root.addView(controls, panel);
         setContentView(root);
@@ -113,6 +115,8 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
     private void capturePair() {
         if (camera == null || recording != null || stopping || failed) return;
         shutter.setEnabled(false);
+        cancelButton.setEnabled(false);
+        captureInProgress = true;
         status.setText("Mengambil foto dan merekam Live Photo...");
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(new Date());
         ContentValues imageValues = new ContentValues();
@@ -181,6 +185,7 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
 
     private void finishIfReady() {
         if (failed || !imageDone || !videoDone) return;
+        captureInProgress = false;
         Intent result = new Intent();
         result.putExtra(EXTRA_IMAGE_URI, imageUri.toString());
         result.putExtra(EXTRA_VIDEO_URI, videoUri.toString());
@@ -194,6 +199,8 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         status.setText(message);
         if (recording != null) { try { recording.stop(); } catch (Exception ignored) {} recording = null; }
         shutter.setEnabled(true);
+        cancelButton.setEnabled(true);
+        captureInProgress = false;
         if (imageUri != null) getContentResolver().delete(imageUri, null, null);
         if (videoUri != null) getContentResolver().delete(videoUri, null, null);
         imageUri = null;
@@ -215,6 +222,14 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == CAMERA_PERMISSION && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startCamera();
         else if (requestCode == CAMERA_PERMISSION) status.setText("Izin kamera diperlukan untuk mengambil Live Photo.");
+    }
+
+    @Override public void onBackPressed() {
+        if (captureInProgress) {
+            status.setText("Tunggu sampai foto dan klip Live Photo selesai disimpan.");
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override protected void onDestroy() {
