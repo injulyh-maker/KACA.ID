@@ -172,8 +172,24 @@ public class MainActivity extends Activity {
     if(!Arrays.asList("grid2","grid3","stripV","stripH").contains(layout))throw new IOException("Layout komposisi tidak dikenal.");
     int cols=layout.equals("grid3")?3:layout.equals("stripV")?1:layout.equals("stripH")?slots.length():2;
     int rows=(int)Math.ceil((double)slots.length()/cols);
-    int canvasW=1800,canvasH=2400,gap=18,cellW=(canvasW-gap*(cols+1))/cols,cellH=(canvasH-gap*(rows+1))/rows;
-    Bitmap collage=Bitmap.createBitmap(canvasW,canvasH,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(collage);canvas.drawColor(Color.WHITE);
+    String ratio=request.optString("canvasRatio","3:4");
+    int canvasW=1800,canvasH;
+    if("3:4".equals(ratio))canvasH=2400;
+    else if("4:3".equals(ratio))canvasH=1350;
+    else if("1:1".equals(ratio))canvasH=1800;
+    else if("9:16".equals(ratio))canvasH=3200;
+    else throw new IOException("Rasio kanvas tidak didukung.");
+    int gap=Math.max(0,Math.min(60,request.optInt("gap",24)));
+    String background=request.optString("backgroundColor","#FFFFFF");
+    int backgroundColor;
+    if("#FFFFFF".equals(background))backgroundColor=Color.WHITE;
+    else if("#000000".equals(background))backgroundColor=Color.BLACK;
+    else if("#F2F2F2".equals(background))backgroundColor=Color.rgb(242,242,242);
+    else if("#DCEBFF".equals(background))backgroundColor=Color.rgb(220,235,255);
+    else throw new IOException("Warna latar tidak diizinkan.");
+    int cellW=(canvasW-gap*(cols+1))/cols,cellH=(canvasH-gap*(rows+1))/rows;
+    if(cellW<1||cellH<1)throw new IOException("Jarak terlalu besar untuk layout ini.");
+    Bitmap collage=Bitmap.createBitmap(canvasW,canvasH,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(collage);canvas.drawColor(backgroundColor);
     Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     for(int i=0;i<slots.length();i++){
      JSONObject slot=slots.getJSONObject(i);Uri uri=Uri.parse(slot.getString("uri"));
