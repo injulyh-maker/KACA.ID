@@ -64,6 +64,8 @@ checks = {
     "multi-slot composition bridge": "composeSession(String raw)" in tablet,
     "collage preview and print actions": "onCompositeReady(Uri uri,Bitmap bitmap)" in tablet and "window.kacaAndroid.onCompositeReady" in ui,
     "slot media URI tracking": "slot.mediaUri=mediaUri||''" in ui and "composeAndroidSession" in ui,
+    "per-slot zoom and pan editor": "data-slot-zoom" in ui and "data-slot-x" in ui and "data-slot-y" in ui,
+    "native per-slot crop rendering": "slot.optInt" in main and "offsetX*cellW" in main,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
