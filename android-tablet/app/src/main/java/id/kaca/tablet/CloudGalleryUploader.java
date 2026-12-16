@@ -45,6 +45,21 @@ final class CloudGalleryUploader {
      addUri(activity.getContentResolver(),zip,Uri.parse(item.getString("original_uri")),"Photos/Foto_01_Original.jpg");
     }
     addUri(activity.getContentResolver(),zip,framed,"Final_Results/Hasil_Frame.jpg");
+    // Optional deliverables use the exact paths recognized by Cloud Gallery.
+    // They are included only when the session producer has completed and persisted them.
+    String gifUri=item.optString("gif_uri","");
+    if(!gifUri.isEmpty())addOptionalAsset(activity.getContentResolver(),zip,Uri.parse(gifUri),
+      "Final_Results/GIF_Originals.gif", "image/gif");
+    String liveUri=item.optString("live_video_uri","");
+    if(!liveUri.isEmpty()){
+     Uri live=Uri.parse(liveUri);
+     String path=live.getLastPathSegment()==null?"":live.getLastPathSegment().toLowerCase(Locale.ROOT);
+     if(path.endsWith(".webm"))addOptionalAsset(activity.getContentResolver(),zip,live,
+       "Live_Photos/Live_Photo_Frame.webm","video/webm");
+     else if(path.endsWith(".mp4"))addOptionalAsset(activity.getContentResolver(),zip,live,
+       "Live_Photos/Live_Photo_Frame.mp4","video/mp4");
+     else throw new IOException("Live Photo harus berupa MP4 atau WebM.");
+    }
     JSONObject info=new JSONObject().put("session_id",sid).put("event_name",event).put("created_at",item.optString("finished_at","")).put("mode",mode);
     zip.putNextEntry(new ZipEntry("Session_Info.json"));zip.write(info.toString(2).getBytes(StandardCharsets.UTF_8));zip.closeEntry();
    }
@@ -60,6 +75,22 @@ final class CloudGalleryUploader {
   zip.putNextEntry(new ZipEntry(name));
   try(InputStream in=resolver.openInputStream(uri)){if(in==null)throw new IOException("Media tidak dapat dibaca: "+name);copy(in,zip);}
   zip.closeEntry();
+ }
+ private static void addOptionalAsset(ContentResolver resolver,ZipOutputStream zip,Uri uri,String name,String mime)throws Exception{
+  if(!"content".equals(uri.getScheme()))throw new IOException("Media tambahan harus berupa URI lokal.");
+  zip.putNextEntry(new ZipEntry(name));
+  long total=0;
+  try(InputStream in=resolver.openInputStream(uri)){
+   if(in==null)throw new IOException("Media tambahan tidak dapat dibaca: "+name);
+   byte[] buffer=new byte[65536];int n;
+   while((n=in.read(buffer))!=-1){
+    total+=n;
+    if(total>150L*1024*1024)throw new IOException("Media tambahan melebihi batas 150 MB: "+name);
+    zip.write(buffer,0,n);
+   }
+  }
+  zip.closeEntry();
+  if(total<32)throw new IOException("Media tambahan kosong atau tidak valid: "+name);
  }
  private static void copy(InputStream in,OutputStream out)throws IOException{byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
  private static byte[] read(File file)throws Exception{
