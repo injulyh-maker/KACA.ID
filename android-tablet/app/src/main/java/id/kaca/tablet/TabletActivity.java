@@ -188,12 +188,18 @@ public final class TabletActivity extends MainActivity {
             values.put(MediaStore.Video.Media.DISPLAY_NAME,"KACA-VIDEO-"+System.currentTimeMillis()+".mp4");
             values.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");
             values.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/KACA-ID");
+            values.put(MediaStore.Video.Media.IS_PENDING,1);
             lastVideoUri=getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values);
+            if(lastVideoUri==null)throw new IOException("Tidak dapat menyiapkan file video.");
             Intent intent=new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
             intent.putExtra(MediaStore.EXTRA_OUTPUT,lastVideoUri);
             intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT,prefs.getInt("video_duration_seconds",30));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivityForResult(intent,VIDEO_CAPTURE_REQUEST);
+            try{startActivityForResult(intent,VIDEO_CAPTURE_REQUEST);}
+            catch(Exception launchError){
+                try{getContentResolver().delete(lastVideoUri,null,null);}catch(Exception ignored){}
+                lastVideoUri=null;throw launchError;
+            }
         }catch(Exception e){notice("Video tidak dapat dimulai: "+e.getMessage());}
     }
 
@@ -205,6 +211,15 @@ public final class TabletActivity extends MainActivity {
         if(requestCode==VIDEO_CAPTURE_REQUEST){
             if(resultCode==Activity.RESULT_OK&&lastVideoUri!=null){
                 try{
+                    android.content.ContentValues ready=new android.content.ContentValues();
+                    ready.put(MediaStore.Video.Media.IS_PENDING,0);
+                    int published=getContentResolver().update(lastVideoUri,ready,null,null);
+                    if(published<1)throw new IOException("Video belum dapat dipublikasikan ke galeri.");
+                    long videoSize=0;
+                    try(android.database.Cursor cursor=getContentResolver().query(lastVideoUri,new String[]{MediaStore.Video.Media.SIZE},null,null,null)){
+                        if(cursor!=null&&cursor.moveToFirst())videoSize=cursor.getLong(0);
+                    }
+                    if(videoSize<32)throw new IOException("Kamera tidak menghasilkan file video yang valid.");
                     JSONObject videoJob=new JSONObject()
                         .put("id",UUID.randomUUID().toString())
                         .put("finished_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date()))
