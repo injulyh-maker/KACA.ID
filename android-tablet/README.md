@@ -119,6 +119,14 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - CI verifies the theme and motion assets are present and that the incompatible Windows gallery script is not referenced.
 
 
+## v0.9.105 beta
+
+- Added a persistent local Frame Library: operators can import multiple named transparent PNG frames, switch the active frame, and delete unused frames.
+- Each frame is stored as its own app-private PNG asset; the selected frame is persisted and reused by the native photo composition pipeline after app restart.
+- Existing single-frame installs remain visible as a legacy active frame until replaced or deleted.
+- CI validates native persistence and the UI-to-native list/select/delete contract.
+- This is an incremental Frame & Layout improvement, not full Windows frame-editor parity. Per-event frame ownership, frame slot geometry/layout templates, video-frame modes and Cloud frame catalog are still outstanding.
+
 ## v0.9.104 beta — bounded frame PNG rendering
 
 - Android now reads frame PNG dimensions first and downsamples oversized frame assets to a maximum dimension of 2400 pixels before drawing the overlay.
