@@ -71,6 +71,8 @@ checks = {
     "frame placement controls": '"framePhotoScale"' in ui and '"framePhotoX"' in ui and '"framePhotoY"' in ui,
     "native frame placement configuration": '"frame_photo_scale"' in tablet and '"frame_photo_x"' in tablet and '"frame_photo_y"' in tablet,
     "native frame photo transform": 'Phase 3: transform the customer photo' in main and "frameScale/100f" in main and "frameX/100f" in main and "frameY/100f" in main,
+    "cloud sync stable operation IDs": '"operation_id"' in main and '"android-session:"' in main and '"entity_type"' in main,
+    "cloud sync acknowledgement-safe queue": 'accepted_operation_ids' in main and 'accepted_session_ids' in main and "Sisa antrean lokal" in main,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
