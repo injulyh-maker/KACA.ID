@@ -23,12 +23,7 @@ final class CloudGalleryUploader {
   String event=item.optString("event_name","");
   String base="/api/agent/gallery/"+URLEncoder.encode(sid,"UTF-8");
   String query="?mode=PHOTO&event_name="+URLEncoder.encode(event,"UTF-8");
-  JSONObject reserved;
-  if(item.optBoolean("gallery_reserved",false)){
-   reserved=new JSONObject().put("url",item.optString("gallery_reserved_url",""));
-  }else{
-   reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
-  }
+  JSONObject reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
   Uri framed=Uri.parse(item.optString("framed_uri",""));
   if(framed.toString().isEmpty())throw new IOException("Hasil frame lokal tidak ditemukan.");
   File preview=File.createTempFile("kaca-preview-",".jpg",activity.getCacheDir());
@@ -54,7 +49,12 @@ final class CloudGalleryUploader {
   String mode=item.optString("mode","PHOTO").startsWith("VIDEO")?"VIDEO":"PHOTO";
   String base="/api/agent/gallery/"+URLEncoder.encode(sid,"UTF-8");
   String query="?mode="+mode+"&event_name="+URLEncoder.encode(event,"UTF-8");
-  JSONObject reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
+  JSONObject reserved;
+  if(item.optBoolean("gallery_reserved",false)){
+   reserved=new JSONObject().put("url",item.optString("gallery_reserved_url",""));
+  }else{
+   reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
+  }
   if("VIDEO".equals(mode)){
    String videoValue=item.optString("video_uri","");
    if(videoValue.isEmpty())throw new IOException("File video sesi tidak ditemukan.");
@@ -85,11 +85,13 @@ final class CloudGalleryUploader {
   File preview=File.createTempFile("kaca-preview-",".jpg",activity.getCacheDir());
   File archive=File.createTempFile("kaca-archive-",".zip",activity.getCacheDir());
   try{
-   try(InputStream in=activity.getContentResolver().openInputStream(framed);OutputStream out=new FileOutputStream(preview)){
-    if(in==null)throw new IOException("Hasil frame tidak dapat dibaca.");copy(in,out);
+   if(!item.optBoolean("preview_uploaded",false)){
+    try(InputStream in=activity.getContentResolver().openInputStream(framed);OutputStream out=new FileOutputStream(preview)){
+     if(in==null)throw new IOException("Hasil frame tidak dapat dibaca.");copy(in,out);
+    }
+    if(preview.length()<32||preview.length()>20L*1024*1024)throw new IOException("Preview harus JPEG maksimal 20 MB.");
+    callFile(prefs,"POST",base+"/upload"+query+"&kind=preview",preview,"image/jpeg");
    }
-   if(preview.length()<32||preview.length()>20L*1024*1024)throw new IOException("Preview harus JPEG maksimal 20 MB.");
-   callFile(prefs,"POST",base+"/upload"+query+"&kind=preview",preview,"image/jpeg");
    try(ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(archive))){
     zip.setLevel(Deflater.NO_COMPRESSION);
     String originals=item.optString("original_uris","");
