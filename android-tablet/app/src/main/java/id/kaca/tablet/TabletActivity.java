@@ -223,7 +223,7 @@ public final class TabletActivity extends MainActivity {
                     pendingLiveVideoUri=(live==null||live.isEmpty())?null:Uri.parse(live);
                     Uri source=Uri.parse(still);
                     worker.execute(()->combine(source));
-                    notice(pendingLiveVideoUri==null
+                    notice(live==null||live.isEmpty()
                             ?"Perangkat ini hanya mendukung foto pada jalur kamera yang dipilih. Foto tetap diproses tanpa Live Photo."
                             :"Live Photo berhasil direkam. Memproses foto ber-frame dan menyiapkan media Cloud secara terpisah.");
                 }catch(Exception e){notice("Hasil Live Photo tidak dapat diproses: "+e.getMessage());}
