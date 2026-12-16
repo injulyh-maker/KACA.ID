@@ -19,6 +19,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import android.util.Base64;
 import org.json.*;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
 
 /** Offline-first basic Android booth. Does not imitate DSLR/live-photo/printing parity. */
 public class MainActivity extends Activity {
@@ -50,6 +54,7 @@ public class MainActivity extends Activity {
   col.addView(btn("2. Upload Frame PNG",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/png");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_FRAME);}));
   col.addView(btn("3. Mulai Sesi Foto",this::capture));
   col.addView(btn("Sinkronkan Sesi ke Cloud",this::sync));
+  col.addView(btn("QR & Tautan Hasil Web",this::showGalleryLinks));
   col.addView(btn("Lihat Paket & Harga",()->{Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(CLOUD+"/paket"));startActivity(browser);}));
   col.addView(text("Foto disimpan ke Pictures/KACA-ID. Pilihan frame lokal hanya berlaku di tablet ini. Mode offline tetap aktif sampai lisensi berakhir.",13));
   preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setMinimumHeight(200);preview.setBackgroundColor(Color.rgb(32,54,89));col.addView(preview);setContentView(sc);
@@ -303,6 +308,46 @@ public class MainActivity extends Activity {
    final int synced=acknowledged.size(),remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
    runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean lokal metadata: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan baru; media Web menunggu pilihan penyimpanan Web atau koneksi Cloud.":galleryMessage));});
   }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
+ }
+ void showGalleryLinks(){
+  TreeMap<String,String> links=new TreeMap<>(Collections.reverseOrder());
+  for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){
+   if(entry.getKey().startsWith("gallery_url_")&&entry.getValue() instanceof String){
+    String url=(String)entry.getValue();if(url.startsWith("https://"))links.put(entry.getKey().substring("gallery_url_".length()),url);
+   }
+  }
+  if(links.isEmpty()){message("Belum ada tautan Web. Sinkronkan sesi setelah penyimpanan Web diaktifkan pada pengaturan booth.");return;}
+  String[] labels=new String[links.size()];String[] urls=new String[links.size()];int i=0;
+  for(Map.Entry<String,String> e:links.entrySet()){labels[i]="Sesi "+e.getKey();urls[i]=e.getValue();i++;}
+  new AlertDialog.Builder(this).setTitle("Tautan hasil Cloud Gallery")
+    .setItems(labels,(dialog,which)->showGalleryQr(urls[which]))
+    .setNegativeButton("Tutup",null).show();
+ }
+ void showGalleryQr(String url){
+  try{
+   java.util.Map<EncodeHintType,Object> hints=new java.util.EnumMap<>(EncodeHintType.class);
+   hints.put(EncodeHintType.MARGIN,1);
+   BitMatrix matrix=new MultiFormatWriter().encode(url,BarcodeFormat.QR_CODE,720,720,hints);
+   Bitmap qr=Bitmap.createBitmap(matrix.getWidth(),matrix.getHeight(),Bitmap.Config.RGB_565);
+   for(int y=0;y<matrix.getHeight();y++)for(int x=0;x<matrix.getWidth();x++)qr.setPixel(x,y,matrix.get(x,y)?Color.BLACK:Color.WHITE);
+   LinearLayout content=new LinearLayout(this);content.setPadding(20,12,20,12);content.setOrientation(LinearLayout.VERTICAL);
+   ImageView image=new ImageView(this);image.setImageBitmap(qr);image.setAdjustViewBounds(true);content.addView(image,new LinearLayout.LayoutParams(-1,720));
+   TextView link=text(url,12);link.setTextColor(Color.WHITE);content.addView(link);
+   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("QR hasil sesi")
+    .setView(content).setPositiveButton("Bagikan",null).setNeutralButton("Salin Link",null).setNegativeButton("Tutup",null).create();
+   dialog.setOnShowListener(v->{
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+     Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,url);
+     startActivity(Intent.createChooser(share,"Bagikan tautan hasil"));
+    });
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(b->{
+     android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+     clipboard.setPrimaryClip(ClipData.newPlainText("KACA.ID Gallery URL",url));
+     Toast.makeText(this,"Tautan berhasil disalin.",Toast.LENGTH_SHORT).show();
+    });
+   });
+   dialog.show();
+  }catch(Exception e){message("QR tidak dapat dibuat: "+e.getMessage());}
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
 }
