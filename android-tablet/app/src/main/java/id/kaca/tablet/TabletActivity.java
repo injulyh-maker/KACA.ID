@@ -162,7 +162,7 @@ public final class TabletActivity extends MainActivity {
         ByteArrayOutputStream stream=new ByteArrayOutputStream();
         if(scaled.compress(Bitmap.CompressFormat.JPEG,75,stream)){
             String encoded=Base64.encodeToString(stream.toByteArray(),Base64.NO_WRAP);
-            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+")");
+            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+","+JSONObject.quote(lastResultUri==null?"":lastResultUri.toString())+")");
         }
         if(scaled!=bitmap)scaled.recycle();
     }
@@ -386,6 +386,7 @@ public final class TabletActivity extends MainActivity {
         }
         @JavascriptInterface public void probeUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,false));}
         @JavascriptInterface public void captureUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,true));}
+        @JavascriptInterface public void composeSession(String raw){TabletActivity.this.composePhotoSlots(raw);}
         @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
