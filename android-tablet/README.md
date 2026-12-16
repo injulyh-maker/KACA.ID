@@ -5,10 +5,11 @@ Maka proyek ini adalah aplikasi Android **native beta** terpisah yang mendukung:
 
 - aktivasi melalui HTTPS `https://kacastudio.id`, memakai akun terverifikasi dan satu lisensi untuk satu tablet;
 - verifikasi Ed25519 lisensi yang mengikat device ID dan masa kedaluwarsa tanpa internet;
-- pengambilan foto menggunakan aplikasi kamera Android, penambahan satu overlay frame PNG yang dipilih pelanggan;
-- penyimpanan asli dan hasil JPG di Pictures/KACA-ID, serta antrean metadata sesi offline yang dikirim ke Cloud.
+- pengambilan foto menggunakan CameraX; pada kamera yang kompatibel, foto dan klip Live Photo MP4 2,2 detik direkam dalam satu sesi kamera;
+- fallback foto biasa jika perangkat/kamera tidak mendukung capture foto+video bersamaan, dengan status yang ditampilkan secara eksplisit;
+- penambahan satu overlay frame PNG yang dipilih pelanggan, penyimpanan asli dan hasil JPG di Pictures/KACA-ID, serta antrean metadata sesi offline yang dikirim ke Cloud.
 
-**Belum setara dengan Windows**: live photo WEBM, DSLR, strip multiphoto/frame-slot editor, QR Drive, QRIS, Fonnte, printing, mode video, remote screen, dan kemampuan sinkronisasi file media lintas perangkat tidak ada di beta ini. Tampilan juga berbeda dari UI Windows.
+**Belum setara dengan Windows**: Live Photo WEBM, DSLR vendor SDK/Live View, frame-slot editor Windows, QR Drive dalam frame, QRIS, Fonnte, pencetakan otomatis tanpa dialog, video studio Windows, remote screen, dan sinkronisasi media lintas perangkat belum setara atau belum tersedia di beta ini. Tampilan kamera Android juga masih native dan berbeda dari UI Windows.
 
 Build via GitHub Actions > `KACA.ID - Android Tablet APK (beta)` > Run workflow. File `app-debug.apk` hanya untuk pengujian privat, bukan installer rilis publik. Build publik membutuhkan penandatanganan release keystore, audit, serta pengujian pada tablet Android asli. 
 
