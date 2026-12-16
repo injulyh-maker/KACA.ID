@@ -387,6 +387,24 @@ public class MainActivity extends Activity {
   StringBuilder mediaNotice=new StringBuilder();
   for(JSONObject item:snapshot){
    String id=item.optString("id","");
+   if(!"VIDEO".equals(item.optString("mode","PHOTO"))&&!item.optBoolean("preview_uploaded",false)){
+    try{
+     String previewUrl=CloudGalleryUploader.uploadPreview(this,item,prefs);
+     if(previewUrl!=null){
+      item.put("preview_uploaded",true).put("gallery_reserved",true).put("gallery_reserved_url",previewUrl);
+      synchronized(galleryQueue){
+       for(JSONObject queued:galleryQueue)if(id.equals(queued.optString("id",""))){
+        queued.put("preview_uploaded",true).put("gallery_reserved",true).put("gallery_reserved_url",previewUrl);
+        break;
+       }
+      }
+      persistGalleryQueue();
+      mediaNotice.append("Preview sesi ").append(id).append(" sudah tersedia di Cloud.\\n");
+     }
+    }catch(Exception previewError){
+     mediaNotice.append("Preview sesi ").append(id).append(" tertunda: ").append(previewError.getMessage()).append("\\n");
+    }
+   }
    if("pending".equals(item.optString("gif_status",""))){
     mediaNotice.append("GIF sesi ").append(id).append(" masih diproses; arsip menunggu GIF selesai.\n");
     continue;
