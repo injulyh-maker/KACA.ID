@@ -319,6 +319,7 @@ window.kacaAndroid.onPtpReport=(report)=>{
   else toast(message);
  }catch(e){toast('Respons PTP gagal ditampilkan: '+e.message);}
 };
+const nav=document.getElementById('nav');if(nav&&!nav.querySelector('[data-page="textEditor"]')){const textButton=document.createElement('button');textButton.className='nav-item';textButton.dataset.page='textEditor';textButton.innerHTML='✎ <span>Editor Teks Foto</span>';const outputNav=nav.querySelector('[data-page="output"]');if(outputNav)outputNav.before(textButton);else nav.appendChild(textButton);}
 document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 let drawerBtn=document.createElement('button');drawerBtn.id='androidDrawerToggle';drawerBtn.textContent='☰ Menu';drawerBtn.onclick=()=>document.body.classList.toggle('android-drawer-open');document.body.appendChild(drawerBtn);
 $('#kacaRecoverMenu')?.addEventListener('click',dashboard);
