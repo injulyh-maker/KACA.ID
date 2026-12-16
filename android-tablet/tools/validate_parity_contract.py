@@ -55,6 +55,7 @@ checks = {
     "Cloud archive includes optional GIF": '"gif_uri"' in gallery and '"Final_Results/GIF_Originals.gif"' in gallery,
     "Cloud archive includes optional Live Photo MP4/WebM": '"live_video_uri"' in gallery and '"Live_Photos/Live_Photo_Frame.mp4"' in gallery and '"Live_Photos/Live_Photo_Frame.webm"' in gallery,
     "Optional media is size-limited and streamed into ZIP": "addOptionalAsset(ContentResolver resolver" in gallery and "150L*1024*1024" in gallery,
+    "Cloud archive accepts app-private file URI for generated GIF": '"file".equals(scheme)' in gallery and '"content".equals(scheme)' in gallery and 'Uri.fromFile(target).toString()' in main,
     "Cloud upload streams archive from disk": "callFile(SharedPreferences prefs" in gallery and "copy(in,out)" in gallery,
     "Android operator UI": "function generalSettings()" in ui and "function devices()" in ui,
     "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
