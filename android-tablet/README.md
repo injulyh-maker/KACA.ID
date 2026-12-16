@@ -117,3 +117,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - The Android WebView body now enables the same Neo Blue theme class used by the Windows frontend.
 - The Windows operator gallery script is excluded from Android HTML because it requires the Windows-only localhost backend and `window.kaca`; Android keeps its native Cloud gallery entry points.
 - CI verifies the theme and motion assets are present and that the incompatible Windows gallery script is not referenced.
+
+
+## v0.9.104 beta — bounded frame PNG rendering
+
+- Android now reads frame PNG dimensions first and downsamples oversized frame assets to a maximum dimension of 2400 pixels before drawing the overlay.
+- This reduces peak memory use when a customer imports a large-dimension transparent PNG, while preserving the stored original PNG and applying the frame over the processed photo.
+- Added a CI source-contract check for bounded decoding and bitmap cleanup.
+- Beta version incremented to 0.9.104. This is a stability improvement; it does not add the full Windows multi-slot frame editor or certify all frame aspect ratios on physical devices.
