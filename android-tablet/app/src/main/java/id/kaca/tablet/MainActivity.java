@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
    queue.add(item);persistQueue();runOnUiThread(()->{preview.setImageBitmap(lastResult);updateStatus();message("Foto dan frame tersimpan di galeri. Sesi dapat disinkronkan nanti.");});
   }catch(Exception e){message("Gagal memproses foto: "+e.getMessage());}
  }
+ void onCompositeReady(Uri uri,Bitmap bitmap){}
  void composePhotoSlots(String raw){
   worker.execute(()->{
    try{
@@ -195,7 +196,7 @@ public class MainActivity extends Activity {
     Bitmap previous=lastResult;lastResult=collage;lastResultUri=dest;if(previous!=null&&previous!=collage&&!previous.isRecycled())previous.recycle();
     JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",uris.length());
     queue.add(item);persistQueue();
-    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();message("Kolase "+uris.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
+    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+uris.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
    }catch(Exception e){message("Gagal membuat komposisi: "+e.getMessage());}
   });
  }
