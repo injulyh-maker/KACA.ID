@@ -89,6 +89,8 @@ checks = {
     "Cloud Gallery VIDEO upload uses verified MP4 endpoint": '"VIDEO".equals(mode)' in gallery and '"&kind=video"' in gallery and '"video/mp4"' in gallery and '150L*1024*1024' in gallery,
     "Cloud Gallery reservation URL fallback handles empty upload URL": 'String url=uploaded.optString("url","");' in gallery and 'if(url.isEmpty())url=reserved.optString("url","");' in gallery,
     "Completed Android video capture enters persistent upload queue": 'galleryQueue.add(videoJob)' in tablet and 'persistGalleryQueue()' in tablet and 'sync();' in tablet and '"video_uri"' in tablet,
+    "Photo slot preserves original and framed URIs separately": 'JSONObject.quote(source.toString())' in tablet and 'slot.originalUri=originalUri||' in ui and 'slot.mediaUri=mediaUri||' in ui,
+    "Composed archive uses raw originals and framed collage": 'slot.optString("originalUri",slot.optString("uri",""))' in main and 'composedFramedUris.contains(pending.optString("framed_uri",""))' in main and 'originalUri:x.originalUri||' in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
