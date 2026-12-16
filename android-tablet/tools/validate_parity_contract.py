@@ -42,6 +42,7 @@ gallery = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/CloudGalleryU
 ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
 
 checks = {
+    "Android package includes the Windows Neo Blue theme and motion assets": (ROOT / "android-tablet/app/src/main/assets/www/neo-blue.css").is_file() and (ROOT / "android-tablet/app/src/main/assets/www/modern-ui-motion.js").is_file() and 'class="kaca-neo-blue"' in (ROOT / "android-tablet/app/src/main/assets/www/index.html").read_text(encoding="utf-8") and 'operator_gallery.js' not in (ROOT / "android-tablet/app/src/main/assets/www/index.html").read_text(encoding="utf-8"),
     "Android footer reads installed package version": "appVersion()" in tablet and "native?.appVersion?.()" in ui and "v0.9.97 Android early Cloud preview beta" not in ui,
     "device-bound offline license": "verifiedLicense()" in main and "Ed25519" in main,
     "Android camera capture intent": "MediaStore.ACTION_IMAGE_CAPTURE" in main,
