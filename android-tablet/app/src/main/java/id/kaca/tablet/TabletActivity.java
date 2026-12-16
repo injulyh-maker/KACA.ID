@@ -254,7 +254,7 @@ public final class TabletActivity extends MainActivity {
                         .put("mode","VIDEO")
                         .put("video_uri",lastVideoUri.toString())
                         .put("mime_type","video/mp4");
-                    galleryQueue.add(videoJob);
+                    synchronized(galleryQueue){galleryQueue.add(videoJob);}
                     persistGalleryQueue();
                     updateStatus();
                     notice("Video tersimpan di Movies/KACA-ID. Upload Cloud berjalan di antrean latar belakang jika penyimpanan Web diaktifkan.");
