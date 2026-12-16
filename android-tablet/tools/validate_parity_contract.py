@@ -45,6 +45,7 @@ checks = {
     "device-bound offline license": "verifiedLicense()" in main and "Ed25519" in main,
     "Android camera capture intent": "MediaStore.ACTION_IMAGE_CAPTURE" in main,
     "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
+    "Cloud sync reports the built APK version": 'BuildConfig.VERSION_NAME' in main,
     "WebView native bridge": 'addJavascriptInterface(new Bridge(),"AndroidBooth")' in tablet,
     "USB PTP capture protocol": "INITIATE_CAPTURE=0x100E" in ptp and "GET_OBJECT=0x1009" in ptp,
     "Android Print Framework": "PrintManager" in printer and "PrintDocumentAdapter" in printer,
