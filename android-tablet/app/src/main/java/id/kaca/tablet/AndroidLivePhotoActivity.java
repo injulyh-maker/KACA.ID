@@ -1,7 +1,7 @@
 package id.kaca.tablet;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -18,7 +18,7 @@ import android.widget.TextView;
 
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
-import androidx.camera.video.AudioConfig;
+import androidx.camera.view.video.AudioConfig;
 import androidx.camera.video.MediaStoreOutputOptions;
 import androidx.camera.video.Recording;
 import androidx.camera.video.VideoRecordEvent;
@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.concurrent.Executor;
 
 /** Native paired still + short video capture. One CameraX controller owns preview, still and video. */
-public final class AndroidLivePhotoActivity extends Activity {
+public final class AndroidLivePhotoActivity extends ComponentActivity {
     static final String EXTRA_IMAGE_URI = "kaca.live.image_uri";
     static final String EXTRA_VIDEO_URI = "kaca.live.video_uri";
     private static final int CAMERA_PERMISSION = 741;
