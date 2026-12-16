@@ -63,3 +63,12 @@ A successful Android debug build or source validator is not proof of Cloud parit
 - CloudGalleryUploader branches VIDEO jobs to the verified reservation flow with mode VIDEO and raw `kind=video` upload using `video/mp4`; the file is streamed from a temporary file and capped at 150 MiB.
 - The upload runs through the existing background worker. Failed or Web-disabled uploads remain in the persistent queue; successful uploads save the exact Cloud-returned session URL for QR/share.
 - This is the Android system-camera capture path, not an in-app encoder, video editing pipeline, or DSLR video/live-view implementation. The device camera app's actual MP4 output, permissions, upload behavior, and public gallery playback still require physical-device testing.
+
+### Android multi-slot GIF producer (2026-12-16)
+
+- Added a dependency-free Android GIF89a encoder using a fixed 3-3-2 RGB palette. It produces a looping animated GIF from 2–12 original photo URIs, scales frames to a maximum 480-pixel dimension, and uses 500 ms frame delays.
+- The encoder runs on the existing single-thread background worker after the composed session is saved. It does not run in the still-photo render/print callback.
+- The session queue records `gif_status=pending`; the Cloud archive worker waits for GIF generation to finish. On success the internal GIF file URI is attached as `gif_uri`, which activates the already-implemented `Final_Results/GIF_Originals.gif` ZIP entry. On failure the queue marks the GIF failed and still allows the photo/archive upload to proceed without it.
+- Pending GIF jobs are recovered after app restart from their stored original-photo URI list. The temporary output is renamed only after a complete GIF is written, preventing partial files from being uploaded.
+- This GIF producer currently runs for the **multi-slot collage session** path. The separate “finish without collage” path and single-shot mode do not yet create an animated GIF. Live Photo production remains unimplemented.
+- The encoder format was independently smoke-tested with a two-frame GIF decoder check (frame count, colors, and 500 ms timing). This does not replace Android compilation, physical-device performance testing, or Cloud upload/playback validation.
