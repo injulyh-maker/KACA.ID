@@ -494,6 +494,40 @@ public final class TabletActivity extends MainActivity {
                 return new JSONObject().put("frames",visible).put("activeFrameId",prefs.getString("active_frame_id",visible.length()>0&&"legacy".equals(visible.optJSONObject(0).optString("id"))?"legacy":"")).toString();
             }catch(Exception e){return "{\"frames\":[],\"activeFrameId\":\"\"}";}
         }
+        @JavascriptInterface public String eventFrameId(String eventId){
+            if(eventId==null||eventId.length()>120)return "";
+            try{return new JSONObject(prefs.getString("event_frame_assignments","{}")).optString(eventId,prefs.getString("active_frame_id",""));}catch(Exception e){return prefs.getString("active_frame_id","");}
+        }
+        @JavascriptInterface public void assignEventFrame(String eventId,String frameId){
+            if(eventId==null||eventId.trim().isEmpty()||eventId.length()>120||frameId==null||frameId.length()>80){notice("Event atau frame tidak valid.");return;}
+            try{
+                JSONArray frames=new JSONArray(prefs.getString("frame_library","[]"));boolean found="".equals(frameId)||"legacy".equals(frameId)&&!prefs.getString("frame_uri","").isEmpty();
+                for(int i=0;i<frames.length();i++){JSONObject item=frames.optJSONObject(i);if(item!=null&&frameId.equals(item.optString("id"))){File root=new File(getFilesDir(),"frame-library").getCanonicalFile();File file=new File(item.optString("file","")).getCanonicalFile();found=file.getPath().startsWith(root.getPath()+File.separator)&&file.isFile();break;}}
+                if(!found){notice("Frame yang dipilih tidak tersedia.");return;}
+                JSONObject assignments=new JSONObject(prefs.getString("event_frame_assignments","{}"));
+                if(frameId.isEmpty())assignments.remove(eventId);else assignments.put(eventId,frameId);
+                prefs.edit().putString("event_frame_assignments",assignments.toString()).apply();
+                js("window.kacaAndroid?.frameLibraryChanged()");
+                notice(frameId.isEmpty()?"Event kembali menggunakan frame default.":"Frame khusus event berhasil disimpan.");
+            }catch(Exception e){notice("Gagal menyimpan frame event: "+e.getMessage());}
+        }
+        @JavascriptInterface public void activateEventFrame(String eventId){
+            if(eventId==null||eventId.length()>120)return;
+            try{
+                String id=eventFrameId(eventId);
+                if(id.isEmpty())id=prefs.getString("active_frame_id","");
+                if(id.isEmpty()){frameUri=null;return;}
+                if("legacy".equals(id)){String saved=prefs.getString("frame_uri","");frameUri=saved.isEmpty()?null:Uri.parse(saved);return;}
+                JSONArray frames=new JSONArray(prefs.getString("frame_library","[]"));
+                for(int i=0;i<frames.length();i++){
+                    JSONObject item=frames.optJSONObject(i);if(item==null||!id.equals(item.optString("id")))continue;
+                    File root=new File(getFilesDir(),"frame-library").getCanonicalFile();File file=new File(item.optString("file","")).getCanonicalFile();
+                    if(!file.getPath().startsWith(root.getPath()+File.separator)||!file.isFile())throw new IOException("File frame event tidak tersedia.");
+                    frameUri=Uri.fromFile(file);return;
+                }
+                frameUri=null;notice("Frame khusus event tidak ditemukan; sesi dilanjutkan tanpa frame.");
+            }catch(Exception e){frameUri=null;notice("Frame event gagal diaktifkan: "+e.getMessage());}
+        }
         @JavascriptInterface public void saveFrame(String dataUrl,String name){
             worker.execute(()->{
                 try{
@@ -550,7 +584,10 @@ public final class TabletActivity extends MainActivity {
                             kept.put(item);
                         }
                         if(!removed)throw new Exception("Frame tidak ditemukan");
-                        SharedPreferences.Editor editor=prefs.edit().putString("frame_library",kept.toString());
+                        JSONObject assignments=new JSONObject(prefs.getString("event_frame_assignments","{}"));
+                        java.util.Iterator<String> assignedKeys=assignments.keys();
+                        while(assignedKeys.hasNext()){String key=assignedKeys.next();if(id.equals(assignments.optString(key)))assignments.remove(key);}
+                        SharedPreferences.Editor editor=prefs.edit().putString("frame_library",kept.toString()).putString("event_frame_assignments",assignments.toString());
                         if(id.equals(active)){
                             frameUri=null;editor.remove("frame_uri").remove("active_frame_id");
                             for(int i=kept.length()-1;i>=0;i--){JSONObject item=kept.optJSONObject(i);if(item==null)continue;File file=new File(item.optString("file",""));if(file.isFile()){frameUri=Uri.fromFile(file);editor.putString("frame_uri",frameUri.toString()).putString("active_frame_id",item.optString("id"));break;}}
