@@ -167,6 +167,19 @@ public final class TabletActivity extends MainActivity {
         if(scaled!=bitmap)scaled.recycle();
     }
 
+    @Override void onCompositeReady(Uri uri,Bitmap bitmap){
+        try{
+            int width=bitmap.getWidth(),maxWidth=960;
+            Bitmap scaled=width>maxWidth?Bitmap.createScaledBitmap(bitmap,maxWidth,Math.max(1,(int)((double)bitmap.getHeight()*maxWidth/width)),true):bitmap;
+            ByteArrayOutputStream stream=new ByteArrayOutputStream();
+            if(scaled.compress(Bitmap.CompressFormat.JPEG,78,stream)){
+                String encoded=Base64.encodeToString(stream.toByteArray(),Base64.NO_WRAP);
+                js("window.kacaAndroid?.onCompositeReady("+JSONObject.quote(encoded)+","+JSONObject.quote(uri.toString())+")");
+            }
+            if(scaled!=bitmap)scaled.recycle();
+        }catch(Exception e){notice("Preview kolase tidak dapat ditampilkan: "+e.getMessage());}
+    }
+
     private void recordVideo(){
         try{
             verifiedLicense();
