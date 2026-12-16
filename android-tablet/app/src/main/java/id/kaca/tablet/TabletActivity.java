@@ -163,7 +163,7 @@ public final class TabletActivity extends MainActivity {
         ByteArrayOutputStream stream=new ByteArrayOutputStream();
         if(scaled.compress(Bitmap.CompressFormat.JPEG,75,stream)){
             String encoded=Base64.encodeToString(stream.toByteArray(),Base64.NO_WRAP);
-            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+","+JSONObject.quote(lastResultUri==null?"":lastResultUri.toString())+")");
+            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+","+JSONObject.quote(source.toString())+","+JSONObject.quote(lastResultUri==null?"":lastResultUri.toString())+")");
         }
         if(scaled!=bitmap)scaled.recycle();
     }
