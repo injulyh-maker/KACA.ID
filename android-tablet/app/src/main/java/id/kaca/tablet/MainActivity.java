@@ -392,6 +392,7 @@ public class MainActivity extends Activity {
      String previewUrl=CloudGalleryUploader.uploadPreview(this,item,prefs);
      if(previewUrl!=null){
       item.put("preview_uploaded",true).put("gallery_reserved",true).put("gallery_reserved_url",previewUrl);
+      if(!previewUrl.isEmpty())prefs.edit().putString("gallery_url_"+id,previewUrl).apply();
       synchronized(galleryQueue){
        for(JSONObject queued:galleryQueue)if(id.equals(queued.optString("id",""))){
         queued.put("preview_uploaded",true).put("gallery_reserved",true).put("gallery_reserved_url",previewUrl);
