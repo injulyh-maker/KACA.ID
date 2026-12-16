@@ -206,3 +206,14 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-session-empty{height:180px;display:grid;place-items:center;border:1px dashed var(--border,#aaa);border-radius:10px;color:var(--muted,#777)}
 .android-session-slot .android-action-row{margin-top:10px}
 @media(max-width:520px){.android-session-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.android-session-thumb{max-height:190px}.android-session-slot{padding:8px}}
+
+/* Android photo filter selector */
+body.android-tablet-ui .android-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}
+body.android-tablet-ui .android-filter-option{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #454653;border-radius:12px;background:#1b1c22;cursor:pointer}
+body.android-tablet-ui .android-filter-option:has(input:checked){border-color:#d45a48;background:#33201e;box-shadow:0 0 0 1px #d45a4844}
+body.android-tablet-ui .android-filter-option input{width:20px;height:20px;flex:0 0 auto;accent-color:#d45a48}
+body.android-tablet-ui .android-filter-option b,body.android-tablet-ui .android-filter-option small{display:block}
+body.android-tablet-ui .android-filter-option small{margin-top:4px;color:#b7b7c2;line-height:1.4}
+body.android-tablet-ui .android-event-list{display:grid;gap:10px;margin:16px 0}
+body.android-tablet-ui .android-event-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+body.android-tablet-ui .android-event-row h4{margin:0 0 5px}
