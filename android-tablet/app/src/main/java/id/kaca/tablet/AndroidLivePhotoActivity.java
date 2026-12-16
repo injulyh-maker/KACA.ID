@@ -101,6 +101,7 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
                     ? androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
                     : androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA);
             preview.setController(camera);
+            preview.setScaleX(getSharedPreferences("kaca_tablet", MODE_PRIVATE).getBoolean("mirror_preview", false) ? -1f : 1f);
             camera.bindToLifecycle(this);
             status.setText("Kamera siap. Foto dan klip pendek akan diambil bersamaan.");
             shutter.setEnabled(true);
