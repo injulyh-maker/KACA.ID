@@ -43,7 +43,8 @@ final class CloudGalleryUploader {
     }
     if(video.length()<32)throw new IOException("File video kosong atau tidak valid.");
     JSONObject uploaded=callFile(prefs,"POST",base+"/upload"+query+"&kind=video",video,"video/mp4");
-    String url=uploaded.optString("url",reserved.optString("url",""));
+    String url=uploaded.optString("url","");
+    if(url.isEmpty())url=reserved.optString("url","");
     if(url.isEmpty())throw new IOException("Cloud tidak mengembalikan tautan video.");
     prefs.edit().putString("gallery_url_"+sid,url).apply();
     return url;
@@ -89,7 +90,8 @@ final class CloudGalleryUploader {
    }
    if(archive.length()<32||archive.length()>200L*1024*1024)throw new IOException("Arsip ZIP melebihi batas 200 MB.");
    JSONObject uploaded=callFile(prefs,"POST",base+"/upload"+query+"&kind=archive",archive,"application/zip");
-   String url=uploaded.optString("url",reserved.optString("url",""));
+   String url=uploaded.optString("url","");
+   if(url.isEmpty())url=reserved.optString("url","");
    if(url.isEmpty())throw new IOException("Cloud tidak mengembalikan tautan sesi.");
    prefs.edit().putString("gallery_url_"+sid,url).apply();
    return url;
