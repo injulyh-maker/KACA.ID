@@ -99,10 +99,18 @@ final class AndroidPhotoPrinter {
                 .setResolution(new PrintAttributes.Resolution("kaca300","300 DPI",300,300))
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .build();
+        final int[] pagePoints={pointsW,pointsH};
         PrintDocumentAdapter adapter=new PrintDocumentAdapter(){
             @Override public void onLayout(PrintAttributes oldAttributes,PrintAttributes newAttributes,
                                            CancellationSignal cancel,LayoutResultCallback callback,Bundle extras){
                 if(cancel.isCanceled()){callback.onLayoutCancelled();return;}
+                // Print Services may substitute a supported paper size in the system dialog.
+                // Match the PDF page to the final negotiated media, not only our initial 2R/4R hint.
+                PrintAttributes.MediaSize negotiated=newAttributes==null?null:newAttributes.getMediaSize();
+                int negotiatedW=negotiated==null?pointsW:Math.round(negotiated.getWidthMils()*72f/1000f);
+                int negotiatedH=negotiated==null?pointsH:Math.round(negotiated.getHeightMils()*72f/1000f);
+                if(negotiatedW<1||negotiatedH<1){callback.onLayoutFailed("Ukuran kertas dari layanan printer tidak valid.");return;}
+                synchronized(pagePoints){pagePoints[0]=negotiatedW;pagePoints[1]=negotiatedH;}
                 PrintDocumentInfo info=new PrintDocumentInfo.Builder("KACA-ID-"+chosen.id+".pdf")
                         .setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO).setPageCount(1).build();
                 callback.onLayoutFinished(info,true);
@@ -129,17 +137,19 @@ final class AndroidPhotoPrinter {
                         }
                         if(photo==null)throw new IllegalStateException("Tidak dapat mendekode foto.");
                         try{
-                            PdfDocument.PageInfo pageInfo=new PdfDocument.PageInfo.Builder(pointsW,pointsH,1).create();
+                            final int outputW,outputH;
+                            synchronized(pagePoints){outputW=pagePoints[0];outputH=pagePoints[1];}
+                            PdfDocument.PageInfo pageInfo=new PdfDocument.PageInfo.Builder(outputW,outputH,1).create();
                             PdfDocument.Page page=doc.startPage(pageInfo);
                             Canvas canvas=page.getCanvas();
                             canvas.drawColor(Color.WHITE);
-                            float scale=crop?Math.max(pointsW/(float)photo.getWidth(),pointsH/(float)photo.getHeight()):
-                                               Math.min(pointsW/(float)photo.getWidth(),pointsH/(float)photo.getHeight());
+                            float scale=crop?Math.max(outputW/(float)photo.getWidth(),outputH/(float)photo.getHeight()):
+                                               Math.min(outputW/(float)photo.getWidth(),outputH/(float)photo.getHeight());
                             float dw=photo.getWidth()*scale,dh=photo.getHeight()*scale;
-                            float left=(pointsW-dw)/2f,top=(pointsH-dh)/2f;
+                            float left=(outputW-dw)/2f,top=(outputH-dh)/2f;
                             Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
                             if(crop){
-                                canvas.save();canvas.clipRect(0,0,pointsW,pointsH);
+                                canvas.save();canvas.clipRect(0,0,outputW,outputH);
                                 canvas.drawBitmap(photo,null,new RectF(left,top,left+dw,top+dh),paint);
                                 canvas.restore();
                             }else canvas.drawBitmap(photo,null,new RectF(left,top,left+dw,top+dh),paint);
