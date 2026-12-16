@@ -435,6 +435,7 @@ public final class TabletActivity extends MainActivity {
             });
         }
         @JavascriptInterface public void probeUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,false));}
+        @JavascriptInterface public void captureUsbPtp(int id){captureUsbPtp(id,"");}
         @JavascriptInterface public void captureUsbPtp(int id,String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->requestPtpOperation(id,true));}
         @JavascriptInterface public void composeSession(String raw){TabletActivity.this.composePhotoSlots(raw);}
         @JavascriptInterface public void capture(String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->TabletActivity.this.capture());}
