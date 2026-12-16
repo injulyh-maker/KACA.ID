@@ -41,6 +41,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Arrays;
+import java.util.UUID;
 
 /**
  * Runs the exact Windows sidebar, palette and responsive HTML/CSS shell.
