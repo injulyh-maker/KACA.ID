@@ -28,7 +28,7 @@ The current Android application is beta v0.9.93, applicationId `id.kaca.tablet`,
 | 8. Release | Signing, versioning, update, privacy/security, distribution | Signed release artifact and release checklist |
 
 ## Current delivery status
-This branch establishes Phase 1 governance and machine-checkable parity tracking, and strengthens the build's static verification. It does **not** complete the eight product phases. Phases 2–8 require feature implementation, service contract verification and physical hardware tests. Never label an APK production-ready solely because Gradle compilation succeeds.
+This branch establishes Phase 1 governance and machine-checkable parity tracking. Phase 2 now includes an initial multi-slot photo session flow: configurable 2–12 slots, slot review, retaking any selected slot, and a completion summary. This is an incremental Android workflow implementation, not yet Windows parity: event CRUD, persistent recovery, full frame-slot composition, filters, text editor and full settings parity remain outstanding. Phases 3–8 still require implementation, service contract verification and physical hardware tests. Never label an APK production-ready solely because Gradle compilation succeeds.
 
 ## Build
 GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK artifacts are for private testing only. A release build requires a protected signing keystore and a separate release workflow.
