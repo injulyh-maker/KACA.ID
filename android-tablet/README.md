@@ -95,3 +95,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - The generated PDF keeps the full negotiated paper dimensions, but Fit/Fill photo placement is calculated inside the driver's printable rectangle. Fill cropping is clipped to that rectangle so content is not intentionally drawn into non-printable hardware margins.
 - Printers that support borderless output can still report zero margins. Physical margins, scaling, color and paper feed remain driver/device-specific and require real printer testing.
 - Beta version incremented to 0.9.100. This source change does not certify physical printer compatibility.
+
+
+## v0.9.101 beta — Android print page-range correctness
+
+- The one-page photo PDF adapter now checks the page ranges requested by Android Print Framework and returns an empty written-page list when page 1 was not requested, rather than writing an unrequested page.
+- Added a source-contract regression check for the page-range behaviour.
+- Beta version incremented to 0.9.101. This is a print-framework correctness fix; real paper size, margins, color and printer compatibility still require physical testing.
