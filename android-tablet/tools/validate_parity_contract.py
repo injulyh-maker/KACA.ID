@@ -53,6 +53,7 @@ checks = {
     "configurable session slot count": "id=\"photoSlots\"" in ui and "settings.photoSlots" in ui,
     "unfinished session recovery": "photoSessionKey" in ui and "resumeAndroidSession" in ui and "persistPhotoSession()" in ui,
     "session thumbnail persistence": "makeSessionThumbnail(lastPhoto)" in ui,
+    "local event management": "function events()" in ui and "data-event-delete" in ui and "settings.activeEventId" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
