@@ -28,12 +28,14 @@ public class MainActivity extends Activity {
  android.content.SharedPreferences prefs;
  TextView state; ImageView preview; EditText email, password, code, name;
  Uri pendingCameraUri,frameUri,lastResultUri; Bitmap lastResult;
- final ArrayList<JSONObject> queue=new ArrayList<>();\n final ArrayList<JSONObject> galleryQueue=new ArrayList<>();
+ final ArrayList<JSONObject> queue=new ArrayList<>();
+ final ArrayList<JSONObject> galleryQueue=new ArrayList<>();
 
  @Override public void onCreate(Bundle b){super.onCreate(b);
   prefs=getSharedPreferences("kaca_tablet",MODE_PRIVATE);
   if(prefs.getString("device_id","").isEmpty())prefs.edit().putString("device_id",UUID.randomUUID().toString()).apply();
-  try{JSONArray a=new JSONArray(prefs.getString("pending","[]"));for(int i=0;i<a.length();i++)queue.add(a.getJSONObject(i));}catch(Exception ignored){}\n  try{JSONArray a=new JSONArray(prefs.getString("gallery_pending","[]"));for(int i=0;i<a.length();i++)galleryQueue.add(a.getJSONObject(i));}catch(Exception ignored){}
+  try{JSONArray a=new JSONArray(prefs.getString("pending","[]"));for(int i=0;i<a.length();i++)queue.add(a.getJSONObject(i));}catch(Exception ignored){}
+  try{JSONArray a=new JSONArray(prefs.getString("gallery_pending","[]"));for(int i=0;i<a.length();i++)galleryQueue.add(a.getJSONObject(i));}catch(Exception ignored){}
   try{String saved=prefs.getString("frame_uri","");if(!saved.isEmpty())frameUri=Uri.parse(saved);}catch(Exception ignored){}
   draw();updateStatus();
  }
@@ -245,7 +247,8 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){return "";}
   finally{if(scaled!=null&&scaled!=source&&!scaled.isRecycled())scaled.recycle();}
  }
- void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}\n void persistGalleryQueue(){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}
+ void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
+ void persistGalleryQueue(){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}
  // Stable operation IDs make retries safe; never discard a local session on an ambiguous/partial acknowledgement.
  void preparePendingOperations()throws Exception{
   for(JSONObject item:queue){
