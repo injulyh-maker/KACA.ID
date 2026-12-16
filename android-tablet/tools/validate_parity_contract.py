@@ -83,6 +83,8 @@ checks = {
     "cloud sync stable operation IDs": '"operation_id"' in main and '"android-session:"' in main and '"entity_type"' in main,
     "cloud sync acknowledgement-safe queue": 'accepted_operation_ids' in main and 'accepted_session_ids' in main and "acknowledged.contains" in main and "it.remove()" in main and "Sisa antrean lokal" in main,
     "cloud session preview thumbnails": "thumbnailBase64(result)" in main and "thumbnailBase64(collage)" in main and '"thumb_b64"' in main and "out.size()>100000" in main,
+    "Cloud Gallery QR and share UI": "showGalleryLinks()" in main and "showGalleryQr(String url)" in main and "BarcodeFormat.QR_CODE" in main and "Intent.ACTION_SEND" in main,
+    "QR library dependency": 'com.google.zxing:core:3.5.3' in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8"),
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
