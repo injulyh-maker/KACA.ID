@@ -352,7 +352,7 @@ public class MainActivity extends Activity {
    while(mediaIt.hasNext()){
     JSONObject item=mediaIt.next();
     if("pending".equals(item.optString("gif_status",""))){
-     mediaNotice.append("GIF sesi ").append(item.optString("id")).append(" masih diproses; arsip menunggu GIF selesai.\\n");
+     mediaNotice.append("GIF sesi ").append(item.optString("id")).append(" masih diproses; arsip menunggu GIF selesai.\n");
      continue;
     }
     try{
