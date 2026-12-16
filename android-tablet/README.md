@@ -71,3 +71,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - The completed ZIP archive continues to wait for GIF completion so the archive remains complete; its preview is not uploaded a second time.
 - The reservation and preview-upload state are persisted in the local gallery queue so an archive retry can reuse the same reservation and skip duplicate preview transfer. When Cloud returns a URL at preview time, it is stored immediately in the booth gallery-link list before the full archive finishes.
 - Standalone VIDEO uploads remain on the media worker; metadata sync remains independent.
+
+
+## v0.9.98 beta — QR sharing and result-screen shortcut
+
+- Cloud Gallery QR sharing now saves a PNG copy under `Pictures/KACA-ID/QR` and shares the QR image together with its destination URL. If an app accepts only text, the URL remains included as the share text.
+- Photo and collage result screens now expose a direct **QR & Link Web** action. It opens the existing Cloud Gallery link list; a link appears only after Cloud has returned a valid HTTPS gallery URL.
+- The Android print workflow is unchanged: PrintManager still hands the job to the installed Android Print Service, and USB detection is not treated as proof of successful printing.
+- This is an APK beta increment. Physical validation is still required for Cloud link reservation, QR scanning on other phones, printer driver/media sizing, and camera compatibility.
