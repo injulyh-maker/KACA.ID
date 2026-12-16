@@ -431,6 +431,12 @@ public final class TabletActivity extends MainActivity {
                 prefs.edit().putInt("jpeg_quality",quality).putInt("video_duration_seconds",duration).putString("photo_filter",filter).putString("photo_text",photoText).putString("photo_text_color",textColor).putInt("photo_text_size",textSize).putInt("frame_photo_scale",frameScale).putInt("frame_photo_x",frameX).putInt("frame_photo_y",frameY).putString("camera_facing",cameraFacing).putBoolean("mirror_preview",mirrorPreview).apply();
             }catch(Exception e){notice("Pengaturan Android gagal: "+e.getMessage());}
         }
+        @JavascriptInterface public String appVersion(){
+            try{
+                android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
+                return info.versionName==null?"":info.versionName;
+            }catch(Exception ignored){return "";}
+        }
         @JavascriptInterface public String status(){
             JSONObject obj=new JSONObject();
             try{
