@@ -43,3 +43,14 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Added regression coverage for the generated-GIF URI path and corrected Cloud sync version reporting to read the installed package version.
 - Event names are now carried into still-photo, USB/PTP capture and video metadata.
 - Android Beta CI #128 compiled successfully. Its artifact label was found to be stale (0.9.93) despite the Gradle package version being 0.9.94-beta; the workflow now derives the artifact name from `app/build.gradle`. A fresh CI run must confirm the corrected artifact before distributing this beta.
+
+
+## v0.9.95 beta — native CameraX Live Photo (device testing required)
+
+- Android tablet PHOTO capture now opens a native CameraX screen instead of delegating the still image to a separate camera app.
+- The same CameraX controller records a silent 2.2-second MP4 clip and captures the still image during the same camera session.
+- The still photo continues through the existing KACA frame, text, filter and session pipeline. The MP4 URI is attached to the same session metadata as `live_video_uri`, so the existing Cloud Gallery ZIP writer can include `Live_Photos/Live_Photo_Frame.mp4`.
+- The WebView preview is stopped before CameraX starts to avoid two camera owners competing for the same device.
+- USB/PTP DSLR capture and standalone VIDEO mode remain separate flows. This beta does not yet certify front/back camera selection, camera compatibility, clip timing, memory behaviour, or Cloud playback on physical devices.
+- Audio is intentionally disabled for this first Live Photo pass; microphone capture and video/audio sync are not claimed.
+- A successful CI build verifies compilation and source contracts only. Test on each target tablet/camera before customer rollout.
