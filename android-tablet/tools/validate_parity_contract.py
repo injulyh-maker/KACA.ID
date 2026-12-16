@@ -44,6 +44,14 @@ ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
 checks = {
     "device-bound offline license": "verifiedLicense()" in main and "Ed25519" in main,
     "Android camera capture intent": "MediaStore.ACTION_IMAGE_CAPTURE" in main,
+    "CameraX Live Photo dependencies": all(name in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8") for name in ("camera-core:1.4.2", "camera-camera2:1.4.2", "camera-lifecycle:1.4.2", "camera-video:1.4.2", "camera-view:1.4.2")),
+    "CameraX paired Live Photo capture screen": "class AndroidLivePhotoActivity" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8") and "camera.startRecording" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8") and "camera.takePicture" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8"),
+    "Live Photo records a bounded silent clip": "LIVE_CLIP_MILLIS = 2200L" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8") and "AudioConfig.AUDIO_DISABLED" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8"),
+    "Live Photo camera screen is registered": 'android:name=".AndroidLivePhotoActivity"' in (ROOT / "android-tablet/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"),
+    "Live Photo capture integrated with licensed Android flow": "LIVE_PHOTO_REQUEST" in tablet and "new Intent(this,AndroidLivePhotoActivity.class)" in tablet and "pendingLiveVideoUri=Uri.parse(live)" in tablet,
+    "Live Photo MP4 is paired with photo session metadata": "pendingLiveVideoUri.toString()" in main and '"live_video_uri"' in main,
+    "WebView preview releases camera before CameraX capture": "stopPreview();native.capture(activePhotoSession?.eventName||'')" in ui,
+
     "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
     "photo metadata preserves selected event": 'prefs.getString("capture_event_name","")' in main and '"event_name"' in main,
     "Cloud sync reports the built APK version": 'getPackageManager().getPackageInfo(getPackageName(),0).versionName' in main,
