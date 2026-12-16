@@ -219,11 +219,13 @@ public final class TabletActivity extends MainActivity {
                 try{
                     String still=data.getStringExtra(AndroidLivePhotoActivity.EXTRA_IMAGE_URI);
                     String live=data.getStringExtra(AndroidLivePhotoActivity.EXTRA_VIDEO_URI);
-                    if(still==null||live==null)throw new IOException("Pasangan foto dan video Live Photo tidak lengkap.");
-                    pendingLiveVideoUri=Uri.parse(live);
+                    if(still==null||still.isEmpty())throw new IOException("Kamera tidak menghasilkan foto.");
+                    pendingLiveVideoUri=(live==null||live.isEmpty())?null:Uri.parse(live);
                     Uri source=Uri.parse(still);
                     worker.execute(()->combine(source));
-                    notice("Live Photo berhasil direkam. Memproses foto ber-frame dan menyiapkan media Cloud secara terpisah.");
+                    notice(pendingLiveVideoUri==null
+                            ?"Perangkat ini hanya mendukung foto pada jalur kamera yang dipilih. Foto tetap diproses tanpa Live Photo."
+                            :"Live Photo berhasil direkam. Memproses foto ber-frame dan menyiapkan media Cloud secara terpisah.");
                 }catch(Exception e){notice("Hasil Live Photo tidak dapat diproses: "+e.getMessage());}
             }else notice("Pengambilan Live Photo dibatalkan.");
             return;
