@@ -60,6 +60,9 @@ checks = {
     "photo text editor UI": "function textEditor()" in ui and "data-page=\"textEditor\"" in ui,
     "native photo text rendering": "drawCustomerText(canvas,width,height)" in main and "photo_text" in main,
     "validated photo text options": "photoTextColor" in tablet and "photo_text_color" in tablet,
+    "native multi-slot collage": "composePhotoSlots(String raw)" in main and "PHOTO_COMPOSITE" in main,
+    "multi-slot composition bridge": "composeSession(String raw)" in tablet,
+    "slot media URI tracking": "slot.mediaUri=mediaUri||''" in ui and "composeAndroidSession" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
