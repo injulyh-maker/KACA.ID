@@ -47,6 +47,7 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
     private Button shutter;
     private Button cancelButton;
     private boolean captureInProgress;
+    private boolean liveVideoSupported = true;
     private Uri imageUri;
     private Uri videoUri;
     private boolean imageDone, videoDone, failed, stopping;
@@ -93,22 +94,40 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         setContentView(root);
     }
 
+    private void configureCamera(boolean withVideo) {
+        camera = new LifecycleCameraController(this);
+        camera.setEnabledUseCases(withVideo
+                ? CameraController.IMAGE_CAPTURE | CameraController.VIDEO_CAPTURE
+                : CameraController.IMAGE_CAPTURE);
+        camera.setImageCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY);
+        String facing = getIntent().getStringExtra("camera_facing");
+        camera.setCameraSelector(("front".equalsIgnoreCase(facing) || "user".equalsIgnoreCase(facing))
+                ? androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
+                : androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA);
+        preview.setController(camera);
+        preview.setScaleX(getSharedPreferences("kaca_tablet", MODE_PRIVATE).getBoolean("mirror_preview", false) ? -1f : 1f);
+        camera.bindToLifecycle(this);
+    }
+
     private void startCamera() {
         try {
-            camera = new LifecycleCameraController(this);
-            camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE | CameraController.VIDEO_CAPTURE);
-            camera.setImageCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY);
-            String facing = getIntent().getStringExtra("camera_facing");
-            camera.setCameraSelector(("front".equalsIgnoreCase(facing) || "user".equalsIgnoreCase(facing))
-                    ? androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
-                    : androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA);
-            preview.setController(camera);
-            preview.setScaleX(getSharedPreferences("kaca_tablet", MODE_PRIVATE).getBoolean("mirror_preview", false) ? -1f : 1f);
-            camera.bindToLifecycle(this);
+            configureCamera(true);
+            liveVideoSupported = true;
             status.setText("Kamera siap. Foto dan klip pendek akan diambil bersamaan.");
+            shutter.setText("AMBIL LIVE PHOTO");
             shutter.setEnabled(true);
-        } catch (Exception e) {
-            status.setText("Kamera tidak dapat dimulai: " + safeMessage(e));
+        } catch (Exception pairedError) {
+            if (camera != null) { try { camera.unbind(); } catch (Exception ignored) {} camera = null; }
+            try {
+                configureCamera(false);
+                liveVideoSupported = false;
+                status.setText("Perangkat ini hanya mendukung foto. Live Photo tidak tersedia pada kamera ini.");
+                shutter.setText("AMBIL FOTO");
+                shutter.setEnabled(true);
+            } catch (Exception stillError) {
+                status.setText("Kamera tidak dapat dimulai: " + safeMessage(stillError));
+                shutter.setEnabled(false);
+            }
         }
     }
 
@@ -132,6 +151,12 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         MediaStoreOutputOptions videoOptions = new MediaStoreOutputOptions.Builder(
                 getContentResolver(), MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
                 .setContentValues(videoValues).build();
+        if (!liveVideoSupported) {
+            videoDone = true;
+            status.setText("Kamera siap mengambil foto. Live Photo tidak didukung pada perangkat ini.");
+            takeStill(imageOptions);
+            return;
+        }
         try {
             recording = camera.startRecording(videoOptions, AudioConfig.AUDIO_DISABLED, mainExecutor, event -> {
                 if (!(event instanceof VideoRecordEvent.Finalize)) return;
@@ -140,19 +165,44 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
                 Uri finalizedUri = result.getOutputResults().getOutputUri();
                 if (failed || result.hasError()) {
                     if (finalizedUri != null) getContentResolver().delete(finalizedUri, null, null);
-                    if (!failed) fail("Video Live Photo gagal: " + safeMessage(result.getCause()));
+                    if (!failed) {
+                        liveVideoSupported = false;
+                        videoDone = true;
+                        status.setText("Perekaman video tidak didukung kamera ini. Foto tetap disimpan tanpa Live Photo.");
+                        finishIfReady();
+                    }
                     return;
                 }
                 videoUri = finalizedUri;
-                if (videoUri == null || videoUri.toString().isEmpty()) { fail("Kamera tidak mengembalikan file video Live Photo."); return; }
+                if (videoUri == null || videoUri.toString().isEmpty()) {
+                    liveVideoSupported = false;
+                    videoDone = true;
+                    status.setText("Kamera hanya menghasilkan foto; Live Photo tidak tersedia.");
+                    finishIfReady();
+                    return;
+                }
                 videoDone = true;
                 publishVideo();
                 finishIfReady();
             });
         } catch (Exception e) {
-            fail("Perekaman Live Photo tidak dapat dimulai: " + safeMessage(e));
+            liveVideoSupported = false;
+            videoDone = true;
+            try {
+                camera.setEnabledUseCases(CameraController.IMAGE_CAPTURE);
+                shutter.setText("AMBIL FOTO");
+                status.setText("Video tidak didukung kamera ini. Foto tetap diambil.");
+                takeStill(imageOptions);
+            } catch (Exception stillError) {
+                fail("Kamera gagal mengambil foto: " + safeMessage(stillError));
+            }
             return;
         }
+        takeStill(imageOptions);
+        handler.postDelayed(this::stopClip, LIVE_CLIP_MILLIS);
+    }
+
+    private void takeStill(ImageCapture.OutputFileOptions imageOptions) {
         camera.takePicture(imageOptions, mainExecutor, new ImageCapture.OnImageSavedCallback() {
             @Override public void onImageSaved(ImageCapture.OutputFileResults output) {
                 imageUri = output.getSavedUri();
@@ -164,7 +214,6 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
                 fail("Pengambilan foto gagal: " + safeMessage(exception));
             }
         });
-        handler.postDelayed(this::stopClip, LIVE_CLIP_MILLIS);
     }
 
     private void stopClip() {
@@ -180,7 +229,13 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
             ContentValues values = new ContentValues();
             values.put(MediaStore.Video.Media.IS_PENDING, 0);
             getContentResolver().update(videoUri, values, null, null);
-        } catch (Exception e) { fail("Video tersimpan tetapi belum dapat dipublikasikan: " + safeMessage(e)); }
+        } catch (Exception e) {
+            if (videoUri != null) getContentResolver().delete(videoUri, null, null);
+            videoUri = null;
+            liveVideoSupported = false;
+            videoDone = true;
+            status.setText("Foto tetap disimpan; klip Live Photo tidak dapat dipublikasikan.");
+        }
     }
 
     private void finishIfReady() {
@@ -188,7 +243,7 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
         captureInProgress = false;
         Intent result = new Intent();
         result.putExtra(EXTRA_IMAGE_URI, imageUri.toString());
-        result.putExtra(EXTRA_VIDEO_URI, videoUri.toString());
+        if (videoUri != null) result.putExtra(EXTRA_VIDEO_URI, videoUri.toString());
         setResult(RESULT_OK, result);
         finish();
     }
