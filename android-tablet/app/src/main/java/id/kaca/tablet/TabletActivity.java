@@ -223,7 +223,7 @@ public final class TabletActivity extends MainActivity {
                     JSONObject videoJob=new JSONObject()
                         .put("id",UUID.randomUUID().toString())
                         .put("finished_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date()))
-                        .put("event_name","")
+                        .put("event_name",prefs.getString("capture_event_name",""))
                         .put("mode","VIDEO")
                         .put("video_uri",lastVideoUri.toString())
                         .put("mime_type","video/mp4");
@@ -435,10 +435,10 @@ public final class TabletActivity extends MainActivity {
             });
         }
         @JavascriptInterface public void probeUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,false));}
-        @JavascriptInterface public void captureUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,true));}
+        @JavascriptInterface public void captureUsbPtp(int id,String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->requestPtpOperation(id,true));}
         @JavascriptInterface public void composeSession(String raw){TabletActivity.this.composePhotoSlots(raw);}
-        @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
-        @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
+        @JavascriptInterface public void capture(String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->TabletActivity.this.capture());}
+        @JavascriptInterface public void recordVideo(String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
         @JavascriptInterface public void showGalleryLinks(){runOnUiThread(()->TabletActivity.this.showGalleryLinks());}
         @JavascriptInterface public void setFrame(String dataUrl){
