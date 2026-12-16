@@ -141,3 +141,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - This reduces peak memory use when a customer imports a large-dimension transparent PNG, while preserving the stored original PNG and applying the frame over the processed photo.
 - Added a CI source-contract check for bounded decoding and bitmap cleanup.
 - Beta version incremented to 0.9.104. This is a stability improvement; it does not add the full Windows multi-slot frame editor or certify all frame aspect ratios on physical devices.
+
+
+## v0.9.107 beta — activation diagnostics and settings scrolling
+
+- Android license activation now reports which stage failed (Cloud login, booth activation/license issuance, offline signature validation, or booth credential persistence). The activation action is re-enabled on both success and failure so an operator can retry without leaving the screen.
+- Clarified the cryptographic design: the Cloud signs the device-bound Ed25519 license; Android verifies the public signature and does not need to generate an AndroidKeyStore key pair for this flow.
+- Android operator settings now use a single explicit vertical scroll owner, retain content height, and show a visible scrollbar track/thumb on supported WebView devices.
+- CI validates the activation-stage feedback, retry state, and scroll contract. Physical-device verification is still required.
