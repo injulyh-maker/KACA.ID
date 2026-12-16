@@ -153,6 +153,7 @@ public final class TabletActivity extends MainActivity {
     @Override void updateStatus(){super.updateStatus();js("window.kacaAndroid?.statusChanged()");}
 
     @Override void combine(Uri source){
+        boolean livePhotoAvailable=pendingLiveVideoUri!=null;
         Bitmap previous=lastResult;
         super.combine(source);
         if(lastResult==null||lastResult==previous)return;
@@ -164,7 +165,7 @@ public final class TabletActivity extends MainActivity {
         ByteArrayOutputStream stream=new ByteArrayOutputStream();
         if(scaled.compress(Bitmap.CompressFormat.JPEG,75,stream)){
             String encoded=Base64.encodeToString(stream.toByteArray(),Base64.NO_WRAP);
-            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+","+JSONObject.quote(source.toString())+","+JSONObject.quote(lastResultUri==null?"":lastResultUri.toString())+")");
+            js("window.kacaAndroid?.onPhotoReady("+JSONObject.quote(encoded)+","+JSONObject.quote(source.toString())+","+JSONObject.quote(lastResultUri==null?"":lastResultUri.toString())+","+livePhotoAvailable+")");
         }
         if(scaled!=bitmap)scaled.recycle();
     }
