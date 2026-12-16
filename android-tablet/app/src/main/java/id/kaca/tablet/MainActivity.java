@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
   try{JSONArray a=new JSONArray(prefs.getString("pending","[]"));for(int i=0;i<a.length();i++)queue.add(a.getJSONObject(i));}catch(Exception ignored){}
   try{JSONArray a=new JSONArray(prefs.getString("gallery_pending","[]"));for(int i=0;i<a.length();i++)galleryQueue.add(a.getJSONObject(i));}catch(Exception ignored){}
   try{String saved=prefs.getString("frame_uri","");if(!saved.isEmpty())frameUri=Uri.parse(saved);}catch(Exception ignored){}
-  draw();updateStatus();
+  draw();updateStatus();resumePendingGifs();
  }
  TextView text(String msg,int size){TextView v=new TextView(this);v.setText(msg);v.setTextColor(Color.WHITE);v.setTextSize(size);v.setPadding(0,9,0,9);return v;}
  EditText entry(String hint,boolean secret){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setTextColor(Color.WHITE);e.setHintTextColor(Color.LTGRAY);if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);return e;}
@@ -249,8 +249,10 @@ public class MainActivity extends Activity {
     }
     persistQueue();
     JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name",request.optString("eventName","")).put("mode","PHOTO_COMPOSITE").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",slots.length()).put("thumb_b64",thumbnailBase64(collage)).put("original_uris",originalUris.toString()).put("framed_uri",dest.toString());
+    if(originalUris.length()>=2)item.put("gif_status","pending");
     queue.add(item);persistQueue();
-    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+slots.length()+" foto berhasil dibuat dan disimpan ke galeri.");});
+    if(originalUris.length()>=2)scheduleSessionGif(item.optString("id"),originalUris);
+    runOnUiThread(()->{if(preview!=null)preview.setImageBitmap(lastResult);updateStatus();onCompositeReady(dest,lastResult);message("Kolase "+slots.length()+" foto berhasil dibuat dan disimpan ke galeri. GIF sedang diproses di latar belakang.");});
    }catch(Exception e){message("Gagal membuat komposisi: "+e.getMessage());}
   });
  }
@@ -268,6 +270,44 @@ public class MainActivity extends Activity {
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
  void persistGalleryQueue(){JSONArray a=new JSONArray();for(JSONObject q:galleryQueue)a.put(q);prefs.edit().putString("gallery_pending",a.toString()).apply();}
+ void updateGifQueueItem(String id,String uri,String status){
+  try{
+   for(JSONObject item:queue)if(id.equals(item.optString("id"))){item.put("gif_status",status);if(!uri.isEmpty())item.put("gif_uri",uri);}
+   for(JSONObject item:galleryQueue)if(id.equals(item.optString("id"))){item.put("gif_status",status);if(!uri.isEmpty())item.put("gif_uri",uri);}
+   persistQueue();persistGalleryQueue();
+  }catch(Exception ignored){}
+ }
+ void scheduleSessionGif(String id,JSONArray originals){
+  if(id==null||id.isEmpty()||originals==null||originals.length()<2)return;
+  JSONArray stableSources=new JSONArray(originals.toString());
+  worker.execute(()->{
+   File folder=new File(getFilesDir(),"gallery-media");
+   File target=new File(folder,id+".gif");
+   File temp=new File(folder,id+".gif.tmp");
+   try{
+    AndroidGifEncoder.write(getContentResolver(),stableSources,temp);
+    if(!temp.isFile()||temp.length()<32)throw new IOException("GIF hasil render kosong.");
+    if(target.exists()&&!target.delete())throw new IOException("GIF lama tidak dapat diganti.");
+    if(!temp.renameTo(target))throw new IOException("GIF hasil render tidak dapat disimpan.");
+    updateGifQueueItem(id,Uri.fromFile(target).toString(),"ready");
+    runOnUiThread(()->message("GIF sesi berhasil dibuat dan disimpan. Upload akan mengikuti antrean Cloud."));
+   }catch(Exception e){
+    if(temp.exists())temp.delete();
+    updateGifQueueItem(id,"","failed");
+    runOnUiThread(()->message("GIF sesi tidak berhasil dibuat; foto asli dan hasil frame tetap aman. "+e.getMessage()));
+   }
+   sync();
+  });
+ }
+ void resumePendingGifs(){
+  ArrayList<JSONObject> pending=new ArrayList<>();
+  for(JSONObject item:queue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
+  for(JSONObject item:galleryQueue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
+  for(JSONObject item:pending){
+   try{scheduleSessionGif(item.optString("id"),new JSONArray(item.optString("original_uris","[]")));}
+   catch(Exception e){updateGifQueueItem(item.optString("id"),"","failed");}
+  }
+ }
  // Stable operation IDs make retries safe; never discard a local session on an ambiguous/partial acknowledgement.
  void preparePendingOperations()throws Exception{
   for(JSONObject item:queue){
@@ -311,6 +351,10 @@ public class MainActivity extends Activity {
    java.util.Iterator<JSONObject> mediaIt=galleryQueue.iterator();
    while(mediaIt.hasNext()){
     JSONObject item=mediaIt.next();
+    if("pending".equals(item.optString("gif_status",""))){
+     mediaNotice.append("GIF sesi ").append(item.optString("id")).append(" masih diproses; arsip menunggu GIF selesai.\\n");
+     continue;
+    }
     try{
      String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
      if(galleryUrl!=null){mediaNotice.append(galleryUrl).append("\n");mediaIt.remove();}
