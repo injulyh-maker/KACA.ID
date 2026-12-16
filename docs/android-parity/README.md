@@ -1,0 +1,34 @@
+# KACA.ID Android — implementation programme
+
+## Objective
+Deliver an Android operator application with workflow and business-feature parity with KACA Studio Windows, while using Android-native adapters for hardware. "All Android devices, both built-in and DSLR cameras, and USB/OTG, Wi-Fi and Bluetooth printers" is the product target, not a blanket compatibility guarantee. Compatibility is certified per device, camera model/firmware, printer model/driver and Android version.
+
+## Current baseline (repository audit)
+The current Android application is beta v0.9.93, applicationId `id.kaca.tablet`, minSdk 33 (Android 13), compile/target SDK 35. It bundles the Windows HTML/CSS shell but runs `android-ui.js`, not Windows `src/app.js`. Its native implementation includes offline Ed25519 device-bound licensing, Android camera capture, PNG frame overlay, MediaStore output, metadata-only offline session sync, USB PTP capture attempt and Android Print Framework PDF output. The repository README explicitly lists multiple Windows features as absent. USB PTP and printer support are not universal hardware support.
+
+## Architecture decision
+- **Shared product contracts:** JSON schemas and versioned API contracts define sessions, media outputs, licensing, print jobs, capabilities and sync state.
+- **Shared business rules:** progressively extract pure JavaScript modules from Windows `src/app.js` into a platform-neutral package. Windows keeps Electron/Python hardware adapters; Android invokes the same business rules from its WebView/native bridge.
+- **Android hardware adapters:** Kotlin modules for CameraX/Camera2, USB/PTP and vendor SDKs, MediaCodec, MediaStore, Android Print Framework, IPP and printer-vendor SDKs.
+- **Cloud:** reuse existing KACA.ID HTTPS APIs; do not duplicate authentication, license, voucher, payment, booth, or gallery business logic in a new server.
+- **Offline-first:** persist session and media-upload jobs with stable IDs, retry safely, and make sync idempotent. Do not clear pending jobs until Cloud confirms acceptance.
+- **Windows safety:** Android work stays isolated under `android-tablet/`, `shared-contracts/` and documentation. Do not alter Windows camera or print paths as part of Android work without a separate regression-tested change.
+
+## Eight delivery phases
+
+| Phase | Scope | Completion evidence |
+|---|---|---|
+| 1. Foundation | Audit, contracts, shared-core boundaries, compatibility policy | Contract files, parity manifest, CI validator |
+| 2. Operator workflow | Dashboard, settings, events, frames, capture, slots, retake, filters, text | Automated workflow tests and side-by-side acceptance |
+| 3. Camera | CameraX/Camera2, USB host/PTP, vendor SDK adapter interfaces, disconnect recovery | Device/camera test matrix with physical results |
+| 4. Media | Original, composited output, GIF, Live Photo/video, metadata and media lifecycle | Golden-image, playback, resolution and memory tests |
+| 5. Printing | USB, network/IPP, Bluetooth/vendor adapters, primary/secondary queues, paper fit | Physical printer matrix and job acknowledgement |
+| 6. Cloud & payments | Auth, device license, offline queue, media upload, QR, QRIS, voucher, reports | API contract tests and idempotent reconnect tests |
+| 7. Reliability | Repeated sessions, lifecycle, memory, storage, network loss, device rotation | Stress-test reports and zero critical regressions |
+| 8. Release | Signing, versioning, update, privacy/security, distribution | Signed release artifact and release checklist |
+
+## Current delivery status
+This branch establishes Phase 1 governance and machine-checkable parity tracking, and strengthens the build's static verification. It does **not** complete the eight product phases. Phases 2–8 require feature implementation, service contract verification and physical hardware tests. Never label an APK production-ready solely because Gradle compilation succeeds.
+
+## Build
+GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK artifacts are for private testing only. A release build requires a protected signing keystore and a separate release workflow.
