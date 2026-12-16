@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
  }
  void scheduleSessionGif(String id,JSONArray originals){
   if(id==null||id.isEmpty()||originals==null||originals.length()<2)return;
-  JSONArray stableSources=new JSONArray(originals.toString());
+  JSONArray stableSources=originals; // Immutable for the lifetime of this queued worker task.
   worker.execute(()->{
    File folder=new File(getFilesDir(),"gallery-media");
    File target=new File(folder,id+".gif");
