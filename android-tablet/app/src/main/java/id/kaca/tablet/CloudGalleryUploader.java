@@ -25,6 +25,30 @@ final class CloudGalleryUploader {
   String base="/api/agent/gallery/"+URLEncoder.encode(sid,"UTF-8");
   String query="?mode="+mode+"&event_name="+URLEncoder.encode(event,"UTF-8");
   JSONObject reserved=call(prefs,"POST",base+"/reserve"+query,new byte[0],"application/json");
+  if("VIDEO".equals(mode)){
+   String videoValue=item.optString("video_uri","");
+   if(videoValue.isEmpty())throw new IOException("File video sesi tidak ditemukan.");
+   Uri videoUri=Uri.parse(videoValue);
+   File video=File.createTempFile("kaca-video-",".mp4",activity.getCacheDir());
+   try{
+    long bytes=0;
+    try(InputStream in=activity.getContentResolver().openInputStream(videoUri);OutputStream out=new FileOutputStream(video)){
+     if(in==null)throw new IOException("Video tidak dapat dibaca dari penyimpanan tablet.");
+     byte[] buffer=new byte[65536];int n;
+     while((n=in.read(buffer))!=-1){
+      bytes+=n;
+      if(bytes>150L*1024*1024)throw new IOException("Video melebihi batas Cloud 150 MB.");
+      out.write(buffer,0,n);
+     }
+    }
+    if(video.length()<32)throw new IOException("File video kosong atau tidak valid.");
+    JSONObject uploaded=callFile(prefs,"POST",base+"/upload"+query+"&kind=video",video,"video/mp4");
+    String url=uploaded.optString("url",reserved.optString("url",""));
+    if(url.isEmpty())throw new IOException("Cloud tidak mengembalikan tautan video.");
+    prefs.edit().putString("gallery_url_"+sid,url).apply();
+    return url;
+   }finally{video.delete();}
+  }
   Uri framed=Uri.parse(item.optString("framed_uri",""));
   if(framed.toString().isEmpty())throw new IOException("Hasil frame lokal tidak ditemukan.");
   File preview=File.createTempFile("kaca-preview-",".jpg",activity.getCacheDir());
