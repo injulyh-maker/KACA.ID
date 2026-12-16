@@ -99,7 +99,9 @@ final class AndroidPhotoPrinter {
                 .setResolution(new PrintAttributes.Resolution("kaca300","300 DPI",300,300))
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .build();
-        final int[] pagePoints={pointsW,pointsH};
+        // Page size and printable margins negotiated by the installed Print Service, in PDF points.
+        // The PDF remains full media size; photo content is constrained to the printable rectangle.
+        final int[] pagePoints={pointsW,pointsH,0,0,0,0};
         PrintDocumentAdapter adapter=new PrintDocumentAdapter(){
             @Override public void onLayout(PrintAttributes oldAttributes,PrintAttributes newAttributes,
                                            CancellationSignal cancel,LayoutResultCallback callback,Bundle extras){
@@ -110,7 +112,16 @@ final class AndroidPhotoPrinter {
                 int negotiatedW=negotiated==null?pointsW:Math.round(negotiated.getWidthMils()*72f/1000f);
                 int negotiatedH=negotiated==null?pointsH:Math.round(negotiated.getHeightMils()*72f/1000f);
                 if(negotiatedW<1||negotiatedH<1){callback.onLayoutFailed("Ukuran kertas dari layanan printer tidak valid.");return;}
-                synchronized(pagePoints){pagePoints[0]=negotiatedW;pagePoints[1]=negotiatedH;}
+                PrintAttributes.Margins margins=newAttributes==null?null:newAttributes.getMinMargins();
+                int left=margins==null?0:Math.max(0,Math.round(margins.getLeftMils()*72f/1000f));
+                int top=margins==null?0:Math.max(0,Math.round(margins.getTopMils()*72f/1000f));
+                int right=margins==null?0:Math.max(0,Math.round(margins.getRightMils()*72f/1000f));
+                int bottom=margins==null?0:Math.max(0,Math.round(margins.getBottomMils()*72f/1000f));
+                // Guard against malformed driver margins leaving no printable area.
+                left=Math.min(left,negotiatedW-1);right=Math.min(right,negotiatedW-left-1);
+                top=Math.min(top,negotiatedH-1);bottom=Math.min(bottom,negotiatedH-top-1);
+                synchronized(pagePoints){pagePoints[0]=negotiatedW;pagePoints[1]=negotiatedH;
+                    pagePoints[2]=left;pagePoints[3]=top;pagePoints[4]=right;pagePoints[5]=bottom;}
                 PrintDocumentInfo info=new PrintDocumentInfo.Builder("KACA-ID-"+chosen.id+".pdf")
                         .setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO).setPageCount(1).build();
                 callback.onLayoutFinished(info,true);
@@ -137,19 +148,24 @@ final class AndroidPhotoPrinter {
                         }
                         if(photo==null)throw new IllegalStateException("Tidak dapat mendekode foto.");
                         try{
-                            final int outputW,outputH;
-                            synchronized(pagePoints){outputW=pagePoints[0];outputH=pagePoints[1];}
+                            final int outputW,outputH,marginLeft,marginTop,marginRight,marginBottom;
+                            synchronized(pagePoints){outputW=pagePoints[0];outputH=pagePoints[1];
+                                marginLeft=pagePoints[2];marginTop=pagePoints[3];
+                                marginRight=pagePoints[4];marginBottom=pagePoints[5];}
                             PdfDocument.PageInfo pageInfo=new PdfDocument.PageInfo.Builder(outputW,outputH,1).create();
                             PdfDocument.Page page=doc.startPage(pageInfo);
                             Canvas canvas=page.getCanvas();
                             canvas.drawColor(Color.WHITE);
-                            float scale=crop?Math.max(outputW/(float)photo.getWidth(),outputH/(float)photo.getHeight()):
-                                               Math.min(outputW/(float)photo.getWidth(),outputH/(float)photo.getHeight());
+                            float printableLeft=marginLeft,printableTop=marginTop;
+                            float printableW=Math.max(1,outputW-marginLeft-marginRight);
+                            float printableH=Math.max(1,outputH-marginTop-marginBottom);
+                            float scale=crop?Math.max(printableW/(float)photo.getWidth(),printableH/(float)photo.getHeight()):
+                                               Math.min(printableW/(float)photo.getWidth(),printableH/(float)photo.getHeight());
                             float dw=photo.getWidth()*scale,dh=photo.getHeight()*scale;
-                            float left=(outputW-dw)/2f,top=(outputH-dh)/2f;
+                            float left=printableLeft+(printableW-dw)/2f,top=printableTop+(printableH-dh)/2f;
                             Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
                             if(crop){
-                                canvas.save();canvas.clipRect(0,0,outputW,outputH);
+                                canvas.save();canvas.clipRect(printableLeft,printableTop,printableLeft+printableW,printableTop+printableH);
                                 canvas.drawBitmap(photo,null,new RectF(left,top,left+dw,top+dh),paint);
                                 canvas.restore();
                             }else canvas.drawBitmap(photo,null,new RectF(left,top,left+dw,top+dh),paint);
