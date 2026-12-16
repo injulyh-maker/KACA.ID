@@ -68,10 +68,24 @@ jobs:
       - name: Build APK for device testing
         working-directory: android-tablet
         run: gradle --no-daemon :app:assembleDebug
+      - name: Resolve APK version for artifact naming
+        id: apk_version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+          gradle = Path('android-tablet/app/build.gradle').read_text()
+          code = re.search(r'versionCode\\s+(\\d+)', gradle)
+          name = re.search(r"versionName\\s+['\\"]([^'\\"]+)['\\"]", gradle)
+          assert code and name, 'Unable to resolve Android versionCode/versionName'
+          print(f'version_code={code.group(1)}')
+          print(f'version_name={name.group(1)}')
+          print(f'artifact_name=KACA-ID-Android-Tablet-{name.group(1)}-APK')
+          PY
       - name: Upload APK (TEST ONLY)
         uses: actions/upload-artifact@v4
         with:
-          name: KACA-ID-Android-Tablet-0.9.93-beta-APK
+          name: ${{ steps.apk_version.outputs.artifact_name }}
           path: android-tablet/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
