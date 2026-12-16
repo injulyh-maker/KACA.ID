@@ -476,6 +476,89 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void recordVideo(String eventName){if(eventName==null||eventName.length()>120){notice("Nama event tidak valid.");return;}prefs.edit().putString("capture_event_name",eventName.trim()).apply();runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
         @JavascriptInterface public void showGalleryLinks(){runOnUiThread(()->TabletActivity.this.showGalleryLinks());}
+        @JavascriptInterface public String listFrames(){
+            try{
+                JSONArray saved=new JSONArray(prefs.getString("frame_library","[]"));
+                JSONArray visible=new JSONArray();
+                for(int i=0;i<saved.length();i++){
+                    JSONObject item=saved.optJSONObject(i);if(item==null)continue;
+                    File file=new File(item.optString("file",""));
+                    if(!file.isFile())continue;
+                    visible.put(new JSONObject().put("id",item.optString("id")).put("name",item.optString("name","Frame")).put("active",item.optString("id").equals(prefs.getString("active_frame_id",""))));
+                }
+                if(visible.length()==0&&!prefs.getString("frame_uri","").isEmpty()){
+                    visible.put(new JSONObject().put("id","legacy").put("name","Frame aktif sebelumnya").put("active",true));
+                }
+                return new JSONObject().put("frames",visible).put("activeFrameId",prefs.getString("active_frame_id",visible.length()>0&&"legacy".equals(visible.optJSONObject(0).optString("id"))?"legacy":"")).toString();
+            }catch(Exception e){return "{\"frames\":[],\"activeFrameId\":\"\"}";}
+        }
+        @JavascriptInterface public void saveFrame(String dataUrl,String name){
+            worker.execute(()->{
+                try{
+                    if(dataUrl==null||!dataUrl.startsWith("data:image/png;base64,")||dataUrl.length()>8500000)throw new Exception("PNG harus di bawah 6 MB");
+                    byte[] bytes=Base64.decode(dataUrl.substring("data:image/png;base64,".length()),Base64.DEFAULT);
+                    if(bytes.length>6*1024*1024||bytes.length<24||bytes[0]!=(byte)0x89||bytes[1]!=0x50||bytes[2]!=0x4e||bytes[3]!=0x47)throw new Exception("File harus PNG yang valid");
+                    File dir=new File(getFilesDir(),"frame-library");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Folder frame tidak dapat dibuat");
+                    String id=UUID.randomUUID().toString().replace("-","");
+                    File target=new File(dir,id+".png"),temp=new File(dir,id+".tmp");
+                    try(FileOutputStream output=new FileOutputStream(temp)){output.write(bytes);output.getFD().sync();}
+                    if(!temp.renameTo(target)){temp.delete();throw new IOException("Frame tidak dapat disimpan");}
+                    JSONArray frames=new JSONArray(prefs.getString("frame_library","[]"));
+                    String safeName=name==null?"":name.trim();if(safeName.isEmpty())safeName="Frame "+(frames.length()+1);if(safeName.length()>60)safeName=safeName.substring(0,60);
+                    frames.put(new JSONObject().put("id",id).put("name",safeName).put("file",target.getAbsolutePath()));
+                    frameUri=Uri.fromFile(target);
+                    prefs.edit().putString("frame_library",frames.toString()).putString("active_frame_id",id).putString("frame_uri",frameUri.toString()).apply();
+                    js("window.kacaAndroid?.frameLibraryChanged()");
+                    notice("Frame "+safeName+" tersimpan dan aktif.");
+                }catch(Exception e){notice("Gagal menyimpan frame: "+e.getMessage());}
+            });
+        }
+        @JavascriptInterface public void selectFrame(String id){
+            worker.execute(()->{
+                try{
+                    if("legacy".equals(id)){String saved=prefs.getString("frame_uri","");if(saved.isEmpty())throw new Exception("Frame lama tidak ditemukan");frameUri=Uri.parse(saved);prefs.edit().putString("active_frame_id","legacy").apply();}
+                    else{
+                        JSONArray frames=new JSONArray(prefs.getString("frame_library","[]"));JSONObject found=null;
+                        for(int i=0;i<frames.length();i++){JSONObject item=frames.optJSONObject(i);if(item!=null&&id.equals(item.optString("id"))){found=item;break;}}
+                        if(found==null)throw new Exception("Frame tidak ditemukan");
+                        File root=new File(getFilesDir(),"frame-library").getCanonicalFile();File file=new File(found.optString("file","")).getCanonicalFile();
+                        if(!file.getPath().startsWith(root.getPath()+File.separator)||!file.isFile())throw new Exception("File frame tidak tersedia");
+                        frameUri=Uri.fromFile(file);prefs.edit().putString("active_frame_id",id).putString("frame_uri",frameUri.toString()).apply();
+                    }
+                    js("window.kacaAndroid?.frameLibraryChanged()");notice("Frame aktif berhasil diganti.");
+                }catch(Exception e){notice("Tidak dapat memilih frame: "+e.getMessage());}
+            });
+        }
+        @JavascriptInterface public void deleteFrame(String id){
+            worker.execute(()->{
+                try{
+                    JSONArray frames=new JSONArray(prefs.getString("frame_library","[]")),kept=new JSONArray();String active=prefs.getString("active_frame_id","");
+                    if("legacy".equals(id)){
+                        String saved=prefs.getString("frame_uri","");if(saved.startsWith("file:")){try{File old=new File(Uri.parse(saved).getPath());if(old.getCanonicalPath().startsWith(getFilesDir().getCanonicalPath()+File.separator))old.delete();}catch(Exception ignored){}}
+                        frameUri=null;prefs.edit().remove("frame_uri").remove("active_frame_id").apply();
+                    }else{
+                        boolean removed=false;
+                        for(int i=0;i<frames.length();i++){
+                            JSONObject item=frames.optJSONObject(i);if(item==null)continue;
+                            if(id.equals(item.optString("id"))){
+                                File root=new File(getFilesDir(),"frame-library").getCanonicalFile();File file=new File(item.optString("file","")).getCanonicalFile();
+                                if(file.getPath().startsWith(root.getPath()+File.separator))file.delete();
+                                removed=true;continue;
+                            }
+                            kept.put(item);
+                        }
+                        if(!removed)throw new Exception("Frame tidak ditemukan");
+                        SharedPreferences.Editor editor=prefs.edit().putString("frame_library",kept.toString());
+                        if(id.equals(active)){
+                            frameUri=null;editor.remove("frame_uri").remove("active_frame_id");
+                            for(int i=kept.length()-1;i>=0;i--){JSONObject item=kept.optJSONObject(i);if(item==null)continue;File file=new File(item.optString("file",""));if(file.isFile()){frameUri=Uri.fromFile(file);editor.putString("frame_uri",frameUri.toString()).putString("active_frame_id",item.optString("id"));break;}}
+                        }
+                        editor.apply();
+                    }
+                    js("window.kacaAndroid?.frameLibraryChanged()");notice("Frame dihapus dari pustaka tablet.");
+                }catch(Exception e){notice("Gagal menghapus frame: "+e.getMessage());}
+            });
+        }
         @JavascriptInterface public void setFrame(String dataUrl){
             worker.execute(()->{
                 try{
