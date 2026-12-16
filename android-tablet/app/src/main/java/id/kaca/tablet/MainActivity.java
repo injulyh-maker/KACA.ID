@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
    stage="menyimpan identitas booth";
    prefs.edit().putString("booth_id",activation.getString("booth_id")).putString("booth_key",activation.getString("booth_key")).putString("booth_name",booth).apply();
    runOnUiThread(()->{updateStatus();activationResult(true,"Lisensi aktif. Foto bisa diambil offline.");});
-  }catch(Exception ex){String failedStage=stage;String detail="Aktivasi gagal pada tahap "+failedStage+": "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage());runOnUiThread(()->activationResult(false,detail));}});
+  }catch(Exception ex){String failedStage=stage;StringBuilder cause=new StringBuilder();Throwable current=ex;int depth=0;while(current!=null&&depth++<5){if(cause.length()>0)cause.append(" <- ");cause.append(current.getClass().getSimpleName());if(current.getMessage()!=null&&!current.getMessage().isEmpty())cause.append(": ").append(current.getMessage());current=current.getCause();}String detail="Aktivasi gagal pada tahap "+failedStage+" ["+cause+"]";runOnUiThread(()->activationResult(false,detail));}});
  }
  void capture(){try{verifiedLicense();}catch(Exception e){message("Sesi terkunci: "+e.getMessage());updateStatus();return;}
   try{
