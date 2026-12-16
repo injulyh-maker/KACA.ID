@@ -61,6 +61,8 @@ checks = {
     "WebView preview releases camera before CameraX capture": "stopPreview();native.capture(activePhotoSession?.eventName||'')" in ui,
 
     "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
+    "Cloud metadata and media uploads use independent workers": "galleryWorker=Executors.newSingleThreadExecutor()" in main and "worker.execute(this::syncMetadataQueue)" in main and "galleryWorker.execute(this::syncGalleryQueue)" in main,
+    "Gallery queue persistence and mutation are synchronized": "void persistGalleryQueue(){synchronized(galleryQueue)" in main and "synchronized(galleryQueue){galleryQueue.add(new JSONObject(item.toString()))" in main and "synchronized(galleryQueue){galleryQueue.add(videoJob);}" in tablet,
     "photo metadata preserves selected event": 'prefs.getString("capture_event_name","")' in main and '"event_name"' in main,
     "Cloud sync reports the built APK version": 'getPackageManager().getPackageInfo(getPackageName(),0).versionName' in main,
     "WebView native bridge": 'addJavascriptInterface(new Bridge(),"AndroidBooth")' in tablet,
