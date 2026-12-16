@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
  static final int PICK_FRAME=101, TAKE_PHOTO=102;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  final ExecutorService mediaWorker=Executors.newSingleThreadExecutor();
+ final ExecutorService galleryWorker=Executors.newSingleThreadExecutor();
  android.content.SharedPreferences prefs;
  TextView state; ImageView preview; EditText email, password, code, name;
  Uri pendingCameraUri,frameUri,lastResultUri,pendingLiveVideoUri; Bitmap lastResult;
