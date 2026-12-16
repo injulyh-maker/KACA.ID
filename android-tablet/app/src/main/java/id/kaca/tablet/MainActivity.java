@@ -456,8 +456,16 @@ public class MainActivity extends Activity {
     .setView(content).setPositiveButton("Bagikan",null).setNeutralButton("Salin Link",null).setNegativeButton("Tutup",null).create();
    dialog.setOnShowListener(v->{
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
-     Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,url);
-     startActivity(Intent.createChooser(share,"Bagikan tautan hasil"));
+     try{
+      Uri qrUri=saveGalleryQr(qr);
+      Intent share=new Intent(Intent.ACTION_SEND);
+      share.setType("image/png");
+      share.putExtra(Intent.EXTRA_STREAM,qrUri);
+      share.putExtra(Intent.EXTRA_TEXT,url);
+      share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      share.setClipData(ClipData.newUri(getContentResolver(),"KACA.ID QR hasil",qrUri));
+      startActivity(Intent.createChooser(share,"Bagikan QR dan tautan hasil"));
+     }catch(Exception shareError){message("QR gagal disiapkan untuk dibagikan: "+shareError.getMessage());}
     });
     dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(b->{
      android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
@@ -467,6 +475,25 @@ public class MainActivity extends Activity {
    });
    dialog.show();
   }catch(Exception e){message("QR tidak dapat dibuat: "+e.getMessage());}
+ }
+ private Uri saveGalleryQr(Bitmap qr)throws Exception{
+  ContentValues values=new ContentValues();
+  values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-QR-"+System.currentTimeMillis()+".png");
+  values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
+  values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/QR");
+  values.put(MediaStore.Images.Media.IS_PENDING,1);
+  Uri saved=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+  if(saved==null)throw new IOException("Penyimpanan QR tidak tersedia.");
+  boolean complete=false;
+  try{
+   try(OutputStream out=getContentResolver().openOutputStream(saved,"w")){
+    if(out==null||!qr.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("File QR PNG gagal ditulis.");
+   }
+   ContentValues ready=new ContentValues();ready.put(MediaStore.Images.Media.IS_PENDING,0);
+   getContentResolver().update(saved,ready,null,null);
+   complete=true;
+   return saved;
+  }finally{if(!complete)try{getContentResolver().delete(saved,null,null);}catch(Exception ignored){}}
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
 }
