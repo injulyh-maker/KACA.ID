@@ -40,6 +40,7 @@ ptp = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/UsbPtpCamera.java
 printer = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidPhotoPrinter.java").read_text(encoding="utf-8")
 gallery = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/CloudGalleryUploader.java").read_text(encoding="utf-8")
 ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
+css = (ROOT / "android-tablet/ui/android-ui.css").read_text(encoding="utf-8")
 
 checks = {
     "Android package includes the Windows Neo Blue theme and motion assets": (ROOT / "android-tablet/app/src/main/assets/www/neo-blue.css").is_file() and (ROOT / "android-tablet/app/src/main/assets/www/modern-ui-motion.js").is_file() and 'class="kaca-neo-blue"' in (ROOT / "android-tablet/app/src/main/assets/www/index.html").read_text(encoding="utf-8") and 'operator_gallery.js' not in (ROOT / "android-tablet/app/src/main/assets/www/index.html").read_text(encoding="utf-8"),
