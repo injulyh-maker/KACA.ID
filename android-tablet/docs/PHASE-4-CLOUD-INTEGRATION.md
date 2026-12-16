@@ -56,3 +56,10 @@ A successful Android debug build or source validator is not proof of Cloud parit
 - The bundled WebView Cloud Control screen now exposes a QR/link dialog backed by the native ZXing renderer, plus Android share-sheet and copy-link actions. The UI lists only URLs saved after a successful archive upload.
 - The current app still has no Google Drive OAuth upload path, no Android GIF/Live Photo generation, and no completed VIDEO session upload pipeline.
 - Static checks and a successful Gradle build have not yet been observed for the latest branch head; no physical booth/device end-to-end test has been performed.
+
+### Android VIDEO upload (incremental, 2026-12-16)
+
+- A completed Android system-camera video capture is now converted into a persistent media queue job with its MediaStore content URI and stable session ID.
+- CloudGalleryUploader branches VIDEO jobs to the verified reservation flow with mode VIDEO and raw `kind=video` upload using `video/mp4`; the file is streamed from a temporary file and capped at 150 MiB.
+- The upload runs through the existing background worker. Failed or Web-disabled uploads remain in the persistent queue; successful uploads save the exact Cloud-returned session URL for QR/share.
+- This is the Android system-camera capture path, not an in-app encoder, video editing pipeline, or DSLR video/live-view implementation. The device camera app's actual MP4 output, permissions, upload behavior, and public gallery playback still require physical-device testing.
