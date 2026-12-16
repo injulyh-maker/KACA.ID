@@ -352,6 +352,6 @@ document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=
 let drawerBtn=document.createElement('button');drawerBtn.id='androidDrawerToggle';drawerBtn.textContent='☰ Menu';drawerBtn.onclick=()=>document.body.classList.toggle('android-drawer-open');document.body.appendChild(drawerBtn);
 $('#kacaRecoverMenu')?.addEventListener('click',dashboard);
 $('#fullscreenToggle')?.addEventListener('click',()=>native.toggleFullscreen());
-$('#version').textContent='v0.9.96 Android Cloud queue beta';
+$('#version').textContent='v0.9.97 Android early Cloud preview beta';
 document.body.classList.add('android-tablet-ui');document.body.classList.remove('kaca-booting');saveNativeOptions();dashboard();
 })();
