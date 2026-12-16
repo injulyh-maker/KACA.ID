@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Validate the Android runtime contract against the current native adapter baseline.
+
+This is a contract/source sanity check, not a claim of hardware compatibility.
+"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+contract_path = ROOT / "shared-contracts/android-runtime-v1.json"
+contract = json.loads(contract_path.read_text(encoding="utf-8"))
+
+assert contract["contract"] == "kaca.android.runtime"
+assert contract["version"] == 1
+assert contract["principles"]["hardwareCapabilitiesMustBeReported"] is True
+assert contract["principles"]["unsupportedFeaturesMustFailExplicitly"] is True
+assert contract["principles"]["neverClaimPrintCompletedBeforeDriverAcknowledgement"] is True
+
+session = contract["session"]
+assert {"session_id", "booth_id", "created_at", "status", "photo_slots"} <= set(session["required"])
+assert len(session["statuses"]) == len(set(session["statuses"]))
+
+media = contract["media"]
+assert {"media_id", "session_id", "kind", "mime_type", "uri", "created_at"} <= set(media["required"])
+assert set(media["kinds"]) == {"original", "framed", "text_render", "gif", "live_video"}
+
+printing = contract["printJob"]
+assert printing["acknowledgementRequiredForCompleted"] is True
+assert printing["primaryAndSecondaryAreIndependentJobs"] is True
+assert "completed" in printing["statuses"] and "failed" in printing["statuses"]
+
+sync = contract["sync"]
+assert sync["idempotencyKey"] == "operation_id"
+assert sync["deletePendingOnlyAfterServerAcknowledgement"] is True
+
+# Ensure that the currently advertised native capabilities have concrete source anchors.
+main = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/MainActivity.java").read_text(encoding="utf-8")
+tablet = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/TabletActivity.java").read_text(encoding="utf-8")
+ptp = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/UsbPtpCamera.java").read_text(encoding="utf-8")
+printer = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidPhotoPrinter.java").read_text(encoding="utf-8")
+ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
+
+checks = {
+    "device-bound offline license": "verifiedLicense()" in main and "Ed25519" in main,
+    "Android camera capture intent": "MediaStore.ACTION_IMAGE_CAPTURE" in main,
+    "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
+    "WebView native bridge": 'addJavascriptInterface(new Bridge(),"AndroidBooth")' in tablet,
+    "USB PTP capture protocol": "INITIATE_CAPTURE=0x100E" in ptp and "GET_OBJECT=0x1009" in ptp,
+    "Android Print Framework": "PrintManager" in printer and "PrintDocumentAdapter" in printer,
+    "Android operator UI": "function generalSettings()" in ui and "function devices()" in ui,
+}
+failed = [name for name, ok in checks.items() if not ok]
+if failed:
+    raise SystemExit("Missing Android baseline implementation anchors: " + ", ".join(failed))
+
+# Keep all platform-specific capabilities explicitly enumerable, even if not yet supported.
+for group, capabilities in contract["capabilityGroups"].items():
+    assert capabilities, f"Empty capability group: {group}"
+    assert len(capabilities) == len(set(capabilities)), f"Duplicate capability: {group}"
+
+print(f"Android runtime contract v{contract['version']} validated.")
+print(f"{len(checks)} native baseline anchors verified.")
+print("Reminder: source checks do not replace physical camera/printer certification.")
