@@ -79,9 +79,12 @@ final class CloudGalleryUploader {
     if(!liveUri.isEmpty()){
      Uri live=Uri.parse(liveUri);
      String path=live.getLastPathSegment()==null?"":live.getLastPathSegment().toLowerCase(Locale.ROOT);
-     if(path.endsWith(".webm"))addOptionalAsset(activity.getContentResolver(),zip,live,
+     String liveMime=item.optString("live_video_mime_type","");
+     // MediaStore content:// URIs end in a numeric row ID, not a filename.
+     // Prefer the producer's explicit MIME and keep extension fallback for legacy files.
+     if("video/webm".equals(liveMime)||path.endsWith(".webm"))addOptionalAsset(activity.getContentResolver(),zip,live,
        "Live_Photos/Live_Photo_Frame.webm","video/webm");
-     else if(path.endsWith(".mp4"))addOptionalAsset(activity.getContentResolver(),zip,live,
+     else if("video/mp4".equals(liveMime)||path.endsWith(".mp4"))addOptionalAsset(activity.getContentResolver(),zip,live,
        "Live_Photos/Live_Photo_Frame.mp4","video/mp4");
      else throw new IOException("Live Photo harus berupa MP4 atau WebM.");
     }
