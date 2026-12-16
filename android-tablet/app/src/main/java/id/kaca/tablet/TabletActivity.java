@@ -202,8 +202,28 @@ public final class TabletActivity extends MainActivity {
             return;
         }
         if(requestCode==VIDEO_CAPTURE_REQUEST){
-            if(resultCode==Activity.RESULT_OK)notice("Video tersimpan di Movies/KACA-ID.");
-            else notice("Perekaman video dibatalkan.");
+            if(resultCode==Activity.RESULT_OK&&lastVideoUri!=null){
+                try{
+                    JSONObject videoJob=new JSONObject()
+                        .put("id",UUID.randomUUID().toString())
+                        .put("finished_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date()))
+                        .put("event_name","")
+                        .put("mode","VIDEO")
+                        .put("video_uri",lastVideoUri.toString())
+                        .put("mime_type","video/mp4");
+                    galleryQueue.add(videoJob);
+                    persistGalleryQueue();
+                    updateStatus();
+                    notice("Video tersimpan di Movies/KACA-ID. Upload Cloud berjalan di antrean latar belakang jika penyimpanan Web diaktifkan.");
+                    sync();
+                }catch(Exception e){notice("Video tersimpan lokal, tetapi antrean Cloud gagal dibuat: "+e.getMessage());}
+            }else{
+                if(lastVideoUri!=null){
+                    try{getContentResolver().delete(lastVideoUri,null,null);}catch(Exception ignored){}
+                    lastVideoUri=null;
+                }
+                notice("Perekaman video dibatalkan.");
+            }
             return;
         }
         super.onActivityResult(requestCode,resultCode,data);
