@@ -32,3 +32,11 @@ This branch establishes Phase 1 governance and machine-checkable parity tracking
 
 ## Build
 GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK artifacts are for private testing only. A release build requires a protected signing keystore and a separate release workflow.
+
+
+### Multi-slot output composition (incremental)
+- Completed slot captures now retain their Android MediaStore result URI in the recoverable session record.
+- Operators can generate a high-resolution local collage from at least two completed slots using 2-column grid, 3-column grid, vertical strip, or horizontal strip layouts.
+- Native composition reads the original saved result files (not the small review thumbnails), writes a new JPEG to Pictures/KACA-ID/Results, and records a PHOTO_COMPOSITE metadata queue entry.
+- The collage becomes the current printable/shareable result for the Android print/share actions.
+- Limitations: layouts are generic collage presets, not the Windows drag-and-drop frame-slot editor; per-slot crop/position controls, custom canvas ratios, and event/cloud media synchronization are still outstanding. Existing individual slot outputs remain saved separately.
