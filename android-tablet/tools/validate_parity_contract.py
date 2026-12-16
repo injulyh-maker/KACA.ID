@@ -54,6 +54,9 @@ checks = {
     "unfinished session recovery": "photoSessionKey" in ui and "resumeAndroidSession" in ui and "persistPhotoSession()" in ui,
     "session thumbnail persistence": "makeSessionThumbnail(lastPhoto)" in ui,
     "local event management": "function events()" in ui and "data-event-delete" in ui and "settings.activeEventId" in ui,
+    "photo filter UI": "function filters()" in ui and "photoFilter" in ui,
+    "native photo filter processing": "applyPhotoFilter(photo" in main and "photo_filter" in main,
+    "validated native filter setting": "photoFilter" in tablet and "photo_filter" in tablet,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
