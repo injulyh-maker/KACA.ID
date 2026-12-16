@@ -279,7 +279,8 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
  }
  void scheduleSessionGif(String id,JSONArray originals){
-  if(id==null||id.isEmpty()||originals==null||originals.length()<2)return;
+  if(id==null||id.isEmpty())return;
+  if(originals==null||originals.length()<2||originals.length()>12){updateGifQueueItem(id,"","failed");return;}
   JSONArray stableSources=originals; // Immutable for the lifetime of this queued media task.
   mediaWorker.execute(()->{
    File folder=new File(getFilesDir(),"gallery-media");
@@ -313,8 +314,11 @@ public class MainActivity extends Activity {
   for(JSONObject item:queue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
   for(JSONObject item:galleryQueue)if("pending".equals(item.optString("gif_status","")))pending.add(item);
   for(JSONObject item:pending){
-   try{scheduleSessionGif(item.optString("id"),new JSONArray(item.optString("original_uris","[]")));}
-   catch(Exception e){updateGifQueueItem(item.optString("id"),"","failed");}
+   try{
+    JSONArray sources=new JSONArray(item.optString("original_uris","[]"));
+    if(sources.length()<2||sources.length()>12)updateGifQueueItem(item.optString("id"),"","failed");
+    else scheduleSessionGif(item.optString("id"),sources);
+   }catch(Exception e){updateGifQueueItem(item.optString("id"),"","failed");}
   }
  }
  // Stable operation IDs make retries safe; never discard a local session on an ambiguous/partial acknowledgement.
