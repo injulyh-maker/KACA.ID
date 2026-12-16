@@ -114,6 +114,16 @@ public class MainActivity extends Activity {
   if(requestCode==PICK_FRAME&&resultCode==RESULT_OK&&data!=null){frameUri=data.getData();try{getContentResolver().takePersistableUriPermission(frameUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);prefs.edit().putString("frame_uri",frameUri.toString()).apply();message("Frame PNG disimpan sebagai pilihan sesi berikutnya.");}catch(Exception e){message("Frame tidak dapat dibaca: "+e.getMessage());}return;}
   if(requestCode==TAKE_PHOTO&&resultCode==RESULT_OK&&pendingCameraUri!=null){final Uri source=pendingCameraUri;worker.execute(()->combine(source));}
  }
+ void drawCustomerText(Canvas canvas,int width,int height){
+  String value=prefs.getString("photo_text","").trim();if(value.isEmpty())return;
+  Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);paint.setTextAlign(Paint.Align.CENTER);
+  float scale=Math.max(0.35f,Math.min(2.5f,prefs.getInt("photo_text_size",48)/48f));
+  paint.setTextSize(Math.max(18f,width*0.045f)*scale);paint.setColor(Color.parseColor(prefs.getString("photo_text_color","#FFFFFF")));
+  paint.setShadowLayer(Math.max(2f,width*0.004f),0,Math.max(1f,width*0.002f),Color.BLACK);
+  String[] lines=value.split("\\n",3);float lineHeight=paint.getTextSize()*1.18f;
+  float y=height-Math.max(24f,height*0.055f)-(lines.length-1)*lineHeight;
+  for(String line:lines){String trimmed=line.trim();if(!trimmed.isEmpty()){String shown=trimmed;while(paint.measureText(shown)>width*0.88f&&shown.length()>3)shown=shown.substring(0,shown.length()-2)+"…";canvas.drawText(shown,width/2f,y,paint);}y+=lineHeight;}
+ }
  Bitmap applyPhotoFilter(Bitmap source,String filter){
   if(source==null||filter==null||"none".equals(filter))return source;
   ColorMatrix matrix=new ColorMatrix();
@@ -141,6 +151,7 @@ public class MainActivity extends Activity {
    int width=photo.getWidth(),height=photo.getHeight();Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
    canvas.drawBitmap(photo,0,0,null);
    if(frameUri!=null){try(InputStream f=getContentResolver().openInputStream(frameUri)){Bitmap frame=BitmapFactory.decodeStream(f);if(frame!=null){canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));frame.recycle();}}}
+   drawCustomerText(canvas,width,height);
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RESULT-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
    Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
    try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("JPEG gagal disimpan");}
