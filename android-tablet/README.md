@@ -109,3 +109,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Android operator footer now reads the installed package version through the native bridge instead of displaying a stale hard-coded version string.
 - Added a CI source-contract check to prevent the Android footer version from drifting away from the installed APK version.
 - This is a parity-foundation correction only; it does not claim Windows feature parity or physical camera/printer certification.
+
+
+## v0.9.103 beta — Windows theme asset parity
+
+- Android packaging now includes the shared Windows Neo Blue theme stylesheet and UI motion script.
+- The Android WebView body now enables the same Neo Blue theme class used by the Windows frontend.
+- The Windows operator gallery script is excluded from Android HTML because it requires the Windows-only localhost backend and `window.kaca`; Android keeps its native Cloud gallery entry points.
+- CI verifies the theme and motion assets are present and that the incompatible Windows gallery script is not referenced.
