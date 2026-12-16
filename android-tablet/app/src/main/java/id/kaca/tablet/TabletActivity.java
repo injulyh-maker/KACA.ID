@@ -95,6 +95,12 @@ public final class TabletActivity extends MainActivity {
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
         web=new WebView(this);
+        // Keep the Android system scrollbar visible and use the WebView document as
+        // the single vertical scroll surface for every menu, not only dashboard/settings.
+        web.setVerticalScrollBarEnabled(true);
+        web.setVerticalScrollbarOverlay(false);
+        web.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        web.setScrollbarFadingEnabled(false);
         WebSettings cfg=web.getSettings();
         cfg.setJavaScriptEnabled(true);
         cfg.setDomStorageEnabled(true);
