@@ -51,6 +51,8 @@ checks = {
     "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
     "arbitrary slot retake": "data-retake-slot" in ui and "activePhotoSession.currentSlot=Number(btn.dataset.retakeSlot)" in ui,
     "configurable session slot count": "id=\"photoSlots\"" in ui and "settings.photoSlots" in ui,
+    "unfinished session recovery": "photoSessionKey" in ui and "resumeAndroidSession" in ui and "persistPhotoSession()" in ui,
+    "session thumbnail persistence": "makeSessionThumbnail(lastPhoto)" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
