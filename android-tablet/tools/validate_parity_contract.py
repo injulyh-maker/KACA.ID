@@ -55,7 +55,7 @@ checks = {
     "Native config accepts bounded photo text and camera settings": "raw.length()>600" in tablet and 'cameraFacing:settings.cameraFacing||"user"' in ui,
     "Live Photo camera screen is registered": 'android:name=".AndroidLivePhotoActivity"' in (ROOT / "android-tablet/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8"),
     "Live Photo availability is surfaced to session UI": "livePhotoAvailable=pendingLiveVideoUri!=null" in tablet and "onPhotoReady:async(base64,originalUri,mediaUri,livePhotoAvailable)" in ui and "slot.livePhotoAvailable=!!livePhotoAvailable" in ui,
-    "Live Photo capture integrated with licensed Android flow": "LIVE_PHOTO_REQUEST" in tablet and "new Intent(this,AndroidLivePhotoActivity.class)" in tablet and "pendingLiveVideoUri=Uri.parse(live)" in tablet,
+    "Live Photo capture integrated with licensed Android flow": "LIVE_PHOTO_REQUEST" in tablet and "new Intent(this,AndroidLivePhotoActivity.class)" in tablet and "pendingLiveVideoUri=(live==null||live.isEmpty())?null:Uri.parse(live)" in tablet,
     "Live Photo MP4 is paired with photo session metadata": "pendingLiveVideoUri.toString()" in main and '"live_video_uri"' in main and '"live_video_mime_type","video/mp4"' in main,
     "Cloud archive detects MediaStore Live Photo by explicit MIME": 'item.optString("live_video_mime_type","")' in gallery and '"video/mp4".equals(liveMime)' in gallery,
     "WebView preview releases camera before CameraX capture": "stopPreview();native.capture(activePhotoSession?.eventName||'')" in ui,
