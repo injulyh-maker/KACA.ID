@@ -63,3 +63,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - A slow ZIP or MP4 upload no longer occupies the metadata sync worker or blocks camera/PTP and session processing tasks queued on that worker.
 - Gallery queue snapshots and mutations are synchronized so video arrivals, GIF completion, and upload acknowledgements can safely coexist.
 - GIF generation remains on its own media worker. A session archive still waits for its GIF to finish because the current Cloud archive is one ZIP containing the optional GIF and Live Photo; preview-only upload is a follow-up task.
+
+
+## v0.9.97 beta — early Cloud still preview
+
+- Photo sessions now upload the framed still preview to Cloud Gallery as soon as the media worker processes the session, even while the GIF encoder is still running.
+- The completed ZIP archive continues to wait for GIF completion so the archive remains complete; its preview is not uploaded a second time.
+- The reservation and preview-upload state are persisted in the local gallery queue so an archive retry can reuse the same reservation and skip duplicate preview transfer.
+- Standalone VIDEO uploads remain on the media worker; metadata sync remains independent.
