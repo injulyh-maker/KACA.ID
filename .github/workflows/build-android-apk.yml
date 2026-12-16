@@ -75,8 +75,8 @@ jobs:
           import re
           from pathlib import Path
           gradle = Path('android-tablet/app/build.gradle').read_text()
-          code = re.search(r'versionCode\\s+(\\d+)', gradle)
-          name = re.search(r"versionName\\s+['\\"]([^'\\"]+)['\\"]", gradle)
+          code = re.search(r'versionCode\s+(\d+)', gradle)
+          name = re.search(r"versionName\s+'([^']+)'", gradle)
           assert code and name, 'Unable to resolve Android versionCode/versionName'
           print(f'version_code={code.group(1)}')
           print(f'version_name={name.group(1)}')
