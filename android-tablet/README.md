@@ -55,3 +55,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - USB/PTP DSLR capture and standalone VIDEO mode remain separate flows. This beta does not yet certify front/back camera selection, camera compatibility, clip timing, memory behaviour, or Cloud playback on physical devices.
 - Audio is intentionally disabled for this first Live Photo pass; microphone capture and video/audio sync are not claimed.
 - A successful CI build verifies compilation and source contracts only. Test on each target tablet/camera before customer rollout.
+
+
+## v0.9.96 beta — independent Cloud metadata and media queues
+
+- Cloud session metadata sync now runs on the primary worker while Web Gallery preview/archive and video uploads run on a dedicated media worker.
+- A slow ZIP or MP4 upload no longer occupies the metadata sync worker or blocks camera/PTP and session processing tasks queued on that worker.
+- Gallery queue snapshots and mutations are synchronized so video arrivals, GIF completion, and upload acknowledgements can safely coexist.
+- GIF generation remains on its own media worker. A session archive still waits for its GIF to finish because the current Cloud archive is one ZIP containing the optional GIF and Live Photo; preview-only upload is a follow-up task.
