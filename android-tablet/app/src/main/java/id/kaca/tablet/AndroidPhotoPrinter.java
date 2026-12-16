@@ -128,6 +128,15 @@ final class AndroidPhotoPrinter {
             }
             @Override public void onWrite(android.print.PageRange[] pages,ParcelFileDescriptor destination,
                                           CancellationSignal cancel,WriteResultCallback callback){
+                // This document contains exactly one page (index 0). Respect the
+                // framework's requested ranges instead of writing an unrequested page.
+                boolean includeOnlyPage=false;
+                if(pages!=null)for(android.print.PageRange requested:pages){
+                    if(requested!=null&&requested.getStart()<=0&&requested.getEnd()>=0){
+                        includeOnlyPage=true;break;
+                    }
+                }
+                if(!includeOnlyPage){callback.onWriteFinished(new android.print.PageRange[0]);return;}
                 new Thread(()->{
                     PdfDocument doc=new PdfDocument();
                     try{
