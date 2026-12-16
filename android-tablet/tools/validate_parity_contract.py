@@ -38,6 +38,7 @@ main = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/MainActivity.jav
 tablet = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/TabletActivity.java").read_text(encoding="utf-8")
 ptp = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/UsbPtpCamera.java").read_text(encoding="utf-8")
 printer = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidPhotoPrinter.java").read_text(encoding="utf-8")
+gallery = (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/CloudGalleryUploader.java").read_text(encoding="utf-8")
 ui = (ROOT / "android-tablet/ui/android-ui.js").read_text(encoding="utf-8")
 
 checks = {
@@ -47,6 +48,11 @@ checks = {
     "WebView native bridge": 'addJavascriptInterface(new Bridge(),"AndroidBooth")' in tablet,
     "USB PTP capture protocol": "INITIATE_CAPTURE=0x100E" in ptp and "GET_OBJECT=0x1009" in ptp,
     "Android Print Framework": "PrintManager" in printer and "PrintDocumentAdapter" in printer,
+    "Cloud Gallery booth authentication": '"X-Booth-Id"' in gallery and '"X-Booth-Key"' in gallery,
+    "Cloud Gallery opt-in storage": '"/api/agent/gallery/preferences"' in gallery and '"web".equals(storage)' in gallery,
+    "Cloud Gallery reserve and raw upload": '"/reserve"' in gallery and '"/upload"' in gallery and '"image/jpeg"' in gallery and '"application/zip"' in gallery,
+    "Cloud archive contains original and framed media": '"Photos/Foto_' in gallery and '"Final_Results/Hasil_Frame.jpg"' in gallery,
+    "Cloud upload streams archive from disk": "callFile(SharedPreferences prefs" in gallery and "copy(in,out)" in gallery,
     "Android operator UI": "function generalSettings()" in ui and "function devices()" in ui,
     "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
     "arbitrary slot retake": "data-retake-slot" in ui and "activePhotoSession.currentSlot=Number(btn.dataset.retakeSlot)" in ui,
