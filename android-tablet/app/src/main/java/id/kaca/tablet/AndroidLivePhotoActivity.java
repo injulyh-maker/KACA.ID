@@ -132,8 +132,13 @@ public final class AndroidLivePhotoActivity extends ComponentActivity {
                 if (!(event instanceof VideoRecordEvent.Finalize)) return;
                 VideoRecordEvent.Finalize result = (VideoRecordEvent.Finalize) event;
                 recording = null;
-                if (result.hasError()) { fail("Video Live Photo gagal: " + safeMessage(result.getCause())); return; }
-                videoUri = result.getOutputResults().getOutputUri();
+                Uri finalizedUri = result.getOutputResults().getOutputUri();
+                if (failed || result.hasError()) {
+                    if (finalizedUri != null) getContentResolver().delete(finalizedUri, null, null);
+                    if (!failed) fail("Video Live Photo gagal: " + safeMessage(result.getCause()));
+                    return;
+                }
+                videoUri = finalizedUri;
                 if (videoUri == null || videoUri.toString().isEmpty()) { fail("Kamera tidak mengembalikan file video Live Photo."); return; }
                 videoDone = true;
                 publishVideo();
