@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
   float scale=Math.max(0.35f,Math.min(2.5f,prefs.getInt("photo_text_size",48)/48f));
   paint.setTextSize(Math.max(18f,width*0.045f)*scale);paint.setColor(Color.parseColor(prefs.getString("photo_text_color","#FFFFFF")));
   paint.setShadowLayer(Math.max(2f,width*0.004f),0,Math.max(1f,width*0.002f),Color.BLACK);
-  String[] lines=value.split("\\n",3);float lineHeight=paint.getTextSize()*1.18f;
+  String[] lines=value.split("\n",3);float lineHeight=paint.getTextSize()*1.18f;
   float y=height-Math.max(24f,height*0.055f)-(lines.length-1)*lineHeight;
   for(String line:lines){String trimmed=line.trim();if(!trimmed.isEmpty()){String shown=trimmed;while(paint.measureText(shown)>width*0.88f&&shown.length()>3)shown=shown.substring(0,shown.length()-2)+"…";canvas.drawText(shown,width/2f,y,paint);}y+=lineHeight;}
  }
@@ -388,13 +388,13 @@ public class MainActivity extends Activity {
   for(JSONObject item:snapshot){
    String id=item.optString("id","");
    if("pending".equals(item.optString("gif_status",""))){
-    mediaNotice.append("GIF sesi ").append(id).append(" masih diproses; arsip menunggu GIF selesai.\\n");
+    mediaNotice.append("GIF sesi ").append(id).append(" masih diproses; arsip menunggu GIF selesai.\n");
     continue;
    }
    try{
     String galleryUrl=CloudGalleryUploader.upload(this,item,prefs);
     if(galleryUrl!=null){
-     mediaNotice.append(galleryUrl).append("\\n");
+     mediaNotice.append(galleryUrl).append("\n");
      synchronized(galleryQueue){
       java.util.Iterator<JSONObject> it=galleryQueue.iterator();
       while(it.hasNext())if(id.equals(it.next().optString("id",""))){it.remove();break;}
@@ -402,12 +402,12 @@ public class MainActivity extends Activity {
      persistGalleryQueue();
     }
    }catch(Exception mediaError){
-    mediaNotice.append("Upload media ").append(id).append(" tertunda: ").append(mediaError.getMessage()).append("\\n");
+    mediaNotice.append("Upload media ").append(id).append(" tertunda: ").append(mediaError.getMessage()).append("\n");
    }
   }
   persistGalleryQueue();
   final int remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
-  runOnUiThread(()->{updateStatus();message("Antrean metadata lokal: "+remaining+", media Web: "+pendingMedia+".\\n"+(galleryMessage.isEmpty()?"Tidak ada tautan media baru; antrean media tetap tersimpan bila Cloud belum siap.":galleryMessage));});
+  runOnUiThread(()->{updateStatus();message("Antrean metadata lokal: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan media baru; antrean media tetap tersimpan bila Cloud belum siap.":galleryMessage));});
  }
  void showGalleryLinks(){
   TreeMap<String,String> links=new TreeMap<>(Collections.reverseOrder());
