@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
    }
    persistGalleryQueue();
    final int synced=acknowledged.size(),remaining=queue.size(),pendingMedia=galleryQueue.size();final String galleryMessage=mediaNotice.toString();
-   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean metadata: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan baru; media Web menunggu pilihan penyimpanan Web atau koneksi Cloud.":galleryMessage));});
+   runOnUiThread(()->{updateStatus();message("Cloud mengonfirmasi "+synced+" metadata sesi. Sisa antrean lokal metadata: "+remaining+", media Web: "+pendingMedia+".\n"+(galleryMessage.isEmpty()?"Tidak ada tautan baru; media Web menunggu pilihan penyimpanan Web atau koneksi Cloud.":galleryMessage));});
   }catch(Exception e){message("Sinkronisasi gagal; data lokal tetap aman dan akan dicoba lagi: "+e.getMessage());}});
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
