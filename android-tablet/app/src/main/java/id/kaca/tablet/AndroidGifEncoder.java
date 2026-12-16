@@ -123,7 +123,7 @@ final class AndroidGifEncoder {
     }
 
     private static void writeFrame(BufferedOutputStream out, Bitmap bitmap, int width, int height) throws IOException {
-        out.write(new byte[]{0x21,(byte)0xF9,0x04,0x04,0x05,0x00,0x00,0x00}); // disposal=1, 500ms
+        out.write(new byte[]{0x21,(byte)0xF9,0x04,0x04,0x32,0x00,0x00,0x00}); // disposal=1, 500ms
         out.write(0x2C);
         writeShort(out, 0); writeShort(out, 0);
         writeShort(out, width); writeShort(out, height);
