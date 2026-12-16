@@ -234,54 +234,15 @@ body.android-tablet-ui .android-frame-library-actions{display:flex;gap:7px;flex-
 body.android-tablet-ui .android-frame-library-actions .btn{min-width:76px}
 
 
-/* Android 0.9.107: make the operator settings surface a real, visibly scrollable viewport. */
-html body.android-tablet-ui .app{display:flex!important;min-height:0!important;height:100dvh!important;overflow:hidden!important}
-html body.android-tablet-ui .main{position:relative!important;display:block!important;flex:1 1 auto!important;min-width:0!important;min-height:0!important;height:100dvh!important;max-height:100dvh!important;overflow-x:hidden!important;overflow-y:scroll!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;scrollbar-gutter:stable!important}
-html body.android-tablet-ui .main::-webkit-scrollbar{width:9px!important;display:block!important}
-html body.android-tablet-ui .main::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
-html body.android-tablet-ui .main::-webkit-scrollbar-thumb{background:#7888a3!important;border:2px solid #171a22!important;border-radius:9px!important;min-height:36px!important}
-html body.android-tablet-ui .main::-webkit-scrollbar-thumb:active{background:#b7c9e8!important}
-html body.android-tablet-ui #content{display:block!important;min-height:max-content!important;height:auto!important;max-height:none!important;overflow:visible!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important;touch-action:pan-y!important}
-html body.android-tablet-ui #content>.android-settings{display:block!important;min-height:max-content!important;height:auto!important;max-height:none!important;overflow:visible!important}
-html body.android-tablet-ui .android-settings-pane{min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important}
-@media(max-width:900px){html body.android-tablet-ui .main{width:100%!important;max-width:100%!important}}
-
-
-/* Android 0.9.108: one document-level scroll surface for EVERY operator menu.
-   Avoid nested .main scrolling: WebView's own scrollbar is visible and draggable,
-   and long forms in License, Frames, Events, Appearance, Session, etc. all scroll. */
-html,html body.android-tablet-ui{
-  width:100%!important;min-width:0!important;height:auto!important;min-height:100%!important;
-  max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;
-  overscroll-behavior-y:auto!important;touch-action:pan-y!important;
-  -webkit-overflow-scrolling:touch!important;
+/* Android 0.9.109: retain the 0.9.106 dashboard layout.
+   Scroll the active menu content (.main) on every non-dashboard page, with a
+   visible draggable thumb. Do not change dashboard sizing or document layout. */
+html body.android-tablet-ui:not(.dashboard-mode) .main{
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  scrollbar-width:thin!important;scrollbar-color:#8294b1 #171a22!important;
 }
-html body.android-tablet-ui .app{
-  display:flex!important;align-items:stretch!important;width:100%!important;
-  height:auto!important;min-height:100dvh!important;max-height:none!important;
-  overflow:visible!important;
-}
-html body.android-tablet-ui .main{
-  display:block!important;flex:1 1 0!important;width:auto!important;min-width:0!important;
-  height:auto!important;min-height:100dvh!important;max-height:none!important;
-  overflow:visible!important;overflow-y:visible!important;overflow-x:visible!important;
-  touch-action:pan-y!important;padding-bottom:calc(32px + env(safe-area-inset-bottom))!important;
-}
-html body.android-tablet-ui #content{
-  display:block!important;width:100%!important;height:auto!important;min-height:0!important;
-  max-height:none!important;overflow:visible!important;touch-action:pan-y!important;
-  padding-bottom:calc(24px + env(safe-area-inset-bottom))!important;
-}
-html body.android-tablet-ui #content>*,
-html body.android-tablet-ui .android-settings,
-html body.android-tablet-ui .android-settings-pane,
-html body.android-tablet-ui .android-settings-section,
-html body.android-tablet-ui .panel{
-  height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
-}
-html body.android-tablet-ui::-webkit-scrollbar{width:10px!important;display:block!important}
-html body.android-tablet-ui::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
-html body.android-tablet-ui::-webkit-scrollbar-thumb{background:#8294b1!important;border:2px solid #171a22!important;border-radius:10px!important;min-height:42px!important}
-html body.android-tablet-ui::-webkit-scrollbar-thumb:active{background:#c4d3ec!important}
-html body.android-tablet-ui .android-status-error{border-color:#a94442!important;background:#351b1b!important;color:#ffd8d6!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
-html body.android-tablet-ui .android-status-success{border-color:#367b55!important;background:#142a1e!important;color:#d6ffe4!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar{width:10px!important;display:block!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb{background:#8294b1!important;border:2px solid #171a22!important;border-radius:10px!important;min-height:42px!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb:active{background:#c4d3ec!important}
