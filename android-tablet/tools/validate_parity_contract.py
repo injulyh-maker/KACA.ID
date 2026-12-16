@@ -58,6 +58,8 @@ checks = {
     "Live Photo capture integrated with licensed Android flow": "LIVE_PHOTO_REQUEST" in tablet and "new Intent(this,AndroidLivePhotoActivity.class)" in tablet and "pendingLiveVideoUri=(live==null||live.isEmpty())?null:Uri.parse(live)" in tablet,
     "Live Photo MP4 is paired with photo session metadata": "pendingLiveVideoUri.toString()" in main and '"live_video_uri"' in main and '"live_video_mime_type","video/mp4"' in main,
     "Cloud archive detects MediaStore Live Photo by explicit MIME": 'item.optString("live_video_mime_type","")' in gallery and '"video/mp4".equals(liveMime)' in gallery,
+    "Still preview uploads before GIF-complete archive": "CloudGalleryUploader.uploadPreview(this,item,prefs)" in main and "preview_uploaded" in main and "preview_uploaded" in gallery,
+    "Preview upload reservation is reused for archive": 'item.optBoolean("gallery_reserved",false)' in gallery and 'item.optBoolean("preview_uploaded",false)' in gallery,
     "WebView preview releases camera before CameraX capture": "stopPreview();native.capture(activePhotoSession?.eventName||'')" in ui,
 
     "offline metadata queue": "persistQueue()" in main and '"/api/agent/sync"' in main,
