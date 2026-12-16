@@ -69,5 +69,5 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 
 - Photo sessions now upload the framed still preview to Cloud Gallery as soon as the media worker processes the session, even while the GIF encoder is still running.
 - The completed ZIP archive continues to wait for GIF completion so the archive remains complete; its preview is not uploaded a second time.
-- The reservation and preview-upload state are persisted in the local gallery queue so an archive retry can reuse the same reservation and skip duplicate preview transfer.
+- The reservation and preview-upload state are persisted in the local gallery queue so an archive retry can reuse the same reservation and skip duplicate preview transfer. When Cloud returns a URL at preview time, it is stored immediately in the booth gallery-link list before the full archive finishes.
 - Standalone VIDEO uploads remain on the media worker; metadata sync remains independent.
