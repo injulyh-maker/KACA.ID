@@ -79,3 +79,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Photo and collage result screens now expose a direct **QR & Link Web** action. It opens the existing Cloud Gallery link list; a link appears only after Cloud has returned a valid HTTPS gallery URL.
 - The Android print workflow is unchanged: PrintManager still hands the job to the installed Android Print Service, and USB detection is not treated as proof of successful printing.
 - This is an APK beta increment. Physical validation is still required for Cloud link reservation, QR scanning on other phones, printer driver/media sizing, and camera compatibility.
+
+
+## v0.9.99 beta — negotiated printer paper layout
+
+- Android PrintManager now reads the final media size selected by the installed Print Service in the system print dialog and sizes the generated PDF page to that negotiated paper.
+- Photo fitting (Fit/Fill) is calculated against the final page dimensions, reducing incorrect scale/crop when a printer driver substitutes its supported paper size for the requested 2R/4R/strip hint.
+- The app still cannot guarantee borderless output or physical print success; printer margins, supported sizes, color handling and actual paper feed remain controlled by the installed Print Service and must be checked on the target printer.
+- Beta version incremented to 0.9.99. Physical printer certification remains pending.
