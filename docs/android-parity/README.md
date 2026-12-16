@@ -40,3 +40,10 @@ GitHub Actions workflow: `.github/workflows/build-android-apk.yml`. Debug APK ar
 - Native composition reads the original saved result files (not the small review thumbnails), writes a new JPEG to Pictures/KACA-ID/Results, and records a PHOTO_COMPOSITE metadata queue entry.
 - The collage becomes the current printable/shareable result for the Android print/share actions.
 - Limitations: layouts are generic collage presets, not the Windows drag-and-drop frame-slot editor; per-slot crop/position controls, custom canvas ratios, and event/cloud media synchronization are still outstanding. Existing individual slot outputs remain saved separately.
+
+
+### Per-slot crop editor (incremental)
+- Session review now exposes per-slot zoom (100–180%) and horizontal/vertical pan (-50 to +50).
+- Values persist with the recoverable local session record and are sent as normalized slot settings to native composition.
+- Native rendering applies each slot's crop transform while clipping to its cell; source slot photos remain unchanged.
+- These controls adjust crop at composition time; live drag handles, freeform frame placement, per-slot rotation, arbitrary canvas dimensions and custom templates remain outstanding.
