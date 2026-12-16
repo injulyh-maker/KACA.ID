@@ -171,7 +171,17 @@ public class MainActivity extends Activity {
    canvas.clipRect(0,0,width,height);
    canvas.drawBitmap(photo,null,photoRect,new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG));
    canvas.restore();
-   if(frameUri!=null){try(InputStream f=getContentResolver().openInputStream(frameUri)){Bitmap frame=BitmapFactory.decodeStream(f);if(frame!=null){canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));frame.recycle();}}}
+   if(frameUri!=null){
+     BitmapFactory.Options frameBounds=new BitmapFactory.Options();frameBounds.inJustDecodeBounds=true;
+     try(InputStream f=getContentResolver().openInputStream(frameUri)){BitmapFactory.decodeStream(f,null,frameBounds);}
+     if(frameBounds.outWidth<=0||frameBounds.outHeight<=0)throw new IOException("Frame PNG tidak dapat dibaca.");
+     int frameSample=1;while(frameBounds.outWidth/frameSample>2400||frameBounds.outHeight/frameSample>2400)frameSample*=2;
+     BitmapFactory.Options frameOptions=new BitmapFactory.Options();frameOptions.inSampleSize=frameSample;
+     Bitmap frame;try(InputStream f=getContentResolver().openInputStream(frameUri)){frame=BitmapFactory.decodeStream(f,null,frameOptions);}
+     if(frame==null)throw new IOException("Frame PNG gagal didekode.");
+     try{canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG));}
+     finally{frame.recycle();}
+   }
    drawCustomerText(canvas,width,height);
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RESULT-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
    Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
