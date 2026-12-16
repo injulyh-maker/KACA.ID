@@ -62,6 +62,7 @@ checks = {
     "validated photo text options": "photoTextColor" in tablet and "photo_text_color" in tablet,
     "native multi-slot collage": "composePhotoSlots(String raw)" in main and "PHOTO_COMPOSITE" in main,
     "multi-slot composition bridge": "composeSession(String raw)" in tablet,
+    "collage preview and print actions": "onCompositeReady(Uri uri,Bitmap bitmap)" in tablet and "window.kacaAndroid.onCompositeReady" in ui,
     "slot media URI tracking": "slot.mediaUri=mediaUri||''" in ui and "composeAndroidSession" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
