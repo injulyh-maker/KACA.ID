@@ -14,6 +14,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.spec.X509EncodedKeySpec;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
@@ -72,8 +73,10 @@ public class MainActivity extends Activity {
    String offline=prefs.getString("license","");String pem=prefs.getString("public_key","");if(offline.isEmpty()||pem.isEmpty())throw new Exception("Aktivasi diperlukan");
    String[] parts=offline.split("\\.");if(parts.length!=2)throw new Exception("Format lisensi salah");
    byte[] keyBytes=Base64.decode(pem.replace("-----BEGIN PUBLIC KEY-----","").replace("-----END PUBLIC KEY-----","").replaceAll("\\s",""),Base64.DEFAULT);
-   PublicKey pub=KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(keyBytes));
-   Signature verifier=Signature.getInstance("Ed25519");verifier.initVerify(pub);verifier.update(parts[0].getBytes(StandardCharsets.UTF_8));
+   // Explicit BC provider avoids AndroidKeyStore rejecting X509EncodedKeySpec for a public Ed25519 key.
+   Provider ed25519Provider=new BouncyCastleProvider();
+   PublicKey pub=KeyFactory.getInstance("Ed25519",ed25519Provider).generatePublic(new X509EncodedKeySpec(keyBytes));
+   Signature verifier=Signature.getInstance("Ed25519",ed25519Provider);verifier.initVerify(pub);verifier.update(parts[0].getBytes(StandardCharsets.UTF_8));
    if(!verifier.verify(un64(parts[1])))throw new Exception("Tanda tangan lisensi tidak sah");
    JSONObject payload=new JSONObject(new String(un64(parts[0]),StandardCharsets.UTF_8));
    if(!sha256(prefs.getString("device_id","")).equals(payload.optString("device_hash")))throw new Exception("Lisensi bukan untuk perangkat ini");
