@@ -1,0 +1,42 @@
+{
+  "contract": "kaca.android.runtime",
+  "version": 1,
+  "principles": {
+    "platformNeutralBusinessRules": true,
+    "hardwareCapabilitiesMustBeReported": true,
+    "unsupportedFeaturesMustFailExplicitly": true,
+    "stableIdsForRetryAndIdempotency": true,
+    "neverClaimPrintCompletedBeforeDriverAcknowledgement": true
+  },
+  "capabilityGroups": {
+    "camera": ["builtin_camera", "usb_ptp_capture", "vendor_dslr_control", "live_view"],
+    "media": ["original_photo", "framed_photo", "text_overlay", "filters", "gif", "live_video"],
+    "printing": ["android_print_service", "usb_direct", "network_ipp", "bluetooth_vendor", "secondary_printer"],
+    "cloud": ["license", "session_sync", "media_upload", "share_qr", "payments", "voucher", "reports"]
+  },
+  "session": {
+    "required": ["session_id", "booth_id", "created_at", "status", "photo_slots"],
+    "photoSlotRequired": ["slot_id", "position", "status"],
+    "statuses": ["draft", "capturing", "review", "completed", "cancelled"]
+  },
+  "media": {
+    "required": ["media_id", "session_id", "kind", "mime_type", "uri", "created_at"],
+    "kinds": ["original", "framed", "text_render", "gif", "live_video"],
+    "uriPolicy": "content-uri-or-app-private-uri; never assume public filesystem path"
+  },
+  "printJob": {
+    "required": ["job_id", "session_id", "media_id", "printer_id", "copies", "paper", "fit_mode", "status"],
+    "statuses": ["queued", "submitted", "printing", "completed", "failed", "cancelled"],
+    "acknowledgementRequiredForCompleted": true,
+    "primaryAndSecondaryAreIndependentJobs": true
+  },
+  "sync": {
+    "required": ["operation_id", "entity_type", "entity_id", "created_at", "attempt"],
+    "idempotencyKey": "operation_id",
+    "deletePendingOnlyAfterServerAcknowledgement": true
+  },
+  "capabilityReport": {
+    "required": ["platform", "os_version", "app_version", "device_model", "capabilities"],
+    "capabilityValue": ["available", "unavailable", "permission_required", "driver_required", "not_tested"]
+  }
+}

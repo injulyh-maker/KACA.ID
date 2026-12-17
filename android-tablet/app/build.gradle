@@ -2,11 +2,20 @@ plugins { id 'com.android.application' }
 android {
  namespace 'id.kaca.tablet'
  compileSdk 35
- defaultConfig { applicationId 'id.kaca.tablet'; minSdk 33; targetSdk 35; versionCode 93; versionName '0.9.93-beta' }
+ defaultConfig { applicationId 'id.kaca.tablet'; minSdk 33; targetSdk 35; versionCode 115; versionName '0.9.115-beta' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
 // Loads Windows operator HTML/CSS safely into Android WebView.
 dependencies {
     implementation "androidx.webkit:webkit:1.12.1"
+    implementation "androidx.activity:activity:1.9.3"
+    implementation "androidx.camera:camera-core:1.4.2"
+    implementation "androidx.camera:camera-camera2:1.4.2"
+    implementation "androidx.camera:camera-lifecycle:1.4.2"
+    implementation "androidx.camera:camera-video:1.4.2"
+    implementation "androidx.camera:camera-view:1.4.2"
+    implementation "com.google.zxing:core:3.5.3"
+    // Explicit Ed25519 provider; do not route public-key specs through AndroidKeyStore.
+    implementation "org.bouncycastle:bcprov-jdk18on:1.80"
 }

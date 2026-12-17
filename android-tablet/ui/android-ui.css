@@ -198,3 +198,66 @@ body.android-tablet-ui #androidCaptureVideo[hidden]{display:none!important}
 body.android-tablet-ui #capturePreview .preview-start-button,
 body.android-tablet-ui #capturePreview .preview-bottom-controls{z-index:5}
 body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
+
+/* Phase 2: multi-slot operator session review */
+.android-session-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;margin:16px 0}
+.android-session-slot{min-width:0;padding:12px}
+.android-session-thumb{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:10px;background:#111}
+.android-session-empty{height:180px;display:grid;place-items:center;border:1px dashed var(--border,#aaa);border-radius:10px;color:var(--muted,#777)}
+.android-session-slot .android-action-row{margin-top:10px}
+@media(max-width:520px){.android-session-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.android-session-thumb{max-height:190px}.android-session-slot{padding:8px}}
+
+/* Android photo filter selector */
+body.android-tablet-ui .android-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}
+body.android-tablet-ui .android-filter-option{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #454653;border-radius:12px;background:#1b1c22;cursor:pointer}
+body.android-tablet-ui .android-filter-option:has(input:checked){border-color:#d45a48;background:#33201e;box-shadow:0 0 0 1px #d45a4844}
+body.android-tablet-ui .android-filter-option input{width:20px;height:20px;flex:0 0 auto;accent-color:#d45a48}
+body.android-tablet-ui .android-filter-option b,body.android-tablet-ui .android-filter-option small{display:block}
+body.android-tablet-ui .android-filter-option small{margin-top:4px;color:#b7b7c2;line-height:1.4}
+body.android-tablet-ui .android-event-list{display:grid;gap:10px;margin:16px 0}
+body.android-tablet-ui .android-event-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+body.android-tablet-ui .android-event-row h4{margin:0 0 5px}
+
+
+/* Per-slot composition editor */
+.android-slot-edit{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid #39465f;border-radius:10px;background:#111827}
+.android-slot-edit label{display:grid;grid-template-columns:1fr minmax(110px,1.4fr) 42px;align-items:center;gap:8px;font-size:12px;color:#d7e0f2}
+.android-slot-edit input[type=range]{width:100%;min-width:0;accent-color:#79a8ff}
+.android-slot-edit output{text-align:right;font-variant-numeric:tabular-nums;color:#a9c7ff}
+@media(max-width:520px){.android-slot-edit label{grid-template-columns:1fr 1.2fr 38px;font-size:11px}}
+/* Android multi-frame library */
+body.android-tablet-ui .android-frame-library{display:grid;gap:9px;margin:12px 0}
+body.android-tablet-ui .android-frame-library-item{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;padding:12px 14px;border:1px solid #39465f;border-radius:10px;background:#111827;color:#e7edf8}
+body.android-tablet-ui .android-frame-library-item>span:first-child{min-width:0;overflow-wrap:anywhere}
+body.android-tablet-ui .android-frame-library-item small{color:#a9c7ff;font-size:11px;font-weight:700}
+body.android-tablet-ui .android-frame-library-actions{display:flex;gap:7px;flex-wrap:wrap}
+body.android-tablet-ui .android-frame-library-actions .btn{min-width:76px}
+
+
+/* Android 0.9.109: retain the 0.9.106 dashboard layout.
+   Scroll the active menu content (.main) on every non-dashboard page, with a
+   visible draggable thumb. Do not change dashboard sizing or document layout. */
+html body.android-tablet-ui:not(.dashboard-mode) .main{
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  scrollbar-width:thin!important;scrollbar-color:#8294b1 #171a22!important;
+}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar{width:10px!important;display:block!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb{background:#8294b1!important;border:2px solid #171a22!important;border-radius:10px!important;min-height:42px!important}
+html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb:active{background:#c4d3ec!important}
+
+/* Windows-inspired Android photo session gallery and capture workspace */
+html body.android-tablet-ui .capture-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,.8fr);gap:14px;align-items:start}
+html body.android-tablet-ui .capture-preview{aspect-ratio:16/9;min-height:42vh;overflow:hidden;position:relative}
+html body.android-tablet-ui .capture-preview video{width:100%;height:100%;object-fit:cover}
+html body.android-tablet-ui .android-capture-gallery{min-width:0}
+html body.android-tablet-ui .android-shot-progress{height:7px;border-radius:9px;background:#e6eaf1;overflow:hidden;margin:10px 0 14px}
+html body.android-tablet-ui .android-shot-progress span{display:block;height:100%;background:#c9a75e;transition:width .2s ease}
+html body.android-tablet-ui .android-shot-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body.android-tablet-ui .android-shot-thumb{min-width:0;min-height:104px;padding:5px;border:1px solid #cbd4e2;border-radius:10px;background:#f6f8fb;color:#24344e;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+html body.android-tablet-ui .android-shot-thumb.is-current{border:2px solid #c9a75e;background:#fff8e9}
+html body.android-tablet-ui .android-shot-thumb img{width:100%;height:86px;object-fit:cover;border-radius:6px}
+html body.android-tablet-ui .android-shot-thumb>span{height:86px;display:grid;place-items:center;font-size:26px;color:#64748b}
+html body.android-tablet-ui .android-shot-thumb small{text-align:center;font-size:11px}
+@media(max-width:760px){html body.android-tablet-ui .capture-grid{grid-template-columns:1fr}html body.android-tablet-ui .capture-preview{min-height:38vh}}
