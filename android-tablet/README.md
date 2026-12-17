@@ -181,3 +181,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - After each paired photo capture, the session now advances to the next empty slot and opens review only when all configured slots are complete.
 - The native CameraX flow starts the silent Live Photo MP4 recording and still-image capture from the same shutter action. This is already simultaneous in the CameraX activity; the separate Android activity is a platform UI limitation, not two separate user actions. DSLR/PTP remains a separate protocol and Live Photo is not claimed there.
 - Full Windows transaction/frame/filter/result parity remains a staged port and needs device validation. Windows Build #672 and production VPS are untouched.
+
+
+## v0.9.112 beta — capture screen syntax correction
+
+- Fixed a missing closing brace around the Android capture renderer that caused the WebView UI syntax check to fail before Gradle could build the APK.
+- Moved the session gallery decorator back to top-level scope so it can be reused safely by the capture screen.
+- Version incremented to 0.9.112-beta. No Windows or production VPS changes.
