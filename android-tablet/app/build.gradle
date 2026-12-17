@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'id.kaca.tablet'
  compileSdk 35
- defaultConfig { applicationId 'id.kaca.tablet'; minSdk 33; targetSdk 35; versionCode 110; versionName '0.9.110-beta' }
+ defaultConfig { applicationId 'id.kaca.tablet'; minSdk 33; targetSdk 35; versionCode 111; versionName '0.9.111-beta' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
