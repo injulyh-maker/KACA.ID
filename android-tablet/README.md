@@ -188,3 +188,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Fixed a missing closing brace around the Android capture renderer that caused the WebView UI syntax check to fail before Gradle could build the APK.
 - Moved the session gallery decorator back to top-level scope so it can be reused safely by the capture screen.
 - Version incremented to 0.9.112-beta. No Windows or production VPS changes.
+
+
+## v0.9.113 beta — keep capture helpers inside Android UI module
+
+- Removed an extra closing brace after the capture renderer. It prematurely closed the Android UI IIFE before the Frame & Layout and remaining page functions, causing the JavaScript parser to fail later in the file.
+- Kept decorateCaptureSession and all page renderers in the same module scope.
+- Version incremented to 0.9.113-beta. Windows Build #672 and production VPS untouched.
