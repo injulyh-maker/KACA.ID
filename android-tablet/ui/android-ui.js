@@ -107,7 +107,6 @@ function capture(video=false){if(!gate())return;display(video?'videoCapture':'ca
  update();
 }else void livePreview('androidCaptureVideo');
 let busy=false;const start=async()=>{if(busy)return;busy=true;const n=Number($('#shotCountdown').value)||0;settings.countdown=n;save();const action=()=>{if(video)native.recordVideo(settings.activeEventId?(settings.events||[]).find(x=>x.id===settings.activeEventId)?.name||'':'');else{const src=document.getElementById('ptpCameraSelect')?.value||'tablet';if(src.startsWith('usb:')){const status=document.getElementById('captureStatus');if(status)status.textContent='Memotret DSLR USB/PTP dan mengunduh JPEG...';native.captureUsbPtp(Number(src.slice(4)),activePhotoSession?.eventName||'');}else{stopPreview();native.capture(activePhotoSession?.eventName||'');}}};for(let i=n;i>0;i--){const overlay=$('#countOverlay');if(!overlay)break;overlay.hidden=false;overlay.textContent=i;androidPlayAudio('countdown',i);await new Promise(res=>setTimeout(res,1000));}if($('#countOverlay'))$('#countOverlay').hidden=true;if(!video)androidPlayAudio('shutter',0);action();busy=false;};$('#flowStart').onclick=start;$('#takePhoto').onclick=start;decorateCaptureSession(video);}
-}
 function decorateCaptureSession(video){
  if(video||!activePhotoSession)return;
  const session=activePhotoSession;
