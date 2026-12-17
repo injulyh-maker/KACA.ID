@@ -96,6 +96,10 @@ checks = {
     "Bouncy Castle provider dependency is packaged": 'org.bouncycastle:bcprov-jdk18on:1.80' in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8"),
     "License activation failure remains visible in the license status panel": "state.textContent=msg" in ui and "android-status-error" in ui,
     "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
+    "Android capture screen has a Windows-style session photo tray": "android-capture-gallery" in ui and "android-shot-gallery" in css and "SESSION PHOTOS" in ui,
+    "Android session automatically advances slots and reviews after final photo": "if(next){activePhotoSession.currentSlot=next.index;persistPhotoSession();capture();}else{persistPhotoSession();sessionReview();}" in ui,
+    "Android photo and Live Photo are one paired CameraX shutter": "camera.startRecording(videoOptions" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8") and "takeStill(imageOptions);" in (ROOT / "android-tablet/app/src/main/java/id/kaca/tablet/AndroidLivePhotoActivity.java").read_text(encoding="utf-8"),
+
     "arbitrary slot retake": "data-retake-slot" in ui and "activePhotoSession.currentSlot=Number(btn.dataset.retakeSlot)" in ui,
     "configurable session slot count": "id=\"photoSlots\"" in ui and "settings.photoSlots" in ui,
     "unfinished session recovery": "photoSessionKey" in ui and "resumeAndroidSession" in ui and "persistPhotoSession()" in ui,
