@@ -202,3 +202,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Fixed the actual JavaScript syntax failure in the Android capture renderer: the display('capture', ...) template literal was not terminated before the call's closing parenthesis.
 - This caused the parser to continue consuming the Frame & Layout template and report a misleading syntax error at line 123.
 - Version incremented to 0.9.114-beta. Windows Build #672 and production VPS remain untouched.
+
+
+## v0.9.115 beta — fix onPhotoReady callback braces
+
+- Fixed the missing closing brace around the active photo-session branch in window.kacaAndroid.onPhotoReady. The result-screen fallback now runs outside that branch and the callback/object literal closes correctly.
+- This addresses the reported Node syntax error at line 350 (Unexpected token ';').
+- Version incremented to 0.9.115-beta. Windows Build #672 and production VPS untouched.
