@@ -166,3 +166,11 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Activation failures now include the full nested Java exception/cause chain (up to five levels) and the exact stage. This helps identify whether the Android KeyStore message originates in the app runtime, Cloud response, or a platform/provider layer.
 - Repository Android Java sources do not call KeyPairGenerator or AndroidKeyStore; Cloud signs Ed25519 licenses server-side and the APK verifies them. No production VPS changes were made.
 - CI checks the dashboard baseline, all-menu scrolling, and activation cause diagnostics. Device testing remains required.
+
+
+## v0.9.110 beta — fix Android Ed25519 provider selection
+
+- Root cause from the device screenshot: license verification constructs an Ed25519 public key from an X.509 public-key specification. Android's default provider selection can route this request to AndroidKeyStore, which rejects that key spec and throws the reported InvalidKeySpecException.
+- Added Bouncy Castle bcprov-jdk18on and explicitly use its provider for both Ed25519 KeyFactory and Signature. This verifies the Cloud-issued public signature without generating or storing any AndroidKeyStore key pair.
+- Kept the 0.9.106 dashboard CSS baseline restored; menu scrolling remains isolated to non-dashboard pages.
+- APK requires build validation and a real-device license activation test. Windows Build #672 and production VPS are untouched.
