@@ -92,6 +92,8 @@ checks = {
     "Android dashboard layout restored to the 0.9.106 CSS baseline": "KACA.ID Android 0.9.91" in css and "dashboard-mode .dash-camera-card" in css and "Android 0.9.109: retain the 0.9.106 dashboard layout" in css,
     "All non-dashboard menus have a visible independently scrollable main pane": "not(.dashboard-mode) .main" in css and "scrollbar-color:#8294b1 #171a22" in css and "::-webkit-scrollbar-thumb" in css,
     "Activation errors include nested Java exception causes": "current.getCause()" in main and "Aktivasi gagal pada tahap" in main,
+    "Ed25519 verification uses explicit Bouncy Castle provider": 'KeyFactory.getInstance("Ed25519",ed25519Provider)' in main and 'Signature.getInstance("Ed25519",ed25519Provider)' in main and "new BouncyCastleProvider()" in main,
+    "Bouncy Castle provider dependency is packaged": 'org.bouncycastle:bcprov-jdk18on:1.80' in (ROOT / "android-tablet/app/build.gradle").read_text(encoding="utf-8"),
     "License activation failure remains visible in the license status panel": "state.textContent=msg" in ui and "android-status-error" in ui,
     "multi-slot session workflow": "function startPhotoSession()" in ui and "function sessionReview()" in ui,
     "arbitrary slot retake": "data-retake-slot" in ui and "activePhotoSession.currentSlot=Number(btn.dataset.retakeSlot)" in ui,
