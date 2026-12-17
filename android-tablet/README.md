@@ -195,3 +195,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Removed an extra closing brace after the capture renderer. It prematurely closed the Android UI IIFE before the Frame & Layout and remaining page functions, causing the JavaScript parser to fail later in the file.
 - Kept decorateCaptureSession and all page renderers in the same module scope.
 - Version incremented to 0.9.113-beta. Windows Build #672 and production VPS untouched.
+
+
+## v0.9.114 beta — fix unclosed capture template literal
+
+- Fixed the actual JavaScript syntax failure in the Android capture renderer: the display('capture', ...) template literal was not terminated before the call's closing parenthesis.
+- This caused the parser to continue consuming the Frame & Layout template and report a misleading syntax error at line 123.
+- Version incremented to 0.9.114-beta. Windows Build #672 and production VPS remain untouched.
