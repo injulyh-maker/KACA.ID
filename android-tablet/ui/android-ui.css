@@ -246,3 +246,18 @@ html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar{width:
 html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-track{background:#171a22!important;border-left:1px solid #303746!important}
 html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb{background:#8294b1!important;border:2px solid #171a22!important;border-radius:10px!important;min-height:42px!important}
 html body.android-tablet-ui:not(.dashboard-mode) .main::-webkit-scrollbar-thumb:active{background:#c4d3ec!important}
+
+/* Windows-inspired Android photo session gallery and capture workspace */
+html body.android-tablet-ui .capture-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,.8fr);gap:14px;align-items:start}
+html body.android-tablet-ui .capture-preview{aspect-ratio:16/9;min-height:42vh;overflow:hidden;position:relative}
+html body.android-tablet-ui .capture-preview video{width:100%;height:100%;object-fit:cover}
+html body.android-tablet-ui .android-capture-gallery{min-width:0}
+html body.android-tablet-ui .android-shot-progress{height:7px;border-radius:9px;background:#e6eaf1;overflow:hidden;margin:10px 0 14px}
+html body.android-tablet-ui .android-shot-progress span{display:block;height:100%;background:#c9a75e;transition:width .2s ease}
+html body.android-tablet-ui .android-shot-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body.android-tablet-ui .android-shot-thumb{min-width:0;min-height:104px;padding:5px;border:1px solid #cbd4e2;border-radius:10px;background:#f6f8fb;color:#24344e;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+html body.android-tablet-ui .android-shot-thumb.is-current{border:2px solid #c9a75e;background:#fff8e9}
+html body.android-tablet-ui .android-shot-thumb img{width:100%;height:86px;object-fit:cover;border-radius:6px}
+html body.android-tablet-ui .android-shot-thumb>span{height:86px;display:grid;place-items:center;font-size:26px;color:#64748b}
+html body.android-tablet-ui .android-shot-thumb small{text-align:center;font-size:11px}
+@media(max-width:760px){html body.android-tablet-ui .capture-grid{grid-template-columns:1fr}html body.android-tablet-ui .capture-preview{min-height:38vh}}
