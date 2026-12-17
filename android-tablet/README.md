@@ -174,3 +174,10 @@ Do not publish as a 100% feature-parity release without testing the intended cam
 - Added Bouncy Castle bcprov-jdk18on and explicitly use its provider for both Ed25519 KeyFactory and Signature. This verifies the Cloud-issued public signature without generating or storing any AndroidKeyStore key pair.
 - Kept the 0.9.106 dashboard CSS baseline restored; menu scrolling remains isolated to non-dashboard pages.
 - APK requires build validation and a real-device license activation test. Windows Build #672 and production VPS are untouched.
+
+## v0.9.111 beta — Android PHOTO session workflow
+
+- Added the Windows-style session-photo gallery to the capture screen: slot thumbnails, active-slot highlighting, progress indicator, selectable slot replacement, finish, and cancel.
+- After each paired photo capture, the session now advances to the next empty slot and opens review only when all configured slots are complete.
+- The native CameraX flow starts the silent Live Photo MP4 recording and still-image capture from the same shutter action. This is already simultaneous in the CameraX activity; the separate Android activity is a platform UI limitation, not two separate user actions. DSLR/PTP remains a separate protocol and Live Photo is not claimed there.
+- Full Windows transaction/frame/filter/result parity remains a staged port and needs device validation. Windows Build #672 and production VPS are untouched.
