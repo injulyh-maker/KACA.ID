@@ -27,10 +27,15 @@ The manifest schema is `kaca-ar-manifest/v2`. Video delivery must support
 HTTP Range requests and the Cloud must allow CORS from the GitHub Pages origin.
 See [KACA Cloud AR API contract](KACA-CLOUD-AR-API-CONTRACT.md).
 
-**Important:** this repository does not contain the KACA Cloud backend. The
-Cloud routes and authenticated Windows upload handoff have not yet been
-implemented or verified. Therefore this WebAR client is not yet end-to-end
-functional. Do not deploy this beta as a production feature.
+**Beta status:** the repository now includes the isolated KACA Cloud AR API
+module and the Windows Cloud Agent upload handoff. Windows sends the booth's
+existing authenticated credentials from the Electron main process; large JPG
+and MP4 files are streamed from the local session backend, while the compiled
+MindAR target is sent with a 50 MiB cap. This code has passed the repository's
+static contract and Python compile workflow, but it is not end-to-end verified
+until the Cloud backend is manually deployed and a real booth/printed-target
+test is completed. GitHub Pages must also be enabled under Settings → Pages →
+GitHub Actions before the public WebAR page can be deployed.
 
 ## Local target compiler
 
