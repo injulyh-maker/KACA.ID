@@ -61,9 +61,9 @@ jobs:
           for required in ('ptpCameraSelect', 'native.captureUsbPtp', 'native.probeUsbPtp', 'onPtpReport'):
               assert required in js, 'Missing DSLR capture UI: '+required
           assert 'usbPrinters' in printer, 'Missing attached USB printer discovery'
-          for required in ('publishARPhoto(String targetMindBase64', 'uploadCloudARAsset', 'live-photo.mp4', '/api/agent/ar/v1/drafts', 'onARPublished'):
+          for required in ('publishARPhoto(String targetMindBase64', 'uploadCloudARAsset', 'live-photo.mp4', '/api/agent/ar/v1/drafts', 'onARPublished', 'saveARQR', 'printARPhotoWithQR'):
               assert required in java, 'Missing Android KACA Cloud AR publisher: '+required
-          for required in ('publishAndroidAR()', 'arConsent', 'arQrCanvas', 'QRCode.toCanvas', 'native.publishARPhoto'):
+          for required in ('publishAndroidAR()', 'arConsent', 'arQrCanvas', 'QRCode.toCanvas', 'native.publishARPhoto', 'native.saveARQR', 'native.printARPhotoWithQR'):
               assert required in js, 'Missing Android AR consent/QR UI: '+required
           print('Responsive settings, PTP capture, USB printer discovery, 4R/2R printing, audio and AR publisher verified')
           PY
