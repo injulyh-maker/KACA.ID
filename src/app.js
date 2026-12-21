@@ -2876,8 +2876,8 @@ const photoExitButton=$('#flowExit');
      arPublishButton.onclick=async()=>{
        const publishPublic=Boolean(document.getElementById('arPublicConsent')?.checked);
        if(!publishPublic){arStatus.textContent='Minta persetujuan pelanggan atau pilih Cetak Normal Tanpa AR.';return;}
-       try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arAutoPrintDecision='normal';arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}return;}
        arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;const consentControl=document.getElementById('arPublicConsent');if(consentControl)consentControl.disabled=true;
+       try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arAutoPrintDecision='normal';arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}return;}
        if(typeof resultTimer!=='undefined'&&resultTimer){clearInterval(resultTimer);resultTimer=null;}
        let imageUrl='';
        try{
