@@ -7,7 +7,7 @@ const server = fs.readFileSync('backend/camera_server.py', 'utf8');
 
 assert.match(app, /MindAR Image Compiler|MindAR Compiler/);
 assert.match(app, /compileImageTargets\(\[image\]/);
-assert.match(app, /window\\.kaca\\.publishARPhoto\\(sid/);
+assert.match(app, /window\.kaca\.publishARPhoto\(sid/);
 assert.match(app, /arPublicConsent/);
 assert.doesNotMatch(app, /id="arTargetMindFile"/, 'Windows AR must not require manual .mind selection');
 
