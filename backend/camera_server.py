@@ -5117,6 +5117,14 @@ class Handler(BaseHTTPRequestHandler):
             if not _refresh_drive_qr_output(manifest): return self.send_json({'ok':False,'error':manifest.get('print_qr_error') or 'JPG QR belum siap.'},409)
             write_manifest(manifest)
             self.stream_file(os.path.join(SESSIONS_DIR,sid,'output_print_qr.jpg'),'image/jpeg');return
+        if path.startswith('/api/session/') and path.endswith('/output_print_ar_qr.jpg'):
+            sid=path.split('/')[3]
+            if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
+                return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
+            fp=os.path.join(SESSIONS_DIR,sid,'output_print_ar_qr.jpg')
+            if not os.path.isfile(fp):
+                return self.send_json({'ok':False,'error':'JPG QR AR belum tersedia.'},404)
+            self.stream_file(fp,'image/jpeg');return
         if path.startswith('/api/session/') and path.endswith('/output-preview-no-text.jpg'):
             sid=path.split('/')[3]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
