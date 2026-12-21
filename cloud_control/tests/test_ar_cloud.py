@@ -19,6 +19,7 @@ class ARCloudTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.db = self.root / "test.sqlite3"
         self.booth = {"id": "booth_owner_001"}
+        self.audit_events = []
         self.app = FastAPI()
 
         @contextlib.contextmanager
@@ -46,10 +47,14 @@ class ARCloudTests(unittest.TestCase):
         def agent_auth():
             return self.booth
 
+        def audit(con, actor, action, booth_id="", detail=""):
+            self.audit_events.append((actor, action, booth_id, detail))
+
         self.app.dependency_overrides[agent_auth] = lambda: self.booth
         attach_ar_cloud(
             self.app, data=self.root, transaction=transaction,
             closing_sql=closing_sql, agent_auth=agent_auth, unix=lambda: 1770000000,
+            audit=audit,
         )
         self.client = TestClient(self.app)
 
@@ -230,6 +235,10 @@ class ARCloudTests(unittest.TestCase):
         self.assertEqual(revoked.status_code, 200, revoked.text)
         self.assertTrue(revoked.json()["revoked"])
         self.assertFalse((self.root / "ar-assets" / ar_id).exists())
+        self.assertEqual(
+            [event[1] for event in self.audit_events],
+            ["ar.draft.created", "ar.published", "ar.revoked"],
+        )
         self.assertEqual(self.client.get(f"/api/ar/v1/{ar_id}/manifest").status_code, 404)
         self.assertEqual(
             self.client.get(f"/api/ar/v1/{ar_id}/assets/live-photo.webm").status_code, 404
