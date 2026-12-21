@@ -6,6 +6,8 @@ on:
       - feature/kaca-ar-web-beta
     paths:
       - "ar-web/**"
+      - "backend/ar_drive.py"
+      - "backend/tests/test_ar_drive_publisher.py"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   pull_request:
