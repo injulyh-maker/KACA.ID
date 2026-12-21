@@ -14,7 +14,7 @@ function status(message) { statusNode.textContent = message; }
 
 function cloudAssetUrl(kind) {
   if (!SAFE_AR_ID.test(arId)) throw new Error("ID AR pada QR tidak valid.");
-  if (!["target.mind", "live-photo.mp4"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
+  if (!["target.mind", "live-photo.webm"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
   return `${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/assets/${kind}`;
 }
 
