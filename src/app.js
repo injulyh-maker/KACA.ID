@@ -2876,7 +2876,7 @@ const photoExitButton=$('#flowExit');
      arPublishButton.onclick=async()=>{
        const publishPublic=Boolean(document.getElementById('arPublicConsent')?.checked);
        if(!publishPublic){arStatus.textContent='Minta persetujuan pelanggan atau pilih Cetak Normal Tanpa AR.';return;}
-       try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';return;}
+       try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arAutoPrintDecision='normal';arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}return;}
        arPublishButton.disabled=true;
        if(typeof resultTimer!=='undefined'&&resultTimer){clearInterval(resultTimer);resultTimer=null;}
        let imageUrl='';
@@ -2914,6 +2914,7 @@ const photoExitButton=$('#flowExit');
            const snapshot={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',auto_print:true};
            try{const queued=await api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify(snapshot)});arStatus.textContent+=' '+(queued?.message||'Cetak otomatis dengan QR AR masuk antrean.');if(arDeclineButton)arDeclineButton.disabled=true;}catch(queueError){arStatus.textContent+=' Antrean AR gagal dibuat: '+queueError.message+'. Hasil tetap dapat dicetak normal.';arAutoPrintDecision='normal';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal juga gagal: '+fallbackError.message;}}
          }
+         else if(settings.autoPrintEnabled){arAutoPrintDecision='normal';try{await enqueueNormalAutoPrint();arStatus.textContent+=' QR cetak AR belum siap; sistem melanjutkan cetak normal.';}catch(fallbackError){arStatus.textContent+=' QR cetak AR belum siap dan antrean normal gagal: '+fallbackError.message;}}
          if(arPrintReady){
            const printAR=document.createElement('button');printAR.type='button';printAR.textContent='Cetak ulang dengan QR AR';printAR.style.display='block';printAR.style.marginTop='12px';arStatus.appendChild(printAR);
            printAR.onclick=async()=>{printAR.disabled=true;try{
