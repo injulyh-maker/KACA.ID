@@ -34,3 +34,9 @@ jobs:
         run: node -e "JSON.parse(require('fs').readFileSync('ar-web/kaca-ar-manifest-v1.schema.json','utf8'))"
       - name: Run AR manifest tests
         run: node --test ar-web/tests/*.test.mjs
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Google Drive AR publisher tests
+        run: python -m unittest backend.tests.test_ar_drive_publisher -v
