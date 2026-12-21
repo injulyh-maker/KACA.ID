@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -184,6 +185,28 @@ class ARCloudTests(unittest.TestCase):
         media = self.client.get(f"/api/ar/v1/{ar_id}/assets/live-photo.mp4")
         self.assertEqual(media.status_code, 200)
         self.assertEqual(media.headers.get("content-type"), "video/mp4")
+    def test_per_booth_quota_rejects_upload_without_leaving_asset(self):
+        ar_id = self.create_draft()
+        with patch("cloud_control.ar_cloud.AR_QUOTA_BYTES", 10):
+            response = self.client.put(
+                f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
+                content=b"\\xff\\xd8\\xff" + b"quota-exceeded",
+            )
+        self.assertEqual(response.status_code, 413, response.text)
+        self.assertFalse((self.root / "ar-assets" / ar_id / "target.jpg").exists())
+
+    def test_one_video_variant_per_draft(self):
+        ar_id = self.create_draft()
+        webm = self.client.put(
+            f"/api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.webm",
+            content=b"\\x1a\\x45\\xdf\\xa3" + b"webm-test-data",
+        )
+        self.assertEqual(webm.status_code, 200, webm.text)
+        mp4 = self.client.put(
+            f"/api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.mp4",
+            content=b"\\x00\\x00\\x00\\x18ftypmp42" + b"mp4-test-data",
+        )
+        self.assertEqual(mp4.status_code, 409, mp4.text)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
