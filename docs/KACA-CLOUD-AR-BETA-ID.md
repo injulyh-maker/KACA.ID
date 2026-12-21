@@ -85,3 +85,15 @@ Build installer beta tidak dianggap siap hanya karena workflow build berhasil. R
 - Android tablet kini memiliki alur awal: ambil foto, rekam video AR, centang persetujuan publik, kompilasi target MindAR, upload foto/target/video MP4 ke KACA Cloud, lalu tampilkan QR setelah publikasi.
 - Windows memakai Live Photo WebM; Android memakai MP4 dari kamera sistem. Manifest v2 menyebut `media_asset`, sehingga WebAR memilih format yang sesuai.
 - Belum dilakukan uji kamera, jaringan, dan pemindaian QR pada tablet/HP fisik. QR AR juga belum dimasukkan ke hasil cetak otomatis.
+
+## Catatan deployment VPS produksi — blocker wajib diselesaikan
+
+Modul `cloud_control/ar_cloud.py` saat ini dipasang pada `cloud_control/server.py`, yaitu implementasi referensi yang memakai SQLite dan `KACA_CLOUD_DATA_DIR`. Ini cukup untuk unit/integration test terisolasi, tetapi **belum boleh diasumsikan cocok dengan API produksi**.
+
+Repository menyediakan `deploy/preflight-cloud-production.sh` yang secara eksplisit menghentikan deployment bila mendeteksi stack PostgreSQL + `cloud-api`, dan melarang penggantian stack tersebut dengan server SQLite referensi. Karena itu:
+- Jangan mengganti container/API produksi dengan `cloud_control/server.py`.
+- Jangan menjalankan migrasi SQLite atau menyalin file database referensi ke VPS.
+- Porting endpoint AR ke backend produksi harus memakai autentikasi booth, koneksi PostgreSQL, transaction helper, dan kebijakan storage yang memang dipakai layanan aktif.
+- Backup dan preflight read-only wajib dilakukan sebelum deployment. Sampai adapter produksi selesai dan diuji, endpoint `https://kacastudio.id/api/ar/v1/...` belum dinyatakan tersedia.
+
+Status ini adalah blocker rilis end-to-end, bukan alasan untuk mengubah server produksi secara spekulatif.
