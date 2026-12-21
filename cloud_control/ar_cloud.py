@@ -23,7 +23,7 @@ AR_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,100}$")
 ASSET_LIMITS = {
     "target.jpg": 20 * 1024 * 1024,
     "target.mind": 50 * 1024 * 1024,
-    "live-photo.mp4": 150 * 1024 * 1024,
+    "live-photo.webm": 150 * 1024 * 1024,
 }
 REQUIRED_ASSETS = tuple(ASSET_LIMITS)
 TOTAL_LIMIT = sum(ASSET_LIMITS.values())
@@ -64,8 +64,8 @@ def _cors_headers():
 def _signature_check(name: str, prefix: bytes):
     if name == "target.jpg" and not prefix.startswith(b"\xff\xd8\xff"):
         raise HTTPException(415, "target.jpg harus berupa JPEG valid")
-    if name == "live-photo.mp4" and (len(prefix) < 12 or prefix[4:8] != b"ftyp"):
-        raise HTTPException(415, "live-photo.mp4 harus berupa MP4 valid")
+    if name == "live-photo.webm" and not prefix.startswith(b"\x1a\x45\xdf\xa3"):
+        raise HTTPException(415, "live-photo.webm harus berupa WebM valid")
 
 
 def _row(closing_sql, ar_id):
@@ -231,7 +231,7 @@ def attach_ar_cloud(
         record = require_draft(ar_id, booth)
         metadata = json.loads(record["assets_json"] or "{}")
 
-        # This beta client always loads both MindAR data and the MP4, so all
+        # This beta client always loads both MindAR data and the WebM, so all
         # three assets must exist before publishing.
         for name in REQUIRED_ASSETS:
             item = metadata.get(name)
@@ -320,7 +320,7 @@ def attach_ar_cloud(
         mime = {
             "target.jpg": "image/jpeg",
             "target.mind": "application/octet-stream",
-            "live-photo.mp4": "video/mp4",
+            "live-photo.webm": "video/webm",
         }[asset_name]
         headers = {
             **_cors_headers(),
