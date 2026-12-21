@@ -2895,8 +2895,21 @@ const photoExitButton=$('#flowExit');
          arStatus.textContent='Target selesai. Mengunggah JPG, target MindAR, dan Live Photo ke KACA Cloud…';
          const response=await window.kaca.publishARPhoto(sid,{targetMindBase64:encoded,targetAspectRatio});
          if(!response?.ok||!response.url)throw new Error(response?.error||'Cloud belum mengonfirmasi publikasi AR.');
-         arStatus.textContent='AR Photo berhasil dipublikasikan di KACA Cloud. QR AR siap digunakan.';
+         let arPrintReady=false;
+         try{
+           const localAR=await api(`/api/session/${sid}/ar/published`,{method:'POST',body:JSON.stringify({url:response.url})});
+           arPrintReady=Boolean(localAR?.qr_ready);
+         }catch(localError){console.warn('[KACA_AR_LOCAL_QR]',localError);}
+         arStatus.textContent=arPrintReady?'AR Photo terbit. QR layar dan file cetak QR AR siap.':'AR Photo terbit di KACA Cloud. QR layar siap; file cetak QR AR belum siap.';
          const link=document.createElement('a');link.href=response.url;link.target='_blank';link.rel='noreferrer';link.textContent='Buka halaman WebAR / QR AR';link.style.display='inline-block';link.style.marginTop='8px';arStatus.appendChild(document.createElement('br'));arStatus.appendChild(link);const qrCanvas=document.createElement('canvas');qrCanvas.setAttribute('aria-label','QR AR KACA.ID');qrCanvas.style.display='block';qrCanvas.style.marginTop='12px';arStatus.appendChild(qrCanvas);const drawARQr=()=>window.QRCode.toCanvas(qrCanvas,response.url,{width:220,margin:2,errorCorrectionLevel:'M'});if(window.QRCode){drawARQr().catch(()=>{});}else{const qrScript=document.createElement('script');qrScript.src='https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';qrScript.onload=()=>drawARQr().catch(()=>{qrCanvas.remove();});qrScript.onerror=()=>{qrCanvas.remove();};document.head.appendChild(qrScript);}
+         if(arPrintReady){
+           const printAR=document.createElement('button');printAR.type='button';printAR.textContent='Cetak ulang dengan QR AR';printAR.style.display='block';printAR.style.marginTop='12px';arStatus.appendChild(printAR);
+           printAR.onclick=async()=>{printAR.disabled=true;try{
+             const snapshot={printer_name:settings.printerName||'',paper_size:settings.paperSize||'4R',custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',auto_print:true};
+             const queued=await api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify(snapshot)});
+             arStatus.appendChild(document.createTextNode(queued?.message||'Cetak QR AR masuk antrean.'));
+           }catch(printError){arStatus.appendChild(document.createTextNode(' Gagal antre cetak QR AR: '+(printError?.message||printError)));printAR.disabled=false;}};
+         }
        }catch(error){arStatus.textContent='AR belum berhasil dibuat: '+(error?.message||error)+'. Foto, cetak, QR lama, dan Live Photo biasa tetap dapat digunakan.';}
        finally{if(imageUrl)URL.revokeObjectURL(imageUrl);arPublishButton.disabled=false;}
      };
