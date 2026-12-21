@@ -333,7 +333,7 @@ def attach_ar_cloud(
         if wanted:
             match = re.fullmatch(r"bytes=(\d*)-(\d*)", wanted.strip())
             if not match or size == 0:
-                return Response(416, headers={
+                return Response(status_code=416, headers={
                     **headers, "Content-Range": f"bytes */{size}"
                 })
             first, last = match.groups()
@@ -343,17 +343,17 @@ def attach_ar_cloud(
             elif last:
                 suffix = int(last)
                 if suffix <= 0:
-                    return Response(416, headers={
+                    return Response(status_code=416, headers={
                         **headers, "Content-Range": f"bytes */{size}"
                     })
                 start = max(0, size - suffix)
                 end = size - 1
             else:
-                return Response(416, headers={
+                return Response(status_code=416, headers={
                     **headers, "Content-Range": f"bytes */{size}"
                 })
             if start >= size or end < start:
-                return Response(416, headers={
+                return Response(status_code=416, headers={
                     **headers, "Content-Range": f"bytes */{size}"
                 })
             end = min(end, size - 1)
