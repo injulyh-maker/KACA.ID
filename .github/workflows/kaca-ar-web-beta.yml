@@ -44,6 +44,8 @@ jobs:
           node --check ar-web/app.js
           node --check ar-web/target-compiler.js
           node --check src/app.js
+          node --check preload.js
+          node --check cloud_control/agent.js
       - name: Validate JSON schema syntax
         run: node -e "JSON.parse(require('fs').readFileSync('ar-web/kaca-ar-manifest-v1.schema.json','utf8'))"
       - name: Run AR manifest tests
