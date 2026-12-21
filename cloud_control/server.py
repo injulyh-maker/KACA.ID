@@ -269,6 +269,17 @@ async def safe_response_headers(request:Request,call_next):
     response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
     if request.url.path.startswith('/api/'):
         response.headers['Cache-Control']='no-store'
+    # WebAR is hosted on GitHub Pages. Permit only this public AR namespace
+    # to be embedded cross-origin; every other Cloud endpoint stays unchanged.
+    if request.url.path.startswith('/api/ar/v1/'):
+        origin = request.headers.get('origin', '')
+        if origin == 'https://injulyh-maker.github.io':
+            response.headers['Access-Control-Allow-Origin'] = origin
+            response.headers['Vary'] = 'Origin'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, HEAD, OPTIONS'
+        response.headers['Access-Control-Allow-Headers'] = 'Range, Content-Type'
+        response.headers['Access-Control-Expose-Headers'] = 'Accept-Ranges, Content-Length, Content-Range'
+        response.headers['Cross-Origin-Resource-Policy'] = 'cross-origin'
     return response
 
 
@@ -1001,6 +1012,11 @@ attach_gallery(app,data=DATA,transaction=transaction,closing_sql=closing_sql,
 from cloud_control.admin_storage import attach_admin_storage
 attach_admin_storage(app,data=DATA,transaction=transaction,closing_sql=closing_sql,
                      admin_auth=admin_auth,audit=audit,unix=unix)
+
+# Isolated AR asset API; does not modify the legacy web gallery storage.
+from cloud_control.ar_cloud import attach_ar_cloud
+attach_ar_cloud(app, data=DATA, transaction=transaction,
+                closing_sql=closing_sql, agent_auth=agent_auth, unix=unix)
 
 
 def create_superadmin(email,name,password):
