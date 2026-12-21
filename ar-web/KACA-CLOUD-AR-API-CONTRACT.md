@@ -102,3 +102,6 @@ The v2 manifest `media_asset` field selects the browser-playable file (`live-pho
 
 
 The beta clients display a QR after publication and can create a separate reprint copy with the AR QR embedded. The first/automatic print remains unchanged; printer-device validation is still required.
+
+
+Quota beta: maksimum 2 GiB aset AR per booth, menghitung draft dan paket published. Satu draft hanya dapat menggunakan satu video variant (WebM atau MP4).
