@@ -1,5 +1,5 @@
-// Copy to config.js and set a Google API key restricted to this WebAR origin
-// and to Google Drive API. This is a browser-visible key, never an OAuth secret.
+// WebAR mengambil manifest dan media dari KACA Cloud.
+// Tidak ada API key Google Drive atau OAuth credential di browser.
 window.KACA_AR_CONFIG = {
-  driveApiKey: "REPLACE_WITH_RESTRICTED_GOOGLE_API_KEY"
+  cloudOrigin: "https://kacastudio.id"
 };
