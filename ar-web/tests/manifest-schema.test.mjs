@@ -16,7 +16,7 @@ test("manifest file IDs have bounded safe syntax", () => {
   const id = schema.properties.target_file_id;
   assert.equal(id.minLength, 10);
   assert.equal(id.maxLength, 200);
-  assert.match(id.pattern, /^\^\[A-Za-z0-9_-/);
+  assert.equal(id.pattern, "^[A-Za-z0-9_-]+$");
 });
 
 test("browser config contains no OAuth client secret or refresh token", () => {
