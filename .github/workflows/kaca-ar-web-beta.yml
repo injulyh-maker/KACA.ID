@@ -30,8 +30,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check JavaScript syntax
-        run: node --check ar-web/app.js
+      - name: Check WebAR JavaScript syntax
+        run: |
+          node --check ar-web/app.js
+          node --check ar-web/target-compiler.js
       - name: Validate JSON schema syntax
         run: node -e "JSON.parse(require('fs').readFileSync('ar-web/kaca-ar-manifest-v1.schema.json','utf8'))"
       - name: Run AR manifest tests
