@@ -43,6 +43,8 @@ assert.match(app, /arAutoPrintDecision==='ar'&&!settings\.additionalPrintEnabled
 assert.match(app, /enqueueNormalAutoPrint/, 'declined or failed AR must fall back to normal printing');
 assert.match(app, /arAutoPrintDecision==='pending'\)\{arAutoPrintDecision='normal';enqueueNormalAutoPrint/, 'leaving the result screen without consent must not strand auto print');
 assert.match(app, /arConsentInput\.onchange/, 'checking consent should start AR publication automatically');
+assert.doesNotMatch(app, /clearInterval\(resultTimer\)/, 'AR publication must not permanently stop the result countdown');
+assert.match(app, /resultDeadline=Math\.max\(resultDeadline,Date\.now\(\)\+180000\)/, 'AR publication may extend the result deadline while keeping countdown active');
 
 
 
