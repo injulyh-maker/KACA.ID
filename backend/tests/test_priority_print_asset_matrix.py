@@ -85,6 +85,20 @@ class PrintPriorityAssetTests(unittest.TestCase):
             with patch.object(server,'_refresh_drive_qr_output',return_value=True):
                 self.assertEqual(self.check()['stage'],'qr')
 
+    def test_f_ar_qr_reprint_is_separate_from_the_normal_print_asset(self):
+        self.state.update({'ar_qr_enabled':True,'ar_url':'https://injulyh-maker.github.io/KACA.ID/?ar=abcdefgh1234'})
+        self.assertEqual(server._print_asset_requirements(self.state,str(self.folder),include_ar=True)['stage'],'ar_qr')
+        def render_ar(session):
+            (self.folder/'output_print_ar_qr.jpg').write_bytes(b'final-jpg-with-ar-qr')
+            session['ar_print_qr_source_revision']='final-1'
+            return True
+        with patch.object(server,'_refresh_ar_qr_output',side_effect=render_ar):
+            asset=server._print_asset_requirements(self.state,str(self.folder),include_ar=True)
+        self.assertTrue(asset['ready'])
+        self.assertEqual(Path(asset['path']).name,'output_print_ar_qr.jpg')
+        normal=server._print_asset_requirements(self.state,str(self.folder))
+        self.assertEqual(Path(normal['path']).name,'output.jpg')
+
     def test_unfinished_still_blocks_even_with_qr_and_text_flags(self):
         self.state.update({'print_still_ready':False,'print_text_rendered':True,
                            'drive_qr_enabled':True,'print_qr_ready':True})
