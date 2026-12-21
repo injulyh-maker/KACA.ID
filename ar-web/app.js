@@ -28,6 +28,8 @@ async function loadManifest() {
   const manifest = await response.json();
   if (manifest.schema !== "kaca-ar-manifest/v1") throw new Error("Versi manifest AR tidak didukung.");
   if (!manifest.target_mind_file_id || !manifest.video_file_id) throw new Error("Manifest belum memiliki target MindAR dan video.");
+  const ratio = Number(manifest.target_aspect_ratio);
+  if (!Number.isFinite(ratio) || ratio <= 0.1 || ratio > 10) throw new Error("Rasio foto target pada manifest tidak valid.");
   return manifest;
 }
 
@@ -35,11 +37,12 @@ async function startExperience() {
   button.disabled = true;
   status("Mengambil data AR dari Google Drive…");
   let mindar;
+  let video;
   try {
     const manifest = await loadManifest();
     const targetUrl = driveMediaUrl(manifest.target_mind_file_id);
     const videoUrl = driveMediaUrl(manifest.video_file_id);
-    const video = document.createElement("video");
+    video = document.createElement("video");
     video.src = videoUrl;
     video.crossOrigin = "anonymous";
     video.loop = manifest.playback?.loop !== false;
@@ -54,16 +57,19 @@ async function startExperience() {
     const texture = new THREE.VideoTexture(video);
     texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: texture });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5625), material);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1 / manifest.target_aspect_ratio), material);
     anchor.group.add(plane);
-    anchor.onTargetFound = () => { status("Foto dikenali. Memutar AR Photo…"); video.play().catch(() => status("Foto dikenali. Sentuh layar untuk memulai video.")); };
+    anchor.onTargetFound = () => {
+      status("Foto dikenali. Memutar AR Photo…");
+      video.play().catch(() => status("Foto dikenali. Sentuh layar untuk memulai video."));
+    };
     anchor.onTargetLost = () => { status("Arahkan kamera kembali ke foto cetak."); video.pause(); };
     await mindar.start();
-    stage.classList.remove("hidden");
     $("intro").classList.add("hidden");
     status("Kamera aktif. Arahkan ke foto cetak KACA.ID.");
     renderer.setAnimationLoop(() => renderer.render(scene, camera));
   } catch (error) {
+    if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
     if (mindar) { try { mindar.stop(); } catch (_) {} }
     status(error?.message || "AR tidak dapat dimulai.");
     button.disabled = false;
