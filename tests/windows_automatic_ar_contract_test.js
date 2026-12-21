@@ -30,7 +30,7 @@ assert.match(cloudAgent, /X-Booth-Id/);
 assert.match(cloudAgent, /X-Booth-Key/);
 assert.match(cloudAgent, /uploadCloudARAsset\(arId,'target\.jpg'/);
 assert.match(cloudAgent, /uploadCloudARAsset\(arId,'target\.mind'/);
-assert.match(cloudAgent, /uploadCloudARAsset\(arId,'live-photo\.mp4'/);
+assert.match(cloudAgent, /uploadCloudARAsset\(arId,'live-photo\.webm'/);
 assert.match(preload, /publishARPhoto:.*cloud:ar-publish/);
 assert.doesNotMatch(cloudAgent, /googleapis\.com\/drive/);
 
