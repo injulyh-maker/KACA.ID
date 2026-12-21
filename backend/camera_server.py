@@ -1789,6 +1789,20 @@ def _print_asset_requirements(session, session_dir, include_ar=False):
         if not os.path.isfile(photo):
             return {'ready':False,'stage':'qr','path':photo,
                     'reason':'File JPG cetak dengan QR belum tersedia.'}
+    if include_ar:
+        if not session.get('ar_qr_enabled') or not str(session.get('ar_url') or '').startswith('https://'):
+            return {'ready':False,'stage':'ar_qr','path':photo,
+                    'reason':'Publikasi AR belum tersedia untuk QR cetak.'}
+        if not _refresh_ar_qr_output(session):
+            return {'ready':False,'stage':'ar_qr','path':photo,
+                    'reason':session.get('ar_qr_error') or 'QR AR belum tertanam pada file cetak.'}
+        if session.get('ar_print_qr_source_revision') != session.get('render_revision'):
+            return {'ready':False,'stage':'ar_qr','path':photo,
+                    'reason':'QR AR belum sesuai revisi JPG final.'}
+        photo=os.path.join(session_dir,'output_print_ar_qr.jpg')
+        if not os.path.isfile(photo):
+            return {'ready':False,'stage':'ar_qr','path':photo,
+                    'reason':'File JPG cetak dengan QR AR belum tersedia.'}
     return {'ready':True,'stage':'ready','path':photo,'reason':''}
 
 
