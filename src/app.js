@@ -2889,7 +2889,7 @@ const photoExitButton=$('#flowExit');
          });
          const targetBuffer=await compiler.exportData();
          if(!targetBuffer||!targetBuffer.byteLength)throw new Error('Compiler tidak menghasilkan target AR.');
-         if(targetBuffer.byteLength>50*1024*1024)throw new Error('Target AR lebih dari batas beta 50 MiB.');
+         if(targetBuffer.byteLength>24*1024*1024)throw new Error('Target AR lebih dari batas beta 24 MiB.');
          const encoded=bufferToBase64(targetBuffer);
          const targetAspectRatio=image.naturalWidth/image.naturalHeight;
          arStatus.textContent='Target selesai. Mengunggah JPG, target MindAR, dan Live Photo ke KACA Cloud…';
