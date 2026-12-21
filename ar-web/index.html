@@ -9,7 +9,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.150.1/examples/jsm/",
         "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
       }
     }
@@ -43,13 +44,15 @@
       };
       window.addEventListener("error", (event) => {
         if (event.target && event.target !== window && event.target.tagName === "SCRIPT") {
-          showModuleError("Modul AR gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.");
+          showModuleError("Modul AR gagal dimuat dari CDN. Periksa koneksi internet atau pemblokir konten, lalu muat ulang.");
         } else if (event.message) {
-          showModuleError("Terjadi kesalahan saat menyiapkan AR. Muat ulang halaman untuk mencoba lagi.");
+          console.error("KACA AR module error:", event.error || event.message, event.filename, event.lineno);
+          showModuleError("Modul AR gagal dijalankan. Kemungkinan ada ketidakcocokan library atau file CDN. Muat ulang halaman.");
         }
       }, true);
-      window.addEventListener("unhandledrejection", () => {
-        showModuleError("Modul AR mengalami kendala. Periksa koneksi internet, lalu muat ulang halaman.");
+      window.addEventListener("unhandledrejection", (event) => {
+        console.error("KACA AR startup rejection:", event.reason);
+        showModuleError("Modul AR gagal disiapkan. Periksa koneksi internet atau file library, lalu muat ulang.");
       });
       window.setTimeout(() => {
         if (!initialized) showModuleError("Modul AR belum merespons. Periksa koneksi internet atau CDN, lalu muat ulang halaman.");
