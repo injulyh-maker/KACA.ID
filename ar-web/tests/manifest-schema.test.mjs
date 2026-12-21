@@ -20,7 +20,7 @@ test("WebAR and Cloud backend share the v2 manifest contract", () => {
 test("WebAR media URLs are served from KACA Cloud, not Google Drive", () => {
   assert.ok(client.includes("https://kacastudio.id"));
   assert.ok(client.includes("target.mind"));
-  assert.ok(client.includes("live-photo.mp4"));
+  assert.ok(client.includes("live-photo.webm"));
   assert.ok(!client.includes("googleapis.com/drive"));
   assert.ok(!client.includes("driveMediaUrl"));
   assert.ok(!client.includes("driveApiKey"));
@@ -36,7 +36,7 @@ test("Cloud AR writes are booth-authenticated and assets are isolated", () => {
   assert.ok(server.includes("Cross-Origin-Resource-Policy'] = 'cross-origin'"));
 });
 
-test("Cloud AR publishes only complete asset sets and supports MP4 ranges", () => {
+test("Cloud AR publishes only complete asset sets and supports WebM ranges", () => {
   for (const asset of ["target.jpg", "target.mind", "live-photo.mp4"]) {
     assert.ok(cloud.includes(asset));
   }
