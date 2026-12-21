@@ -317,12 +317,12 @@ window.kacaAndroid={
   display('output',panel('Hasil Sesi Foto',`<div class="android-result"><div><h3>Foto dalam Frame</h3><img src="${lastPhoto}" alt="Hasil foto dalam frame"></div><div><h3>Hasil Sesi</h3><div class="android-note">Foto tersimpan di Pictures/KACA-ID. Rekam video AR untuk membuat foto cetak menjadi hidup.</div></div></div>
   <div class="panel android-ar-panel"><div class="eyebrow2">KACA.ID / AUGMENTED REALITY</div><h3>AR Photo Beta</h3><p class="android-note">Rekam video singkat, lalu sistem membuat target foto dan mengunggah paket AR ke KACA Cloud. Tautan QR dapat dibagikan setelah publikasi.</p>
   <label class="frame-enable-check"><input type="checkbox" id="arConsent"> Saya menyetujui foto dan video ini dibagikan publik melalui QR AR.</label>
-  <div class="android-action-row"><button class="btn secondary" id="recordARVideo">1. Rekam Video AR</button><button class="btn" id="publishARButton" disabled>2. Buat & Publikasikan AR</button><button class="btn secondary" id="arOpenLink" hidden>Buka Halaman AR</button></div>
+  <div class="android-action-row"><button class="btn secondary" id="recordARVideo">1. Rekam Video AR</button><button class="btn" id="publishARButton" disabled>2. Buat & Publikasikan AR</button><button class="btn secondary" id="arOpenLink" hidden>Buka Halaman AR</button><button class="btn secondary" id="printARPhoto" hidden disabled>3. Cetak Foto + QR AR</button></div>
   <div class="notice" id="arStatus">Persetujuan diperlukan. Rekam video AR sebelum publikasi.</div><canvas id="arQrCanvas" hidden aria-label="QR AR KACA.ID"></canvas></div>
   <div class="android-action-row"><button class="btn" id="again">Foto Lagi</button><button class="btn secondary" id="share">Bagikan</button><button class="btn secondary" id="home">Dashboard</button></div>`));
   $('#again').onclick=()=>capture();$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=dashboard;
   $('#recordARVideo').onclick=()=>{hasArVideo=false;setARStatus('Membuka kamera untuk merekam video AR…');native.recordVideo();};
-  $('#publishARButton').onclick=publishAndroidAR;
+  $('#publishARButton').onclick=publishAndroidAR;$('#printARPhoto').onclick=()=>native.printARPhotoWithQR('4R',settings.printFit||'fit');
   const actions=$('#content .android-action-row:last-child');
   if(actions)actions.insertAdjacentHTML('afterbegin',`<button class="btn" id="androidQuickPrint4R">Cetak 4R</button><button class="btn secondary" id="androidQuickPrint2R">Cetak 2R</button><button class="btn secondary" id="androidQuickPrintStrip">Cetak 2R Strip</button>`);
   $('#androidQuickPrint4R').onclick=()=>native.printLastPhoto('4R',settings.printFit);
@@ -331,7 +331,9 @@ window.kacaAndroid={
  },
  onVideoReady:()=>{hasArVideo=true;const b=$('#publishARButton');if(b)b.disabled=false;setARStatus('Video siap. Centang persetujuan pelanggan, lalu buat AR Photo.');},
  onVideoCancelled:()=>{hasArVideo=false;const b=$('#publishARButton');if(b)b.disabled=true;setARStatus('Perekaman video dibatalkan.');},
- onARPublished:(url)=>{setARStatus('AR Photo berhasil dipublikasikan. URL: '+url);const b=$('#arOpenLink');if(b){b.hidden=false;b.onclick=()=>native.openUrl(url);}renderARQr(url).catch(e=>setARStatus('AR terbit, tetapi QR gagal dibuat: '+e.message));},
+ onARPublished:(url)=>{setARStatus('AR Photo berhasil dipublikasikan. URL: '+url);const b=$('#arOpenLink');if(b){b.hidden=false;b.onclick=()=>native.openUrl(url);}renderARQr(url).then(()=>{const canvas=$('#arQrCanvas');if(canvas)native.saveARQR(canvas.toDataURL('image/png'));}).catch(e=>setARStatus('AR terbit, tetapi QR gagal dibuat: '+e.message));},
+ onARPrintReady:()=>{const b=$('#printARPhoto');if(b){b.hidden=false;b.disabled=false;}setARStatus('QR AR siap ditambahkan ke foto cetak.');},
+ onARPrintFailed:(message)=>setARStatus('QR AR tampil di layar, tetapi file cetak gagal disiapkan: '+message),
  onARPublishFailed:(message)=>{setARStatus('Publikasi AR gagal: '+message);const b=$('#publishARButton');if(b)b.disabled=false;}
 };
 
