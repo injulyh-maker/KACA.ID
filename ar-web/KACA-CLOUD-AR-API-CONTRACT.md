@@ -88,11 +88,9 @@ Google Drive AR publisher import have been removed from the camera backend.
 
 ## Beta limitations
 
-- The Windows-to-Cloud handoff has static contract coverage but still needs an
-  end-to-end test with a licensed booth and a real completed session.
-- GitHub Pages is not yet enabled for GitHub Actions in repository settings;
-  therefore the public WebAR client is not yet deployed.
-- No VPS deployment or production database migration has been performed.
+- Windows-to-Cloud and Android-to-Cloud handoffs have automated contract/API coverage but still need end-to-end tests with licensed devices and real completed sessions.
+- GitHub Pages deployment workflow has completed successfully on the beta branch. The page is hosted at `https://injulyh-maker.github.io/KACA.ID/`; this does not prove that the Cloud VPS API is deployed or reachable.
+- No VPS deployment or production database migration has been performed. The AR Cloud API must be deployed separately after a verified backup.
   Deployment requires a separately reviewed backup and manual release
   procedure.
 
@@ -101,3 +99,6 @@ Manifest v2 includes `media_asset`, whose allowed values are `live-photo.webm` a
 
 
 The v2 manifest `media_asset` field selects the browser-playable file (`live-photo.webm` or `live-photo.mp4`).
+
+
+The beta client displays a QR code after successful publication. Embedding that AR QR into the customer's final print layout is a separate print-pipeline task and is not yet considered complete.
