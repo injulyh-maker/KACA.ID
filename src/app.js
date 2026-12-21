@@ -2909,8 +2909,8 @@ const photoExitButton=$('#flowExit');
          }catch(localError){console.warn('[KACA_AR_LOCAL_QR]',localError);}
          arStatus.textContent=arPrintReady?'AR Photo terbit. QR layar dan file cetak QR AR siap.':'AR Photo terbit di KACA Cloud. QR layar siap; file cetak QR AR belum siap.';
          const link=document.createElement('a');link.href=response.url;link.target='_blank';link.rel='noreferrer';link.textContent='Buka halaman WebAR / QR AR';link.style.display='inline-block';link.style.marginTop='8px';arStatus.appendChild(document.createElement('br'));arStatus.appendChild(link);const qrCanvas=document.createElement('canvas');qrCanvas.setAttribute('aria-label','QR AR KACA.ID');qrCanvas.style.display='block';qrCanvas.style.marginTop='12px';arStatus.appendChild(qrCanvas);const drawARQr=()=>window.QRCode.toCanvas(qrCanvas,response.url,{width:220,margin:2,errorCorrectionLevel:'M'});if(window.QRCode){drawARQr().catch(()=>{});}else{const qrScript=document.createElement('script');qrScript.src='https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';qrScript.onload=()=>drawARQr().catch(()=>{qrCanvas.remove();});qrScript.onerror=()=>{qrCanvas.remove();};document.head.appendChild(qrScript);}
+         arAutoPrintDecision=arPrintReady?'ar':'normal';
          if(arPrintReady&&settings.autoPrintEnabled){
-           arAutoPrintDecision='ar';
            const snapshot={printer_name:settings.printerName||'',secondary_printer_enabled:settings.secondaryPrinterEnabled===true,secondary_printer_name:settings.secondaryPrinterName||'',paper_size:settings.paperSize||'4R',custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',auto_print:true};
            try{const queued=await api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify(snapshot)});arStatus.textContent+=' '+(queued?.message||'Cetak otomatis dengan QR AR masuk antrean.');if(arDeclineButton)arDeclineButton.disabled=true;}catch(queueError){arStatus.textContent+=' Antrean AR gagal dibuat: '+queueError.message+'. Hasil tetap dapat dicetak normal.';arAutoPrintDecision='normal';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal juga gagal: '+fallbackError.message;}}
          }
@@ -3013,6 +3013,7 @@ const photoExitButton=$('#flowExit');
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
       auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
    if(automatic)return api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(input)});
+   if(arAutoPrintDecision==='ar')return api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify({...input,auto_print:true})});
    return kacaSendToConfiguredPrinters(sid,input);
  };
  const printButton=$cap('#printSession');
@@ -3100,7 +3101,7 @@ const photoExitButton=$('#flowExit');
    if(!settings.autoPrintEnabled||settings.additionalPrintEnabled||resultLeaving||!printButton)return;
    try{
      const response=await api('/api/print-queue');
-     const job=(response.jobs||[]).find(item=>item.session_id===sid&&item.kind==='auto');
+     const queueKind=arAutoPrintDecision==='ar'?'ar':'auto';const job=(response.jobs||[]).find(item=>item.session_id===sid&&item.kind===queueKind);
      if(!job)return;
      if(job.status==='pending'){
        printButton.textContent=job.error?.includes('JPG final')?'Menunggu JPG Final…'
