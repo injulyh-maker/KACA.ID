@@ -1,15 +1,51 @@
 # KACA Cloud AR API contract — beta
 
-This contract is the required server-side interface for the WebAR client. It is
-not evidence that the KACA Cloud backend has implemented these routes yet.
+This contract describes the beta backend implemented in `cloud_control/ar_cloud.py`
+and consumed by the GitHub Pages WebAR client. It is a beta interface, not a
+production deployment statement.
+
+## Storage isolation
+
+AR files are stored below `KACA_CLOUD_DATA_DIR/ar-assets/{ar_id}/`, separately
+from `gallery-media`, booth photos, session archives, frames, and all Google
+Drive workflows. The AR API does not modify the legacy gallery module or its
+quota accounting.
+
+## Booth-authenticated write routes
+
+Every write request uses the existing booth headers:
+
+- `X-Booth-Id`
+- `X-Booth-Key`
+
+Routes:
+
+- `POST /api/agent/ar/v1/drafts`
+  - JSON body: `{"target_aspect_ratio": 1.7777778}`
+  - Returns an opaque `ar_id` and `draft` status.
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg`
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.mind`
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.mp4`
+- `POST /api/agent/ar/v1/drafts/{ar_id}/publish`
+- `DELETE /api/agent/ar/v1/drafts/{ar_id}` (drafts only)
+
+The beta publish operation requires all three assets. Each upload is streamed
+to a temporary file, size-limited, hashed with SHA-256, and atomically renamed.
+Publish rechecks file sizes and SHA-256 digests before changing status to
+`published`. The opaque ID is not an authorization credential; booth ownership
+is checked for every write.
+
+Current per-file limits: JPEG 20 MiB, MindAR target 50 MiB, MP4 150 MiB.
 
 ## Public read routes
 
 - `GET /api/ar/v1/{ar_id}/manifest`
-- `GET /api/ar/v1/{ar_id}/assets/target.mind`
-- `GET /api/ar/v1/{ar_id}/assets/live-photo.mp4`
+- `GET|HEAD /api/ar/v1/{ar_id}/assets/target.jpg`
+- `GET|HEAD /api/ar/v1/{ar_id}/assets/target.mind`
+- `GET|HEAD /api/ar/v1/{ar_id}/assets/live-photo.mp4`
+- `OPTIONS /api/ar/v1/{ar_id}/assets/{asset_name}`
 
-The manifest response must be JSON with:
+The manifest matches the current WebAR client:
 
 ```json
 {
@@ -20,31 +56,23 @@ The manifest response must be JSON with:
 }
 ```
 
-The public read API must validate opaque IDs, return 404 for unpublished or revoked
-items, expose only explicitly published assets, and never expose credentials or
-local paths. It must set Content-Type, Content-Length, Cache-Control and CORS
-headers for `https://injulyh-maker.github.io`. MP4 delivery must support HTTP
-Range requests (206, Content-Range, Accept-Ranges). Apply rate/size limits and
-prevent directory traversal.
+Only published assets are readable. Unpublished, revoked, or unknown IDs return
+404. Public AR responses allow the GitHub Pages origin
+`https://injulyh-maker.github.io`; the middleware applies
+`Cross-Origin-Resource-Policy: cross-origin` only to `/api/ar/v1/`.
+MP4 supports single byte-range requests, including suffix ranges, and returns
+206 with `Content-Range` and `Accept-Ranges`.
 
-AR assets must use a dedicated namespace separate from legacy Photos,
-Live_Photos, Final_Results and Video_Results.
-
-## Required Windows upload API (not implemented here)
-
-Windows must authenticate using the existing KACA Cloud booth/studio identity,
-not a browser-visible API key. The Cloud backend should provide short-lived,
-scoped upload authorization, accept target JPG, MindAR target and Live Photo MP4,
-and publish the manifest only after all assets are verified. Return an opaque
-`ar_id` and QR URL:
+## WebAR QR URL
 
 `https://injulyh-maker.github.io/KACA.ID/?ar={ar_id}`
 
-Do not reuse Google Drive OAuth tokens, Client Secrets, or refresh tokens. Do not
-alter legacy Google Drive upload paths or customer media.
+## Beta limitations
 
-## Status
-
-The WebAR client and Pages workflow target this contract. The Cloud API and
-Windows upload handoff still require implementation in the KACA Cloud backend
-repository before end-to-end beta testing.
+- Windows booth UI and its existing AR publish handoff have not yet been migrated
+  from the old Google Drive publisher to these Cloud routes.
+- The target JPG is stored and retrievable, while the current browser client uses
+  the MindAR target and MP4 directly.
+- No VPS deployment or production database migration is performed by this
+  repository change. Deployment requires a separately reviewed backup and
+  manual release procedure.
