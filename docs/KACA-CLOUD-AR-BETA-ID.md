@@ -41,7 +41,7 @@ Publikasi AR adalah proses tambahan. Kegagalan kompilasi, jaringan, atau upload 
 Aset yang didukung:
 - `target.jpg`: maksimal 20 MiB.
 - `target.mind`: maksimal 50 MiB.
-- `live-photo.mp4`: maksimal 150 MiB.
+- `live-photo.webm`: maksimal 150 MiB.
 
 Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk origin GitHub Pages KACA.ID. Endpoint tulis memerlukan kredensial booth; URL publik hanya dapat membaca paket yang telah diterbitkan.
 
