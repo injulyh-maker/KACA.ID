@@ -1,68 +1,61 @@
-# KACA.ID AR — Production Cloud Porting Plan
+# KACA.ID AR — Cloud Integration and Production Gate
 
-Status: **REQUIRED BEFORE END-TO-END RELEASE**  
-Target: existing production `cloud-api` service, not the SQLite reference server.
+Status: **BETA IMPLEMENTATION — NOT DEPLOYED TO PRODUCTION**
 
-## Why this is separate
+## Verified production baseline
 
-The beta implementation in `cloud_control/ar_cloud.py` is attached to `cloud_control/server.py`, whose database adapter uses SQLite. The production preflight script explicitly blocks replacing a detected PostgreSQL + `cloud-api` deployment with this SQLite reference stack.
+The source archive reviewed from the live VPS shows that the deployed Cloud Control service uses:
 
-The WebAR Pages client is already configured for the KACA Cloud public origin, but the production origin must not be considered ready until these routes are implemented in the live API.
+- FastAPI application in `cloud_control/server.py`.
+- SQLite database at `KACA_CLOUD_DATA_DIR/cloud.sqlite3`.
+- Existing `transaction()` and `closing_sql()` helpers.
+- Booth authentication through `agent_auth`, using `X-Booth-Id` and `X-Booth-Key`, checking the booth secret hash and active, unexpired license.
+- Booth identity exposed as `booth["id"]`.
+- Persistent Cloud data mounted at `/var/lib/kaca-cloud`.
 
-## Production adapter requirements
+This corrects the earlier PostgreSQL assumption. Do not create a PostgreSQL migration or replace the Cloud service with a separate reference stack. The AR module must use the deployed Cloud's existing SQLite helpers and booth authentication.
 
-1. Reuse the production booth authentication dependency and authorization scope. Do not create a parallel booth key system.
-2. Use the existing PostgreSQL connection pool and transaction helper.
-3. Store metadata in a new AR table; use JSONB for asset metadata and indexes for booth/status lookups.
-4. Store binary assets under a dedicated AR namespace on the existing persistent storage volume. Never mix them into the legacy gallery or Drive archive directories.
-5. Enforce per-asset limits, one video variant per publication (WebM or MP4), a per-booth quota, and a minimum free-disk reserve.
-6. Publish atomically only after every required asset has been written, size-checked, and SHA-256 verified.
-7. Public GET/HEAD routes must serve only `published` assets, support byte ranges for video, and allow CORS only from `https://injulyh-maker.github.io`.
-8. Add booth-owner revocation and admin audit/override controls before exposing long-term asset cleanup.
-9. Add integration tests against a temporary PostgreSQL database or the same database adapter used by production.
+## Beta implementation
 
-## Proposed PostgreSQL metadata table
+The beta branch contains `cloud_control/ar_cloud.py`, registered from `cloud_control/server.py`. It provides:
 
-```sql
-CREATE TABLE IF NOT EXISTS ar_assets (
-    ar_id TEXT PRIMARY KEY,
-    booth_id TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'published', 'revoked')),
-    target_aspect_ratio DOUBLE PRECISION NOT NULL,
-    assets_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at BIGINT NOT NULL,
-    published_at BIGINT
-);
-
-CREATE INDEX IF NOT EXISTS idx_ar_assets_booth_status
-    ON ar_assets (booth_id, status, created_at DESC);
-```
-
-The final migration must follow the production project's naming, timestamp, and foreign-key conventions after inspecting its real schema. Do not apply this SQL blindly.
-
-## Route contract to port
-
-| Method | Route | Production behavior |
+| Method | Route | Purpose |
 |---|---|---|
-| POST | `/api/agent/ar/v1/drafts` | Booth-authenticated draft |
-| PUT | `/api/agent/ar/v1/drafts/{id}/assets/{name}` | Stream and validate one asset |
-| POST | `/api/agent/ar/v1/drafts/{id}/publish` | Verify checksums, atomically publish |
-| DELETE | `/api/agent/ar/v1/drafts/{id}` | Delete only an owned draft |
+| POST | `/api/agent/ar/v1/drafts` | Create booth-owned draft |
+| PUT | `/api/agent/ar/v1/drafts/{id}/assets/{name}` | Stream and validate an asset |
+| POST | `/api/agent/ar/v1/drafts/{id}/publish` | Verify required files and SHA-256 before publish |
+| DELETE | `/api/agent/ar/v1/drafts/{id}` | Delete an owned draft |
+| POST | `/api/agent/ar/v1/published/{id}/revoke` | Revoke an owned publication |
 | GET | `/api/ar/v1/{id}/manifest` | Public manifest for published AR |
-| GET/HEAD | `/api/ar/v1/{id}/assets/{name}` | Public published asset with Range support |
+| GET/HEAD | `/api/ar/v1/{id}/assets/{name}` | Published assets, including video byte ranges |
 
-Manifest v2 must return `media_asset` as either `live-photo.webm` (Windows) or `live-photo.mp4` (Android).
+Required package: `target.jpg`, `target.mind`, and exactly one browser-playable video (`live-photo.webm` for Windows or `live-photo.mp4` for Android). Public reads are limited to published records. CORS is restricted to `https://injulyh-maker.github.io`.
 
-## Safe deployment sequence
+AR files use a dedicated `ar-assets` directory below the Cloud data directory. They do not share the legacy gallery media namespace.
 
-1. Run `deploy/preflight-cloud-production.sh` read-only and capture the output.
-2. Identify the exact live API source, container, DB schema, and persistent volume.
-3. Implement the adapter in that live API repository; do not replace the live service.
-4. Back up the production database and AR storage volume before migration.
-5. Apply the additive PostgreSQL migration, deploy only the API image, then verify health and old gallery/booth endpoints.
-6. Run authenticated draft/upload/publish tests with a non-production booth.
-7. Test public manifest, CORS, Range requests, revoke behavior, quota rejection, and disk reserve.
-8. Only then mark the production Cloud gate complete.
+## Storage protection
 
-**This plan is not a deployment instruction. No production VPS changes have been made.**
+- Per-asset limits: target JPEG 20 MiB, MindAR target 50 MiB, video 150 MiB.
+- Per-booth quota: 2 GiB across drafts and published packages.
+- Free-space reserve: `KACA_AR_MIN_FREE_BYTES`, default 1 GiB.
+- Uploads are rejected before writing when the reserve is already reached and stopped during streaming if the next chunk would cross the reserve.
+- The reserve is a safety floor, not a substitute for monitoring, backup, or capacity planning.
+
+## Remaining production requirements
+
+1. Confirm the exact deployed source revision and compare it with the reviewed VPS archive before any deployment.
+2. Verify the live container's writable directory and ownership for `/var/lib/kaca-cloud/ar-assets`; do not change permissions broadly.
+3. Add an audit trail for AR create, publish, delete, and revoke actions using the existing audit helper.
+4. Add admin visibility for AR storage usage and safe cleanup controls, with confirmation and audit logging.
+5. Test quota accounting, concurrent uploads, disk-reserve rejection, checksum mismatch, unauthorized booth access, public CORS, Range/HEAD behavior, and revocation.
+6. Test the full Windows and Android booth flows, including QR print, AR scan, and existing normal print/Live Photo paths.
+7. Back up the Cloud database and storage before a separately approved production deployment.
+
+## Deployment restrictions
+
+- No production VPS, Cloud database, or production files are changed by beta branch commits.
+- Do not deploy the SQLite reference stack as a replacement for the live service.
+- Do not mark Cloud AR production-ready until authenticated end-to-end tests pass on a non-production booth.
+- Do not create the final Windows installer or release APK until Cloud, WebAR, Windows, and Android gates pass.
+
+**This document is a beta engineering checklist, not a deployment instruction.**
