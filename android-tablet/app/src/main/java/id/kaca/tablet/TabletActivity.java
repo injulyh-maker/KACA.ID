@@ -62,7 +62,7 @@ public final class TabletActivity extends MainActivity {
     private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest webCameraRequest;
-    private Uri lastVideoUri;
+    private Uri lastVideoUri,arResultUri;
     private static final String PTP_PERMISSION_ACTION="id.kaca.tablet.USB_CAMERA_PERMISSION";
     private int pendingUsbId=-1;
     private boolean pendingUsbCapture=false;
@@ -230,6 +230,59 @@ public final class TabletActivity extends MainActivity {
             connection.setRequestProperty("X-Booth-Key",prefs.getString("booth_key",""));
             connection.getResponseCode();
         }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+    }
+
+    private void saveARQR(String dataUrl){
+        if(lastResult==null||dataUrl==null||!dataUrl.startsWith("data:image/png;base64,")||dataUrl.length()>2200000){
+            js("window.kacaAndroid?.onARPrintFailed('Data QR tidak valid atau terlalu besar.')");return;
+        }
+        worker.execute(()->{
+            Bitmap qr=null,result=null;
+            try{
+                byte[] encoded=Base64.decode(dataUrl.substring("data:image/png;base64,".length()),Base64.DEFAULT);
+                if(encoded.length<8||encoded.length>1536*1024||encoded[0]!=(byte)0x89||encoded[1]!=0x50||encoded[2]!=0x4e||encoded[3]!=0x47)
+                    throw new IOException("PNG QR tidak valid.");
+                qr=BitmapFactory.decodeByteArray(encoded,0,encoded.length);
+                if(qr==null)throw new IOException("QR tidak dapat dibaca.");
+                result=lastResult.copy(Bitmap.Config.ARGB_8888,true);
+                Canvas canvas=new Canvas(result);
+                int size=Math.max(96,Math.round(Math.min(result.getWidth(),result.getHeight())*.18f));
+                int margin=Math.max(12,Math.round(size*.08f));
+                int left=Math.max(0,Math.round(result.getWidth()*.035f));
+                int top=Math.max(0,result.getHeight()-size-margin);
+                Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+                paint.setColor(Color.WHITE);
+                canvas.drawRect(left-margin,top-margin,left+size+margin,top+size+margin,paint);
+                canvas.drawBitmap(qr,null,new Rect(left,top,left+size,top+size),paint);
+                ContentValues values=new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-AR-QR-"+System.currentTimeMillis()+".jpg");
+                values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
+                Uri destination=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+                if(destination==null)throw new IOException("Tidak dapat menyimpan foto QR AR.");
+                try(OutputStream output=getContentResolver().openOutputStream(destination)){
+                    if(output==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),output))
+                        throw new IOException("Foto dengan QR AR gagal disimpan.");
+                }
+                arResultUri=destination;
+                js("window.kacaAndroid?.onARPrintReady()");
+            }catch(Exception e){
+                String message=e.getMessage()==null?"Gagal menyiapkan foto QR AR.":e.getMessage();
+                js("window.kacaAndroid?.onARPrintFailed("+JSONObject.quote(message)+")");
+            }finally{if(qr!=null)qr.recycle();if(result!=null)result.recycle();}
+        });
+    }
+
+    private void printARPhotoWithQR(String media,String fitting){
+        runOnUiThread(()->{
+            try{
+                if(arResultUri==null)throw new IllegalStateException("Foto dengan QR AR belum disiapkan.");
+                if(!"4R".equals(media)&&!"2R".equals(media)&&!"2R_STRIP".equals(media))throw new IllegalArgumentException("Ukuran cetak tidak valid.");
+                if(!"fit".equals(fitting)&&!"fill".equals(fitting))throw new IllegalArgumentException("Mode gambar tidak valid.");
+                boolean landscape=lastResult!=null&&lastResult.getWidth()>lastResult.getHeight();
+                AndroidPhotoPrinter.print(TabletActivity.this,arResultUri,media,fitting,landscape);
+            }catch(Exception e){notice("Gagal mencetak foto dengan QR AR: "+e.getMessage());}
+        });
     }
 
     private void publishARPhoto(String targetMindBase64,double targetAspectRatio){
@@ -480,6 +533,8 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void captureUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,true));}
         @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
+        @JavascriptInterface public void saveARQR(String dataUrl){TabletActivity.this.saveARQR(dataUrl);}
+        @JavascriptInterface public void printARPhotoWithQR(String media,String fitting){TabletActivity.this.printARPhotoWithQR(media,fitting);}
         @JavascriptInterface public void publishARPhoto(String targetMindBase64,String ratio){
             double aspect;
             try{aspect=Double.parseDouble(ratio);}catch(Exception e){notice("Rasio foto target AR tidak valid.");return;}
