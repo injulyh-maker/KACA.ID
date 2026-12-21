@@ -1,0 +1,23 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const app = fs.readFileSync('src/app.js', 'utf8');
+const drive = fs.readFileSync('backend/google_drive.py', 'utf8');
+const server = fs.readFileSync('backend/camera_server.py', 'utf8');
+
+assert.match(app, /MindAR Image Compiler|MindAR Compiler/);
+assert.match(app, /compileImageTargets\(\[image\]/);
+assert.match(app, /target_mind_base64:encoded/);
+assert.match(app, /arPublicConsent/);
+assert.doesNotMatch(app, /id="arTargetMindFile"/, 'Windows AR must not require manual .mind selection');
+
+for (const name of ['Photos', 'Live_Photos', 'Final_Results', 'Video_Results']) {
+  assert.ok(drive.includes(name), 'legacy Drive session folder missing: ' + name);
+}
+for (const asset of ['Foto_{number:02d}_{suffix}.jpg', 'Hasil_Frame.jpg', 'Live_Photo_Frame.mp4', 'GIF_Originals.gif']) {
+  assert.ok(server.includes(asset), 'legacy session archive asset missing: ' + asset);
+}
+assert.ok(server.includes("('originals.gif', os.path.join(final_dir, 'GIF_Originals.gif'))"));
+assert.ok(server.includes("('output_live.mp4', os.path.join(live_dir, 'Live_Photo_Frame.mp4'))"));
+
+console.log('Automatic AR target compilation and legacy Drive archive contract: OK');
