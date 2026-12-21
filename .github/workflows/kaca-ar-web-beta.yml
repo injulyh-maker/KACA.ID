@@ -7,6 +7,10 @@ on:
     paths:
       - "ar-web/**"
       - "backend/camera_server.py"
+      - "backend/print_queue.py"
+      - "backend/tests/test_qr_print.py"
+      - "backend/tests/test_print_queue.py"
+      - "backend/tests/test_priority_print_asset_matrix.py"
       - "cloud_control/**"
       - "src/app.js"
       - "tests/windows_automatic_ar_contract_test.js"
@@ -19,6 +23,10 @@ on:
     paths:
       - "ar-web/**"
       - "backend/camera_server.py"
+      - "backend/print_queue.py"
+      - "backend/tests/test_qr_print.py"
+      - "backend/tests/test_print_queue.py"
+      - "backend/tests/test_priority_print_asset_matrix.py"
       - "cloud_control/**"
       - "src/app.js"
       - "cloud_control/tests/test_ar_cloud.py"
