@@ -6,7 +6,7 @@ import cv2
 
 SERVER=Path(__file__).resolve().parents[1]/'camera_server.py'
 module=ast.parse(SERVER.read_text(encoding='utf8'),str(SERVER))
-names={'_blend_drive_qr','_refresh_drive_qr_output'}
+names={'_blend_drive_qr','_refresh_drive_qr_output','_blend_ar_qr','_refresh_ar_qr_output'}
 functions=[node for node in module.body if isinstance(node,ast.FunctionDef) and node.name in names]
 assert len(functions)==2
 class QRTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class QRTests(unittest.TestCase):
             assert cv2.imwrite(str(folder/'output.jpg'),source)
             archive=Path(tmp)/'customer';archive.mkdir()
             env={'__builtins__':__builtins__,'cv2':cv2,'os':os,'re':re,'json':json,
-                 'hashlib':hashlib,'shutil':shutil,'SESSIONS_DIR':str(sessions),'FRAMES_DIR':str(frames),
+                 'hashlib':hashlib,'shutil':shutil,'np':np,'_cached_frame_png':lambda _id:None,'SESSIONS_DIR':str(sessions),'FRAMES_DIR':str(frames),
                  'print_qr_render_lock':threading.RLock(),
                  '_preferred_share_url':lambda data:data.get('drive_url','')}
             exec(compile(ast.Module(body=functions,type_ignores=[]),str(SERVER),'exec'),env)
@@ -35,4 +35,33 @@ class QRTests(unittest.TestCase):
             self.assertLess(int(np.count_nonzero(difference[:100, :])),10)
             self.assertLess(int(np.count_nonzero(difference[:, 350:])),10)
             self.assertTrue(manifest['print_qr_ready'])
+    def test_ar_qr_is_composed_separately_and_keeps_legacy_drive_qr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sessions=Path(tmp)/'sessions';frames=Path(tmp)/'frames'
+            sid='ar-qr-session-0123';folder=sessions/sid;folder.mkdir(parents=True);frames.mkdir()
+            source=np.full((900,600,3),140,dtype=np.uint8)
+            assert cv2.imwrite(str(folder/'output.jpg'),source)
+            env={'__builtins__':__builtins__,'cv2':cv2,'np':np,'os':os,'re':re,'json':json,
+                 'hashlib':hashlib,'shutil':shutil,'SESSIONS_DIR':str(sessions),'FRAMES_DIR':str(frames),
+                 'print_qr_render_lock':threading.RLock(),'_cached_frame_png':lambda _id:None,
+                 '_preferred_share_url':lambda data:data.get('drive_url','')}
+            exec(compile(ast.Module(body=functions,type_ignores=[]),str(SERVER),'exec'),env)
+            manifest={'id':sid,'drive_qr_enabled':True,
+                      'drive_url':'https://drive.google.com/drive/folders/LEGACY12345',
+                      'drive_qr_layout':{'x':.70,'y':.70,'w':.20,'h':.20},
+                      'ar_qr_enabled':True,
+                      'ar_url':'https://injulyh-maker.github.io/KACA.ID/?ar=abcdefgh1234',
+                      'ar_qr_layout':{'x':.05,'y':.70,'w':.20,'h':.20}}
+            self.assertTrue(env['_refresh_drive_qr_output'](manifest))
+            self.assertTrue(env['_refresh_ar_qr_output'](manifest))
+            legacy=cv2.imread(str(folder/'output_print_qr.jpg'))
+            combined=cv2.imread(str(folder/'output_print_ar_qr.jpg'))
+            self.assertIsNotNone(legacy);self.assertIsNotNone(combined)
+            self.assertTrue(manifest['ar_print_qr_ready'])
+            self.assertTrue(manifest['ar_qr_embedded'])
+            self.assertTrue(np.array_equal(cv2.imread(str(folder/'output.jpg')),source))
+            diff=np.max(abs(combined.astype(np.int16)-legacy.astype(np.int16)),axis=2)
+            self.assertGreater(int(np.count_nonzero(diff[620:830,10:190])),100)
+            self.assertLess(int(np.count_nonzero(diff[:100,:])),10)
+
 if __name__=='__main__':unittest.main()
