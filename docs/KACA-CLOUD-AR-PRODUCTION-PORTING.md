@@ -33,6 +33,26 @@ Required package: `target.jpg`, `target.mind`, and exactly one browser-playable 
 
 AR files use a dedicated `ar-assets` directory below the Cloud data directory. They do not share the legacy gallery media namespace.
 
+## Minimal integration point in the reviewed VPS source
+
+The reviewed VPS archive does not yet import or register `ar_cloud.py`. Its `server.py` already defines the required `DATA`, `transaction`, `closing_sql`, `agent_auth`, `audit`, and `unix` helpers. After copying the reviewed beta module into the matching `cloud_control/ar_cloud.py` path, the additive registration point is after the existing admin-storage registration at the end of `server.py`:
+
+```python
+from cloud_control.ar_cloud import attach_ar_cloud
+
+attach_ar_cloud(
+    app,
+    data=DATA,
+    transaction=transaction,
+    closing_sql=closing_sql,
+    agent_auth=agent_auth,
+    unix=unix,
+    audit=audit,
+)
+```
+
+This is a source-level integration note only. It has not been applied to the VPS. Before any deployment, compare the exact source revision again, validate Python imports and route registration in a staging copy, and run the full AR test suite.
+
 ## Storage protection
 
 - Per-asset limits: target JPEG 20 MiB, MindAR target 50 MiB, video 150 MiB.
