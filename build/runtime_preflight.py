@@ -12,7 +12,7 @@ for package in ("cv2", "numpy", "PIL", "qrcode", "fastapi", "uvicorn", "cryptogr
 source = Path(__file__).resolve().parents[1] / "backend"
 if source.is_dir():
     sys.path.insert(0, str(source))
-    for local in ("canon_edsdk_runtime", "google_drive", "session_retention", "doku_qris", "whatsapp_gateway"):
+    for local in ("canon_edsdk_runtime", "google_drive", "ar_drive", "session_retention", "doku_qris", "whatsapp_gateway"):
         importlib.import_module(local)
         print(f"[OK] backend/{local}.py import")
 print("[OK] Bundled Python runtime ready", sys.version.split()[0])
