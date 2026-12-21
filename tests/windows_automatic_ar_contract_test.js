@@ -30,6 +30,10 @@ assert.ok(server.includes('output_print_ar_qr.jpg'), 'AR QR print asset missing'
 assert.match(app, /Cetak ulang dengan QR AR/);
 assert.match(printQueue, /'auto', 'secondary', 'ar'/);
 assert.match(printQueue, /kind == 'ar'/);
+assert.match(printQueue, /'ar_secondary'/, 'AR print queue must support the configured secondary printer');
+assert.match(server, /kind='ar_secondary'/, 'AR print endpoint must enqueue secondary printer independently');
+assert.match(server, /ar_secondary_print_completed/, 'AR printer acknowledgements must be isolated');
+
 assert.match(app, /id="arDeclineButton"/, 'customer must have an explicit normal-print choice');
 assert.match(app, /arPhotoEnabled===true\?'pending':'normal'/, 'AR-enabled sessions must wait for a customer consent decision');
 assert.match(app, /arAutoPrintDecision!=='normal'/, 'automatic normal printing must wait until the customer declines or AR fails');
