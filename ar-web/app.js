@@ -6,28 +6,29 @@ const button = $("start");
 const statusNode = $("status");
 const stage = $("ar-stage");
 const params = new URLSearchParams(location.search);
-const manifestId = params.get("manifest");
-const apiKey = window.KACA_AR_CONFIG?.driveApiKey || "";
+const arId = params.get("ar") || params.get("id") || "";
+const CLOUD_ORIGIN = "https://kacastudio.id";
+const SAFE_AR_ID = /^[A-Za-z0-9_-]{8,100}$/;
 
 function status(message) { statusNode.textContent = message; }
 
-function driveMediaUrl(fileId) {
-  if (!/^[A-Za-z0-9_-]{10,200}$/.test(String(fileId || ""))) {
-    throw new Error("ID file Google Drive pada manifest tidak valid.");
-  }
-  return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(apiKey)}`;
+function cloudAssetUrl(kind) {
+  if (!SAFE_AR_ID.test(arId)) throw new Error("ID AR pada QR tidak valid.");
+  if (!["target.mind", "live-photo.mp4"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
+  return `${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/assets/${kind}`;
 }
 
 async function loadManifest() {
-  if (!manifestId) throw new Error("QR tidak menyertakan ID manifest AR.");
-  if (!apiKey || apiKey.includes("REPLACE_WITH")) {
-    throw new Error("API key Google Drive belum dikonfigurasi pada config.js.");
-  }
-  const response = await fetch(driveMediaUrl(manifestId), { cache: "no-store" });
-  if (!response.ok) throw new Error(`Manifest Drive tidak dapat dibaca (HTTP ${response.status}). Pastikan file dibagikan sebagai Reader.`);
+  if (!SAFE_AR_ID.test(arId)) throw new Error("QR tidak menyertakan ID AR KACA.ID yang valid.");
+  const response = await fetch(`${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/manifest`, {
+    cache: "no-store",
+    credentials: "omit",
+    headers: { "Accept": "application/json" }
+  });
+  if (!response.ok) throw new Error(`Data AR KACA Cloud tidak dapat dibaca (HTTP ${response.status}).`);
   const manifest = await response.json();
-  if (manifest.schema !== "kaca-ar-manifest/v1") throw new Error("Versi manifest AR tidak didukung.");
-  if (!manifest.target_mind_file_id || !manifest.video_file_id) throw new Error("Manifest belum memiliki target MindAR dan video.");
+  if (manifest.schema !== "kaca-ar-manifest/v2") throw new Error("Versi manifest AR Cloud tidak didukung.");
+  if (manifest.ar_id !== arId) throw new Error("ID AR pada manifest tidak cocok.");
   const ratio = Number(manifest.target_aspect_ratio);
   if (!Number.isFinite(ratio) || ratio <= 0.1 || ratio > 10) throw new Error("Rasio foto target pada manifest tidak valid.");
   return manifest;
@@ -35,13 +36,13 @@ async function loadManifest() {
 
 async function startExperience() {
   button.disabled = true;
-  status("Mengambil data AR dari Google Drive…");
+  status("Mengambil data AR dari KACA Cloud…");
   let mindar;
   let video;
   try {
     const manifest = await loadManifest();
-    const targetUrl = driveMediaUrl(manifest.target_mind_file_id);
-    const videoUrl = driveMediaUrl(manifest.video_file_id);
+    const targetUrl = cloudAssetUrl("target.mind");
+    const videoUrl = cloudAssetUrl("live-photo.mp4");
     video = document.createElement("video");
     video.src = videoUrl;
     video.crossOrigin = "anonymous";
@@ -77,6 +78,5 @@ async function startExperience() {
 }
 
 button.addEventListener("click", startExperience);
-if (!manifestId) status("Buka halaman ini melalui QR AR KACA.ID.");
-else if (!apiKey || apiKey.includes("REPLACE_WITH")) status("Konfigurasi API key diperlukan sebelum uji Drive.");
-else { button.disabled = false; status("Siap memuat AR Photo dari Google Drive."); }
+if (!SAFE_AR_ID.test(arId)) status("Buka halaman ini melalui QR AR KACA.ID.");
+else { button.disabled = false; status("Siap memuat AR Photo dari KACA Cloud."); }
