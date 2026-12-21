@@ -32,7 +32,7 @@ function explain(el){
 function ensureUI(){
  if($('#kacaGuideFloating'))return;
  const fab=document.createElement('button');fab.id='kacaGuideFloating';fab.type='button';fab.className='kaca-guide-fab';fab.innerHTML='<span class="kaca-guide-fab-icon" aria-hidden="true">?</span><span>Petunjuk</span>';fab.setAttribute('aria-label','Buka petunjuk penggunaan');
- fab.addEventListener('click',()=>{state.manual=true;state.skipped=false;state.enabled=true;persist();state.index=0;refreshTargets();show();});
+ fab.addEventListener('click',()=>{state.manual=true;state.index=0;refreshTargets();show();});
  const tip=document.createElement('section');tip.id='kacaGuideTooltip';tip.className='kaca-guide-tooltip';tip.hidden=true;tip.setAttribute('role','region');tip.setAttribute('aria-label','Petunjuk penggunaan');
  tip.innerHTML='<div class="kaca-guide-top"><span class="kaca-guide-count"></span><button type="button" class="kaca-guide-close" aria-label="Tutup petunjuk">×</button></div><strong class="kaca-guide-title"></strong><p class="kaca-guide-description"></p><div class="kaca-guide-actions"><button type="button" class="kaca-guide-skip">Skip Petunjuk</button><button type="button" class="kaca-guide-next">Next <span aria-hidden="true">→</span></button></div>';
  document.body.append(fab,tip);
@@ -83,9 +83,18 @@ function next(){
  if(state.index>=state.targets.length){state.manual=false;hide();return;}
  show();
 }
+function mountGuideSettings(){
+ if(window.kacaCurrentMenu!=='sessionSettings'||!$('#content')||$('#kacaGuideSettings'))return;
+ const panel=document.createElement('section');panel.id='kacaGuideSettings';panel.className='panel kaca-guide-settings';
+ panel.innerHTML='<div class="eyebrow2">KACA.ID / BANTUAN</div><h3>Petunjuk Penggunaan Sesi</h3><p class="muted">Tampilkan penjelasan singkat di dekat tombol saat operator pertama kali memasuki sesi. Tombol Petunjuk tetap tersedia untuk membuka panduan manual.</p><label class="kaca-guide-setting-row"><input id="kacaGuideAutoEnabled" type="checkbox"><span><b>Aktifkan petunjuk otomatis</b><small>Jelaskan tombol dan fitur secara berurutan pada setiap halaman sesi.</small></span></label><div class="actions"><button type="button" class="btn secondary" id="kacaGuideReset">Aktifkan Ulang Panduan</button></div>';
+ $('#content').append(panel);
+ const input=$('#kacaGuideAutoEnabled',panel);input.checked=state.enabled&&!state.skipped;
+ input.addEventListener('change',()=>{state.enabled=input.checked;state.skipped=!input.checked;state.manual=false;persist();if(input.checked){state.index=0;scheduleRefresh();}else hide();});
+ $('#kacaGuideReset',panel).addEventListener('click',()=>{state.enabled=true;state.skipped=false;state.manual=false;state.index=0;persist();input.checked=true;});
+}
 function scheduleRefresh(){
  if(state.refreshQueued)return;state.refreshQueued=true;
- requestAnimationFrame(()=>{state.refreshQueued=false;const root=sessionRoot();if(root!==state.pageRoot){state.index=0;refreshTargets();if(state.enabled&&!state.skipped&&!state.manual&&state.targets.length)show();else if(state.manual&&state.targets.length)show();else hide();return;}
+ requestAnimationFrame(()=>{state.refreshQueued=false;mountGuideSettings();const root=sessionRoot();if(root!==state.pageRoot){state.index=0;refreshTargets();if(state.enabled&&!state.skipped&&!state.manual&&state.targets.length)show();else if(state.manual&&state.targets.length)show();else hide();return;}
  if(!root){hide();return;}
  if($('#kacaGuideTooltip')&&!$('#kacaGuideTooltip').hidden){refreshTargets();if(state.targets[state.index])show();else hide();}
  else if(state.enabled&&!state.skipped&&!state.manual){refreshTargets();if(state.targets.length)show();}
@@ -99,7 +108,7 @@ function init(){
  scheduleRefresh();
 }
 window.kacaInteractiveGuide={
- open(){state.manual=true;state.index=0;state.skipped=false;state.enabled=true;persist();show();},
+ open(){state.manual=true;state.index=0;show();},
  close:hide,
  enable(value){state.enabled=Boolean(value);if(state.enabled){state.skipped=false;state.manual=false;persist();state.index=0;scheduleRefresh();}else{state.skipped=true;persist();hide();}},
  reset(){state.skipped=false;state.enabled=true;state.index=0;persist();scheduleRefresh();},
