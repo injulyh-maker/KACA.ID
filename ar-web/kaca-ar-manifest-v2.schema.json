@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kaca.id/schemas/kaca-ar-manifest-v2.json",
+  "title": "KACA.ID Cloud AR manifest v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "ar_id", "target_aspect_ratio", "playback"],
+  "properties": {
+    "schema": { "const": "kaca-ar-manifest/v2" },
+    "ar_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "target_aspect_ratio": {
+      "type": "number",
+      "exclusiveMinimum": 0.1,
+      "maximum": 10
+    },
+    "playback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["loop", "muted"],
+      "properties": {
+        "loop": { "type": "boolean" },
+        "muted": { "type": "boolean" }
+      }
+    }
+  }
+}
