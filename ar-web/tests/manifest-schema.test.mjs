@@ -37,7 +37,7 @@ test("Cloud AR writes are booth-authenticated and assets are isolated", () => {
 });
 
 test("Cloud AR publishes only complete asset sets and supports WebM ranges", () => {
-  for (const asset of ["target.jpg", "target.mind", "live-photo.mp4"]) {
+  for (const asset of ["target.jpg", "target.mind", "live-photo.webm"]) {
     assert.ok(cloud.includes(asset));
   }
   assert.ok(cloud.includes("Content-Range"));
