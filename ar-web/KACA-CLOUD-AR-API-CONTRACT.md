@@ -67,12 +67,30 @@ MP4 supports single byte-range requests, including suffix ranges, and returns
 
 `https://injulyh-maker.github.io/KACA.ID/?ar={ar_id}`
 
+## Windows booth handoff
+
+The Windows result slide now calls the Electron preload method
+`publishARPhoto(sessionId, payload)`. The Cloud Agent performs the upload using
+its existing signed-license state and booth credentials:
+
+1. Create an authenticated AR draft with the final image aspect ratio.
+2. Stream the local `output.jpg` to `target.jpg`.
+3. Upload the compiled MindAR target as `target.mind`.
+4. Stream the local `output_live.mp4` to `live-photo.mp4`.
+5. Publish only after Cloud confirms the complete asset set.
+6. Return the GitHub Pages QR URL to the result slide.
+
+The existing Google Drive session/gallery workers are not changed by this
+handoff. Original photos, GIF, session archive, and existing gallery QR keep
+their previous storage routes. The old local `/ar/publish` endpoint and
+Google Drive AR publisher import have been removed from the camera backend.
+
 ## Beta limitations
 
-- Windows booth UI and its existing AR publish handoff have not yet been migrated
-  from the old Google Drive publisher to these Cloud routes.
-- The target JPG is stored and retrievable, while the current browser client uses
-  the MindAR target and MP4 directly.
-- No VPS deployment or production database migration is performed by this
-  repository change. Deployment requires a separately reviewed backup and
-  manual release procedure.
+- The Windows-to-Cloud handoff has static contract coverage but still needs an
+  end-to-end test with a licensed booth and a real completed session.
+- GitHub Pages is not yet enabled for GitHub Actions in repository settings;
+  therefore the public WebAR client is not yet deployed.
+- No VPS deployment or production database migration has been performed.
+  Deployment requires a separately reviewed backup and manual release
+  procedure.
