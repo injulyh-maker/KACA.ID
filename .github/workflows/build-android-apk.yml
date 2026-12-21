@@ -2,7 +2,7 @@ name: KACA.ID - Android Tablet APK (beta)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/kaca-ar-web-beta]
     paths:
       - 'android-tablet/**'
       - '.github/workflows/build-android-apk.yml'
