@@ -29,6 +29,7 @@ ASSET_LIMITS = {
 REQUIRED_ASSETS = ("target.jpg", "target.mind")
 VIDEO_ASSETS = ("live-photo.webm", "live-photo.mp4")
 TOTAL_LIMIT = sum(ASSET_LIMITS.values())
+AR_QUOTA_BYTES = 2 * 1024 * 1024 * 1024  # per booth, includes drafts and published AR packages
 CHUNK_SIZE = 1024 * 1024
 
 
@@ -209,6 +210,24 @@ def attach_ar_cloud(
                 aggregate = sum(int(item.get("size", 0)) for item in metadata.values())
                 if aggregate - previous + total > TOTAL_LIMIT:
                     raise HTTPException(413, "Total aset AR melebihi batas")
+                if asset_name in VIDEO_ASSETS and any(
+                    name in metadata for name in VIDEO_ASSETS if name != asset_name
+                ):
+                    raise HTTPException(409, "Draft AR hanya boleh memakai satu format video.")
+
+                booth_rows = con.execute(
+                    "SELECT assets_json FROM ar_assets WHERE booth_id=? AND status!='revoked'",
+                    (str(booth["id"]),),
+                ).fetchall()
+                booth_used = 0
+                for booth_row in booth_rows:
+                    try:
+                        booth_metadata = json.loads(booth_row["assets_json"] or "{}")
+                        booth_used += sum(int(item.get("size", 0)) for item in booth_metadata.values())
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                if booth_used - previous + total > AR_QUOTA_BYTES:
+                    raise HTTPException(413, "Kuota penyimpanan AR booth telah tercapai.")
 
                 os.replace(temporary, destination)
                 metadata[asset_name] = {
