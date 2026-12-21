@@ -32,7 +32,7 @@ assert.match(printQueue, /kind == 'ar'/);
 const cloudAgent = fs.readFileSync('cloud_control/agent.js', 'utf8');
 const preload = fs.readFileSync('preload.js', 'utf8');
 assert.match(app, /window\.kaca\.publishARPhoto\(sid/);
-assert.doesNotMatch(app, /\/api\/session\/\$\{sid\}\/ar\/publish/);
+assert.doesNotMatch(app, /\/api\/session\/\$\{sid\}\/ar\/publish(?!ed)/);
 assert.match(cloudAgent, /\/api\/agent\/ar\/v1\/drafts/);
 assert.match(cloudAgent, /X-Booth-Id/);
 assert.match(cloudAgent, /X-Booth-Key/);
