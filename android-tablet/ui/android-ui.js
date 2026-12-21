@@ -274,6 +274,19 @@ async function ensureMindARCompiler(){
  return Compiler;
 }
 function setARStatus(message){const el=$('#arStatus');if(el)el.textContent=message;}
+async function renderARQr(url){
+ const canvas=$('#arQrCanvas');if(!canvas)return;
+ if(!window.QRCode){
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
+   script.onload=resolve;script.onerror=()=>reject(new Error('Library QR gagal dimuat.'));
+   document.head.appendChild(script);
+  });
+ }
+ await window.QRCode.toCanvas(canvas,url,{width:220,margin:2,errorCorrectionLevel:'M'});
+ canvas.hidden=false;
+}
 async function publishAndroidAR(){
  if(arPublishBusy)return;
  if(!lastPhoto){toast('Ambil foto terlebih dahulu.');return;}
@@ -305,7 +318,7 @@ window.kacaAndroid={
   <div class="panel android-ar-panel"><div class="eyebrow2">KACA.ID / AUGMENTED REALITY</div><h3>AR Photo Beta</h3><p class="android-note">Rekam video singkat, lalu sistem membuat target foto dan mengunggah paket AR ke KACA Cloud. Tautan QR dapat dibagikan setelah publikasi.</p>
   <label class="frame-enable-check"><input type="checkbox" id="arConsent"> Saya menyetujui foto dan video ini dibagikan publik melalui QR AR.</label>
   <div class="android-action-row"><button class="btn secondary" id="recordARVideo">1. Rekam Video AR</button><button class="btn" id="publishARButton" disabled>2. Buat & Publikasikan AR</button><button class="btn secondary" id="arOpenLink" hidden>Buka Halaman AR</button></div>
-  <div class="notice" id="arStatus">Persetujuan diperlukan. Rekam video AR sebelum publikasi.</div></div>
+  <div class="notice" id="arStatus">Persetujuan diperlukan. Rekam video AR sebelum publikasi.</div><canvas id="arQrCanvas" hidden aria-label="QR AR KACA.ID"></canvas></div>
   <div class="android-action-row"><button class="btn" id="again">Foto Lagi</button><button class="btn secondary" id="share">Bagikan</button><button class="btn secondary" id="home">Dashboard</button></div>`));
   $('#again').onclick=()=>capture();$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=dashboard;
   $('#recordARVideo').onclick=()=>{hasArVideo=false;setARStatus('Membuka kamera untuk merekam video AR…');native.recordVideo();};
@@ -318,7 +331,7 @@ window.kacaAndroid={
  },
  onVideoReady:()=>{hasArVideo=true;const b=$('#publishARButton');if(b)b.disabled=false;setARStatus('Video siap. Centang persetujuan pelanggan, lalu buat AR Photo.');},
  onVideoCancelled:()=>{hasArVideo=false;const b=$('#publishARButton');if(b)b.disabled=true;setARStatus('Perekaman video dibatalkan.');},
- onARPublished:(url)=>{setARStatus('AR Photo berhasil dipublikasikan. URL: '+url);const b=$('#arOpenLink');if(b){b.hidden=false;b.onclick=()=>native.openUrl(url);}},
+ onARPublished:(url)=>{setARStatus('AR Photo berhasil dipublikasikan. URL: '+url);const b=$('#arOpenLink');if(b){b.hidden=false;b.onclick=()=>native.openUrl(url);}renderARQr(url).catch(e=>setARStatus('AR terbit, tetapi QR gagal dibuat: '+e.message));},
  onARPublishFailed:(message)=>{setARStatus('Publikasi AR gagal: '+message);const b=$('#publishARButton');if(b)b.disabled=false;}
 };
 
