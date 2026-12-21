@@ -2294,14 +2294,26 @@ def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, m
     scale = min(1.0, 960.0 / max(w, h))
     w = max(2, int(w * scale) // 2 * 2)
     h = max(2, int(h * scale) // 2 * 2)
+    # Read the cadence from the camera that is actually being recorded.
+    # In MultiCam angle 2, querying the primary DSLR reports the wrong FPS
+    # (and may be unavailable for a secondary-only source such as a UVC webcam).
     fps = 10.0
     try:
-        with capture_lock:
-            if cap is not None and cap.isOpened():
-                reported = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-                if 5.0 <= reported <= 60.0: fps = min(10.0, reported)
-    except Exception:
-        pass
+        if int(source or 0) == 1:
+            with secondary_lock:
+                source_cap = secondary_cap
+                if source_cap is not None and source_cap.isOpened():
+                    reported = float(source_cap.get(cv2.CAP_PROP_FPS) or 0)
+                else:
+                    reported = 0.0
+        else:
+            with capture_lock:
+                source_cap = cap
+                reported = float(source_cap.get(cv2.CAP_PROP_FPS) or 0) if source_cap is not None and source_cap.isOpened() else 0.0
+        if 5.0 <= reported <= 60.0:
+            fps = min(10.0, reported)
+    except Exception as exc:
+        print(f'[LIVE_PHOTO_FPS_WARNING] source={int(source or 0)} error={exc!r}; using {fps:.2f}fps', flush=True)
     writer = None
     chosen = None
     for candidate in ('mp4v', 'avc1', 'H264', 'MP4V'):
@@ -5947,15 +5959,20 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                     return self.send_json({'ok':False,'error':'Belum ada sesi aktif.'},409)
                 if not active_session.get('live_photo_enabled'):
                     return self.send_json({'ok':True,'recording':False,'disabled':True})
-                if not state.get('camera_open') or latest_frame is None:
-                    return self.send_json({'ok':False,'error':'Kamera belum mengirim frame.'},503)
-                next_number=max([int(p.get('number',0)) for p in active_session.get('photos',[])] or [0])+1
                 source=int(active_session.get('camera_angle',0) or 0)
+                # Validate the selected angle itself. Requiring the primary DSLR
+                # frame here incorrectly blocks recording from a healthy webcam
+                # on angle 2 when the primary stream is temporarily unavailable.
                 if source==1:
-                    with secondary_lock: first_frame=None if latest_secondary_frame is None else latest_secondary_frame.copy()
+                    with secondary_lock:
+                        first_frame=None if latest_secondary_frame is None else latest_secondary_frame.copy()
                 else:
-                    with frame_condition: first_frame=None if latest_frame is None else latest_frame.copy()
-                if first_frame is None: return self.send_json({'ok':False,'error':'Kamera angle yang dipilih belum menghasilkan frame.'},503)
+                    with frame_condition:
+                        first_frame=None if latest_frame is None else latest_frame.copy()
+                if first_frame is None:
+                    label='Kamera 2 (webcam)' if source==1 else 'Kamera 1 (DSLR)'
+                    return self.send_json({'ok':False,'error':f'{label} belum mengirim frame.'},503)
+                next_number=max([int(p.get('number',0)) for p in active_session.get('photos',[])] or [0])+1
                 duration_seconds=max(5,min(30,int(data.get('duration_seconds',active_session.get('live_photo_duration_seconds',5)) or 5)))
                 active_session['live_photo_duration_seconds']=duration_seconds
                 ok=start_shot_live_photo(active_session['id'],next_number,first_frame,duration_seconds,active_session.get('mirror',False),source,(active_session.get('settings',{}) or {}).get('video_quality','high'),*_session_camera_orientation(active_session,source))

@@ -8,6 +8,8 @@ css = (ROOT / "src" / "style.css").read_text(encoding="utf-8")
 assert "OpenCV (reuse)" in backend, "secondary OpenCV camera reuse guard missing"
 assert "'reused': True" in backend, "secondary camera idempotency response missing"
 assert "requested_angle == 1" in backend, "session start does not validate selected camera angle"
+assert "source_cap = secondary_cap" in backend, "Live Photo FPS must come from selected secondary camera"
+assert "label='Kamera 2 (webcam)' if source==1" in backend, "Live Photo readiness must validate selected angle, not primary DSLR"
 assert "filterPreviewLive" not in app, "Filter slide should not initialize Live Photo decoding"
 assert '<video id="resultLiveVideo" autoplay muted loop playsinline' in app, "Result Live Photo autoplay missing"
 assert '<video id="resultLiveVideo" controls' not in app, "Result Live Photo native controls must remain hidden"
