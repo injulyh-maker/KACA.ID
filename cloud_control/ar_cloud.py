@@ -93,6 +93,7 @@ def attach_ar_cloud(
     closing_sql,
     agent_auth,
     unix,
+    audit=None,
 ):
     data = Path(data).resolve()
     root = (data / "ar-assets").resolve()
@@ -145,6 +146,8 @@ def attach_ar_cloud(
                        VALUES (?, ?, 'draft', ?, '{}', ?)""",
                     (ar_id, str(booth["id"]), ratio, _now(unix)),
                 )
+                if audit:
+                    audit(con, str(booth["id"]), "ar.draft.created", str(booth["id"]), ar_id)
         except Exception:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -290,6 +293,8 @@ def attach_ar_cloud(
             ).rowcount
             if changed != 1:
                 raise HTTPException(409, "Draft AR sudah berubah")
+            if audit:
+                audit(con, str(booth["id"]), "ar.published", str(booth["id"]), ar_id)
 
         return {
             "ok": True,
@@ -308,6 +313,8 @@ def attach_ar_cloud(
             ).rowcount
             if deleted != 1:
                 raise HTTPException(409, "Draft AR sudah berubah")
+            if audit:
+                audit(con, str(booth["id"]), "ar.draft.deleted", str(booth["id"]), ar_id)
         shutil.rmtree(root / ar_id, ignore_errors=True)
         return {"ok": True, "deleted": True}
 
@@ -325,6 +332,8 @@ def attach_ar_cloud(
             ).rowcount
             if changed != 1:
                 raise HTTPException(409, "Status publikasi AR sudah berubah")
+            if audit:
+                audit(con, str(booth["id"]), "ar.revoked", str(booth["id"]), ar_id)
         folder = root / ar_id
         shutil.rmtree(folder, ignore_errors=True)
         if not folder.exists():
