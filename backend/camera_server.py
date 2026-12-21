@@ -1638,132 +1638,11 @@ def _blend_drive_qr(canvas, session):
         print('[GOOGLE_DRIVE_FRAME_QR_ERROR]', repr(exc), flush=True)
     return canvas
 
-def _blend_ar_qr(canvas, session):
-    """Burn the public AR URL into a separate printable copy, never output.jpg."""
-    url = str((session or {}).get('ar_url') or '').strip()
-    if not session.get('ar_qr_enabled') or not url.startswith('https://'):
-        return canvas
-    try:
-        layout = session.get('ar_qr_layout') or {'x': .02, 'y': .78, 'w': .16, 'h': .16}
-        if not isinstance(layout, dict):
-            raise ValueError('Posisi QR AR tidak valid.')
-        ch, cw = canvas.shape[:2]
-        fit_x = fit_y = 0.0
-        fit_w, fit_h = float(cw), float(ch)
-        frame_id = session.get('frame_id') or (session.get('settings') or {}).get('frame_id')
-        if frame_id and re.fullmatch('[a-f0-9]{12,32}', str(frame_id)):
-            frame = _cached_frame_png(frame_id)
-            if frame is not None and frame.shape[1] and frame.shape[0]:
-                fh, fw = frame.shape[:2]
-                scale = min(cw / float(fw), ch / float(fh))
-                fit_w, fit_h = fw * scale, fh * scale
-                fit_x, fit_y = (cw-fit_w)/2.0, (ch-fit_h)/2.0
-        import qrcode
-        qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=1, border=4)
-        qr.add_data(url)
-        qr.make(fit=True)
-        matrix = np.asarray(qr.get_matrix(), dtype='uint8')
-        x = max(0.0, min(.99, float(layout.get('x', .02))))
-        y = max(0.0, min(.99, float(layout.get('y', .78))))
-        w = max(.04, min(.5, float(layout.get('w', .16))))
-        h = max(.04, min(.5, float(layout.get('h', w))))
-        size = max(1, int(round(min(w*fit_w, h*fit_h))))
-        if size < 64:
-            raise ValueError('Area QR AR terlalu kecil; ukuran minimal 64 piksel.')
-        left = int(round(fit_x + x*fit_w + (w*fit_w-size)/2.0))
-        top = int(round(fit_y + y*fit_h + (h*fit_h-size)/2.0))
-        left = max(0, min(cw-size, left))
-        top = max(0, min(ch-size, top))
-        size = min(size, cw-left, ch-top)
-        qr_img = cv2.resize(255 - matrix*255, (size, size), interpolation=cv2.INTER_NEAREST)
-        canvas[top:top+size, left:left+size] = cv2.cvtColor(qr_img, cv2.COLOR_GRAY2BGR)
-        session['ar_qr_embedded'] = True
-        session.pop('ar_qr_embed_error', None)
-    except Exception as exc:
-        session['ar_qr_embedded'] = False
-        session['ar_qr_embed_error'] = str(exc)
-        print('[KACA_AR_QR_EMBED_ERROR]', repr(exc), flush=True)
-    return canvas
-
-
-def _refresh_ar_qr_output(session):
-    with print_qr_render_lock:
-        return _refresh_ar_qr_output_locked(session)
-
-
-def _refresh_ar_qr_output_locked(session):
-    """Create output_print_ar_qr.jpg; include the existing Drive QR when enabled."""
-    if not (session or {}).get('ar_qr_enabled'):
-        return False
-    url = str(session.get('ar_url') or '').strip()
-    if not url.startswith('https://'):
-        return False
-    sid = str(session.get('id') or '')
-    if not re.fullmatch('[A-Za-z0-9_-]{6,64}', sid):
-        return False
-    folder = os.path.join(SESSIONS_DIR, sid)
-    if session.get('drive_qr_enabled'):
-        if not _refresh_drive_qr_output(session):
-            return False
-        src = os.path.join(folder, 'output_print_qr.jpg')
-    else:
-        src = os.path.join(folder, 'output.jpg')
-    dst = os.path.join(folder, 'output_print_ar_qr.jpg')
-    if not os.path.isfile(src):
-        return False
-    try:
-        revision = (url + '|' + json.dumps(session.get('ar_qr_layout') or {}, sort_keys=True)
-                    + '|render=' + str(session.get('render_revision') or 'preview')
-                    + '|source=' + str(os.stat(src).st_mtime_ns))
-        stamp = os.path.join(folder, 'output_print_ar_qr.meta.json')
-        fingerprint = hashlib.sha256(revision.encode('utf-8')).hexdigest()
-        try:
-            with open(stamp, encoding='utf-8') as fp:
-                old = json.load(fp)
-        except (OSError, ValueError):
-            old = {}
-        if os.path.isfile(dst) and os.stat(dst).st_mtime_ns >= os.stat(src).st_mtime_ns and old.get('hash') == fingerprint:
-            session['ar_print_qr_ready'] = True
-            session['ar_print_qr_source_revision'] = session.get('render_revision')
-            return True
-        image = cv2.imread(src, cv2.IMREAD_COLOR)
-        if image is None:
-            return False
-        session['ar_qr_embedded'] = False
-        _blend_ar_qr(image, session)
-        if not session.get('ar_qr_embedded'):
-            return False
-        temp = dst + '.tmp.jpg'
-        try:
-            if not cv2.imwrite(temp, image, [int(cv2.IMWRITE_JPEG_QUALITY), 98]):
-                raise OSError('File cetak QR AR gagal ditulis.')
-            os.replace(temp, dst)
-            with open(stamp + '.tmp', 'w', encoding='utf-8') as fp:
-                json.dump({'hash': fingerprint}, fp)
-            os.replace(stamp + '.tmp', stamp)
-        finally:
-            if os.path.isfile(temp):
-                os.unlink(temp)
-        session['ar_print_qr_ready'] = True
-        session['ar_print_qr_source_revision'] = session.get('render_revision')
-        archive = session.get('local_archive_path')
-        if archive and os.path.isdir(archive):
-            final_dir = os.path.join(archive, 'Final_Results')
-            os.makedirs(final_dir, exist_ok=True)
-            shutil.copy2(dst, os.path.join(final_dir, 'Hasil_Frame_Dengan_AR_QR.jpg'))
-        return True
-    except Exception as exc:
-        session['ar_print_qr_ready'] = False
-        session['ar_qr_error'] = str(exc)
-        print('[KACA_AR_QR_PREPARE_ERROR]', repr(exc), flush=True)
-        return False
-
-
-def _print_asset_requirements(session, session_dir, include_ar=False):
+def _print_asset_requirements(session, session_dir):
     """Authoritative readiness for A/B/C/D/E; Live Photo never gates printing.
 
-    QR and text are determined from actual session content. AR QR is only
-    included for the explicit AR reprint queue; the normal print is unchanged.
+    QR and text are determined from *actual session content*, not whether a
+    customer-facing input control happened to be enabled.
     """
     photo=os.path.join(session_dir,'output.jpg')
     text_spec=_safe_print_text(session.get('print_text'))
@@ -1779,6 +1658,7 @@ def _print_asset_requirements(session, session_dir, include_ar=False):
         if not _preferred_share_url(session).startswith('https://'):
             return {'ready':False,'stage':'share','path':photo,
                     'reason':'Menunggu tautan Web/Drive untuk QR dalam frame.'}
+        # The QR converter validates the source revision and link fingerprint.
         if not _refresh_drive_qr_output(session):
             return {'ready':False,'stage':'qr','path':photo,
                     'reason':'QR belum tertanam pada file cetak final.'}
@@ -1789,20 +1669,6 @@ def _print_asset_requirements(session, session_dir, include_ar=False):
         if not os.path.isfile(photo):
             return {'ready':False,'stage':'qr','path':photo,
                     'reason':'File JPG cetak dengan QR belum tersedia.'}
-    if include_ar:
-        if not session.get('ar_qr_enabled') or not str(session.get('ar_url') or '').startswith('https://'):
-            return {'ready':False,'stage':'ar_qr','path':photo,
-                    'reason':'Publikasi AR belum tersedia untuk QR cetak.'}
-        if not _refresh_ar_qr_output(session):
-            return {'ready':False,'stage':'ar_qr','path':photo,
-                    'reason':session.get('ar_qr_error') or 'QR AR belum tertanam pada file cetak.'}
-        if session.get('ar_print_qr_source_revision') != session.get('render_revision'):
-            return {'ready':False,'stage':'ar_qr','path':photo,
-                    'reason':'QR AR belum sesuai revisi JPG final.'}
-        photo=os.path.join(session_dir,'output_print_ar_qr.jpg')
-        if not os.path.isfile(photo):
-            return {'ready':False,'stage':'ar_qr','path':photo,
-                    'reason':'File JPG cetak dengan QR AR belum tersedia.'}
     return {'ready':True,'stage':'ready','path':photo,'reason':''}
 
 
@@ -5117,12 +4983,6 @@ class Handler(BaseHTTPRequestHandler):
             if not _refresh_drive_qr_output(manifest): return self.send_json({'ok':False,'error':manifest.get('print_qr_error') or 'JPG QR belum siap.'},409)
             write_manifest(manifest)
             self.stream_file(os.path.join(SESSIONS_DIR,sid,'output_print_qr.jpg'),'image/jpeg');return
-        if path.startswith('/api/session/') and path.endswith('/output_print_ar_qr.jpg'):
-            sid=path.split('/')[3]
-            if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
-            fp=os.path.join(SESSIONS_DIR,sid,'output_print_ar_qr.jpg')
-            if not os.path.isfile(fp):return self.send_json({'ok':False,'error':'JPG QR AR belum tersedia.'},404)
-            self.stream_file(fp,'image/jpeg');return
         if path.startswith('/api/session/') and path.endswith('/output-preview-no-text.jpg'):
             sid=path.split('/')[3]
             if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
@@ -5226,44 +5086,6 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith('/api/session/') and path.endswith('/ar/publish'):
                 return self.send_json({'ok':False,'error':'Data unggahan AR tidak valid.'},400)
             data = {}
-        if path.startswith('/api/session/') and path.endswith('/ar/published'):
-            sid=path.split('/')[3]
-            if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
-                return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
-            manifest=read_manifest(sid)
-            if not manifest:
-                return self.send_json({'ok':False,'error':'Sesi tidak ditemukan.'},404)
-            ar_url=str(data.get('url') or '').strip()
-            parsed=urlparse(ar_url)
-            query=parse_qs(parsed.query)
-            ar_ids=query.get('ar') or []
-            if (parsed.scheme!='https' or parsed.netloc!='injulyh-maker.github.io'
-                    or parsed.path!='/KACA.ID/' or len(ar_ids)!=1
-                    or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}',ar_ids[0])):
-                return self.send_json({'ok':False,'error':'URL AR KACA.ID tidak valid.'},400)
-            manifest['ar_id']=ar_ids[0]
-            manifest['ar_url']=ar_url
-            manifest['ar_qr_enabled']=True
-            manifest.setdefault('ar_qr_layout',{'x':.02,'y':.78,'w':.16,'h':.16})
-            manifest['ar_print_qr_ready']=False
-            qr_ready=_refresh_ar_qr_output(manifest)
-            write_manifest(manifest)
-            return self.send_json({'ok':True,'ar_id':ar_ids[0],'url':ar_url,
-                                   'qr_ready':bool(qr_ready),
-                                   'print_asset':'/api/session/'+sid+'/output_print_ar_qr.jpg' if qr_ready else None})
-        if path.startswith('/api/session/') and path.endswith('/ar-print-queue'):
-            sid=path.split('/')[3]
-            manifest=read_manifest(sid)
-            if not manifest or not manifest.get('ar_qr_enabled'):
-                return self.send_json({'ok':False,'error':'QR AR belum dipublikasikan.'},409)
-            if not str(data.get('printer_name') or '').strip():
-                return self.send_json({'ok':False,'error':'Pilih printer sebelum mencetak QR AR.'},400)
-            try:
-                job=print_queue.enqueue(sid,data,kind='ar')
-            except ValueError as exc:
-                return self.send_json({'ok':False,'error':str(exc)},400)
-            return self.send_json({'ok':True,'job':job,
-                                   'message':'Cetak ulang dengan QR AR masuk antrean terpisah.'})
         if path.startswith('/api/session/') and path.endswith('/print-queue'):
             sid=path.split('/')[3]
             manifest=read_manifest(sid)
@@ -5795,8 +5617,7 @@ class Handler(BaseHTTPRequestHandler):
             manifest=read_manifest(sid)
             if manifest and manifest.get('render_status')=='error' and not manifest.get('print_still_ready'):
                 return self.send_json({'ok':False,'error':'Render JPG final gagal: '+str(manifest.get('render_error') or 'periksa log sesi'), 'retryable':False},400)
-            requested_print_target=str(data.get('print_target') or 'primary')
-            asset=_print_asset_requirements(manifest or {},folder,include_ar=requested_print_target=='ar')
+            asset=_print_asset_requirements(manifest or {},folder)
             if not asset['ready']:
                 # Retryable only before Windows spool submission; never send a
                 # text-free / QR-free preview just because Live Photo is ready.
@@ -5804,8 +5625,8 @@ class Handler(BaseHTTPRequestHandler):
             image_path=asset['path']
             if manifest.get('drive_qr_enabled'):
                 write_manifest(manifest)
-            print_target = requested_print_target if requested_print_target in ('primary','secondary','ar') else 'primary'
-            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed'}.get(print_target,'auto_print_completed')
+            print_target = 'secondary' if data.get('print_target') == 'secondary' else 'primary'
+            completed_key = 'auto_print_completed_secondary' if print_target == 'secondary' else 'auto_print_completed'
             if bool(data.get('auto_print')) and manifest.get(completed_key):
                 return self.send_json({'ok':True,'already_printed':True,'print_target':print_target,
                                        'message':'Cetak otomatis sudah pernah dikirim ke printer ini untuk sesi ini.'})
