@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from urllib.parse import urlparse, unquote, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from google_drive import GoogleDriveManager
+from ar_drive import ArDrivePublisher
 from session_retention import SessionRetention
 from whatsapp_cloud import WhatsAppCloudManager, normalize_whatsapp_number
 from doku_qris import DokuQris
@@ -5079,10 +5080,81 @@ class Handler(BaseHTTPRequestHandler):
         if cv2 is None and not (path.startswith('/api/vouchers') or path.startswith('/api/qris/') or path.startswith('/api/extra-print/') or path.startswith('/api/whatsapp/fonnte/') or path.startswith('/api/retention/')):
             return self.send_json({'ok': False, 'error': 'opencv-python belum terpasang.'}, 503)
         length = int(self.headers.get('Content-Length', '0'))
+        if path.startswith('/api/session/') and path.endswith('/ar/publish') and length > 36 * 1024 * 1024:
+            return self.send_json({'ok':False,'error':'Berkas target .mind terlalu besar. Batas unggahan beta adalah 24 MB.'},413)
         try:
-            data = json.loads(self.rfile.read(length) or b'{}')
+            raw_body = self.rfile.read(length) if length else b'{}'
+            data = json.loads(raw_body or b'{}')
         except Exception:
+            if path.startswith('/api/session/') and path.endswith('/ar/publish'):
+                return self.send_json({'ok':False,'error':'Data unggahan AR tidak valid.'},400)
             data = {}
+        ar_publish_match = re.fullmatch(r'/api/session/([A-Za-z0-9_-]{6,64})/ar/publish', path)
+        if ar_publish_match:
+            sid = ar_publish_match.group(1)
+            session_manifest = read_manifest(sid)
+            if not session_manifest or session_manifest.get('status') != 'finished' or session_manifest.get('local_deleted_at'):
+                return self.send_json({'ok':False,'error':'Sesi AR tidak ditemukan atau belum selesai.'},404)
+            if not google_drive.status().get('connected'):
+                return self.send_json({'ok':False,'error':'Google Drive belum terhubung pada komputer ini.'},409)
+            studio_id = str(data.get('studio_id') or '').strip()
+            web_origin = str(data.get('web_origin') or '').strip()
+            target_payload = str(data.get('target_mind_base64') or '')
+            if not studio_id or not web_origin or not target_payload:
+                return self.send_json({'ok':False,'error':'Studio ID, alamat WebAR HTTPS, dan file target .mind wajib diisi.'},400)
+            try:
+                target_bytes = base64.b64decode(target_payload, validate=True)
+            except (ValueError, TypeError):
+                return self.send_json({'ok':False,'error':'Isi file .mind bukan Base64 yang valid.'},400)
+            if not target_bytes or len(target_bytes) > 24 * 1024 * 1024:
+                return self.send_json({'ok':False,'error':'Ukuran target .mind harus lebih dari 0 dan maksimal 24 MB.'},413)
+            session_dir = os.path.realpath(os.path.join(SESSIONS_DIR, sid))
+            target_photo = os.path.join(session_dir, 'output.jpg')
+            live_video = os.path.join(session_dir, 'output_live.mp4')
+            if not os.path.isfile(target_photo):
+                return self.send_json({'ok':False,'error':'Foto hasil final output.jpg belum tersedia.'},409)
+            if not os.path.isfile(live_video):
+                return self.send_json({'ok':False,'error':'Live Photo MP4 belum tersedia. AR Photo membutuhkan output_live.mp4 yang selesai dirender.'},409)
+            image = cv2.imread(target_photo, cv2.IMREAD_COLOR)
+            if image is None or image.shape[0] < 1 or image.shape[1] < 1:
+                return self.send_json({'ok':False,'error':'Foto final tidak dapat dibaca sebagai target AR.'},422)
+            target_mind = os.path.join(session_dir, 'ar-target.mind')
+            temp_mind = target_mind + '.tmp'
+            try:
+                with open(temp_mind, 'wb') as target_handle:
+                    target_handle.write(target_bytes)
+                os.replace(temp_mind, target_mind)
+                publisher = ArDrivePublisher(google_drive, web_origin)
+                published = publisher.publish(
+                    ar_id='ar_' + sid,
+                    studio_id=studio_id,
+                    target_file=target_photo,
+                    target_mind_file=target_mind,
+                    video_file=live_video,
+                    target_aspect_ratio=float(image.shape[1]) / float(image.shape[0]),
+                    publish_public=data.get('publish_public') is True,
+                )
+                session_manifest['ar_photo'] = {
+                    'status':'ready',
+                    'ar_id':published['ar_id'],
+                    'manifest_file_id':published['manifest_file_id'],
+                    'qr_url':published.get('qr_url'),
+                    'public':published['public'],
+                    'updated_at':datetime.datetime.now().isoformat(timespec='seconds'),
+                }
+                write_manifest(session_manifest)
+                return self.send_json({'ok':True,'ar':published,'message':'Paket AR berhasil diunggah ke Google Drive.'})
+            except (ValueError, FileNotFoundError) as exc:
+                try:
+                    if os.path.exists(temp_mind): os.remove(temp_mind)
+                except OSError: pass
+                return self.send_json({'ok':False,'error':str(exc)},400)
+            except Exception as exc:
+                try:
+                    if os.path.exists(temp_mind): os.remove(temp_mind)
+                except OSError: pass
+                print('[KACA_AR_PUBLISH_ERROR]', sid, repr(exc), flush=True)
+                return self.send_json({'ok':False,'error':'Publikasi AR gagal: '+str(exc)},502)
         if path.startswith('/api/session/') and path.endswith('/print-queue'):
             sid=path.split('/')[3]
             manifest=read_manifest(sid)
