@@ -18,7 +18,7 @@ The WebAR Pages client is already configured for the KACA Cloud public origin, b
 5. Enforce per-asset limits, one video variant per publication (WebM or MP4), a per-booth quota, and a minimum free-disk reserve.
 6. Publish atomically only after every required asset has been written, size-checked, and SHA-256 verified.
 7. Public GET/HEAD routes must serve only `published` assets, support byte ranges for video, and allow CORS only from `https://injulyh-maker.github.io`.
-8. Add an admin revoke/delete action with audit history before exposing long-term asset cleanup.
+8. Add booth-owner revocation and admin audit/override controls before exposing long-term asset cleanup.
 9. Add integration tests against a temporary PostgreSQL database or the same database adapter used by production.
 
 ## Proposed PostgreSQL metadata table
