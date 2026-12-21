@@ -10,6 +10,7 @@ on:
       - "backend/camera_server.py"
       - "backend/tests/test_ar_drive_publisher.py"
       - "src/app.js"
+      - "tests/windows_automatic_ar_contract_test.js"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   pull_request:
@@ -45,6 +46,8 @@ jobs:
         run: node -e "JSON.parse(require('fs').readFileSync('ar-web/kaca-ar-manifest-v1.schema.json','utf8'))"
       - name: Run AR manifest tests
         run: node --test ar-web/tests/*.test.mjs
+      - name: Verify automatic Windows AR and legacy Drive archive contract
+        run: node tests/windows_automatic_ar_contract_test.js
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
