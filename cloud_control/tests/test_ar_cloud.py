@@ -164,6 +164,26 @@ class ARCloudTests(unittest.TestCase):
         )
         self.assertEqual(unknown.status_code, 404)
 
+    def test_android_mp4_variant_is_published_and_declared_in_manifest(self):
+        ar_id = self.create_draft()
+        assets = {
+            "target.jpg": b"\\xff\\xd8\\xff" + b"jpeg-test-data",
+            "target.mind": b"mindar-target-data",
+            "live-photo.mp4": b"\\x00\\x00\\x00\\x18ftypmp42" + b"mp4-test-data",
+        }
+        for name, payload in assets.items():
+            response = self.client.put(
+                f"/api/agent/ar/v1/drafts/{ar_id}/assets/{name}", content=payload
+            )
+            self.assertEqual(response.status_code, 200, f"{name}: {response.text}")
+        published = self.client.post(f"/api/agent/ar/v1/drafts/{ar_id}/publish")
+        self.assertEqual(published.status_code, 200, published.text)
+        manifest = self.client.get(f"/api/ar/v1/{ar_id}/manifest")
+        self.assertEqual(manifest.status_code, 200, manifest.text)
+        self.assertEqual(manifest.json()["media_asset"], "live-photo.mp4")
+        media = self.client.get(f"/api/ar/v1/{ar_id}/assets/live-photo.mp4")
+        self.assertEqual(media.status_code, 200)
+        self.assertEqual(media.headers.get("content-type"), "video/mp4")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
