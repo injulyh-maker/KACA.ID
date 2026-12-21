@@ -190,7 +190,7 @@ class ARCloudTests(unittest.TestCase):
         with patch("cloud_control.ar_cloud.AR_QUOTA_BYTES", 10):
             response = self.client.put(
                 f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
-                content=b"\\xff\\xd8\\xff" + b"quota-exceeded",
+                content=b"\xff\xd8\xff" + b"quota-exceeded",
             )
         self.assertEqual(response.status_code, 413, response.text)
         self.assertFalse((self.root / "ar-assets" / ar_id / "target.jpg").exists())
@@ -199,12 +199,12 @@ class ARCloudTests(unittest.TestCase):
         ar_id = self.create_draft()
         webm = self.client.put(
             f"/api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.webm",
-            content=b"\\x1a\\x45\\xdf\\xa3" + b"webm-test-data",
+            content=b"\x1a\x45\xdf\xa3" + b"webm-test-data",
         )
         self.assertEqual(webm.status_code, 200, webm.text)
         mp4 = self.client.put(
             f"/api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.mp4",
-            content=b"\\x00\\x00\\x00\\x18ftypmp42" + b"mp4-test-data",
+            content=b"\x00\x00\x00\x18ftypmp42" + b"mp4-test-data",
         )
         self.assertEqual(mp4.status_code, 409, mp4.text)
 
