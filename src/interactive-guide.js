@@ -46,6 +46,7 @@ function sessionRoot(){
 }
 function refreshTargets(){
  const root=sessionRoot();state.pageRoot=root;
+ const fab=$('#kacaGuideFloating');if(fab)fab.hidden=!root;
  if(!root){hide();return;}
  state.targets=[...root.querySelectorAll('button,[role="button"],input[type="button"],input[type="submit"]')].filter(el=>visible(el)&&!el.closest('#kacaGuideTooltip')&&el.id!=='kacaGuideFloating'&&!el.disabled);
  if(state.index>=state.targets.length)state.index=0;
@@ -92,7 +93,7 @@ function scheduleRefresh(){
 }
 function init(){
  ensureUI();
- const mo=new MutationObserver(scheduleRefresh);mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','disabled','style']});state.observer=mo;
+ const mo=new MutationObserver(scheduleRefresh);mo.observe(document.body,{childList:true,subtree:true});state.observer=mo;
  window.addEventListener('resize',()=>{const target=state.targets[state.index];if(target&&visible(target)&&!$('#kacaGuideTooltip').hidden)place(target);});
  window.addEventListener('scroll',()=>{const target=state.targets[state.index];if(target&&visible(target)&&!$('#kacaGuideTooltip').hidden)place(target);},true);
  scheduleRefresh();
