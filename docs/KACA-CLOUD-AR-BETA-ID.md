@@ -13,7 +13,7 @@ Google Drive tetap dipakai oleh alur arsip foto/sesi lama sesuai pengaturan boot
 Komponen:
 - Windows KACA Studio: mengambil hasil foto final dan Live Photo, mengompilasi target MindAR, meminta persetujuan operator, lalu menerbitkan paket AR ke KACA Cloud.
 - KACA Cloud: menyimpan aset pada direktori terisolasi `KACA_CLOUD_DATA_DIR/ar-assets`, mencatat metadata di tabel `ar_assets`, dan menyajikan manifest serta media publik hanya untuk AR berstatus `published`.
-- WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan WebM dari KACA Cloud, lalu menampilkan video di atas foto cetak.
+- WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan WebM/MP4 dari KACA Cloud, lalu menampilkan video di atas foto cetak.
 - Android: aplikasi tablet harus memakai kontrak manifest/URL Cloud yang sama. Integrasi UI publikasi AR dan uji kamera Android masih merupakan pekerjaan yang belum dinyatakan selesai.
 
 ## Alur publikasi Windows
@@ -41,7 +41,7 @@ Publikasi AR adalah proses tambahan. Kegagalan kompilasi, jaringan, atau upload 
 Aset yang didukung:
 - `target.jpg`: maksimal 20 MiB.
 - `target.mind`: maksimal 50 MiB.
-- `live-photo.webm`: maksimal 150 MiB.
+- `live-photo.webm` (Windows) atau `live-photo.mp4` (Android): maksimal 150 MiB.
 
 Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk origin GitHub Pages KACA.ID. Endpoint tulis memerlukan kredensial booth; URL publik hanya dapat membaca paket yang telah diterbitkan.
 
