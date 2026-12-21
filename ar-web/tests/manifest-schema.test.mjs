@@ -13,7 +13,7 @@ test("manifest schema is versioned and rejects unknown fields", () => {
 });
 
 test("manifest file IDs have bounded safe syntax", () => {
-  const id = schema.properties.target_file_id;
+  const id = schema.$defs.driveFileId;
   assert.equal(id.minLength, 10);
   assert.equal(id.maxLength, 200);
   assert.equal(id.pattern, "^[A-Za-z0-9_-]+$");
