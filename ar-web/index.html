@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#101522">
   <title>KACA.ID AR Photo — Beta</title>
   <link rel="stylesheet" href="./styles.css">
-  <script src="./config.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -23,12 +22,40 @@
       <p class="eyebrow">AUGMENTED REALITY PHOTO</p>
       <h1>Hidupkan foto Anda.</h1>
       <p class="muted">Arahkan kamera ke foto cetak yang memiliki QR KACA.ID AR.</p>
-      <button id="start" class="primary" disabled>Memuat konfigurasi…</button>
-      <p id="status" class="status" role="status">Menyiapkan pengalaman AR.</p>
+      <button id="start" class="primary" disabled>Menyiapkan AR…</button>
+      <p id="status" class="status" role="status">Memuat modul AR. Mohon tunggu sebentar.</p>
     </section>
     <section id="ar-stage" class="ar-stage" aria-label="Tampilan kamera AR"></section>
-    <footer>Uji coba KACA.ID · Media disajikan dari Google Drive</footer>
+    <footer>Uji coba KACA.ID · Media disajikan dari KACA Cloud</footer>
   </main>
+  <script>
+    (() => {
+      const button = document.getElementById("start");
+      const status = document.getElementById("status");
+      let initialized = false;
+      window.KACA_AR_READY = () => { initialized = true; };
+      const showModuleError = (message) => {
+        if (initialized) return;
+        button.disabled = false;
+        button.textContent = "Muat ulang halaman";
+        button.onclick = () => location.reload();
+        status.textContent = message;
+      };
+      window.addEventListener("error", (event) => {
+        if (event.target && event.target !== window && event.target.tagName === "SCRIPT") {
+          showModuleError("Modul AR gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.");
+        } else if (event.message) {
+          showModuleError("Terjadi kesalahan saat menyiapkan AR. Muat ulang halaman untuk mencoba lagi.");
+        }
+      }, true);
+      window.addEventListener("unhandledrejection", () => {
+        showModuleError("Modul AR mengalami kendala. Periksa koneksi internet, lalu muat ulang halaman.");
+      });
+      window.setTimeout(() => {
+        if (!initialized) showModuleError("Modul AR belum merespons. Periksa koneksi internet atau CDN, lalu muat ulang halaman.");
+      }, 15000);
+    })();
+  </script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
