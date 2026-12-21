@@ -49,13 +49,13 @@ class PrintQueue:
     def enqueue(self, sid, settings, kind='auto'):
         if not VALID_SID.fullmatch(str(sid)):
             raise ValueError('ID sesi tidak valid')
-        if kind not in ('auto', 'secondary'):
+        if kind not in ('auto', 'secondary', 'ar'):
             raise ValueError('Jenis antrean cetak tidak dikenal')
         if not isinstance(settings, dict) or not str(settings.get('printer_name') or '').strip():
             raise ValueError('Printer belum dipilih')
         settings = dict(settings)
         settings['auto_print'] = True
-        settings['print_target'] = 'secondary' if kind == 'secondary' else 'primary'
+        settings['print_target'] = kind if kind == 'ar' else ('secondary' if kind == 'secondary' else 'primary')
         now = self.clock()
         with self.lock, self._connect() as db:
             count = db.execute("SELECT COUNT(*) FROM print_jobs WHERE status IN ('pending','submitting')").fetchone()[0]
