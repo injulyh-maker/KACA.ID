@@ -5816,7 +5816,7 @@ class Handler(BaseHTTPRequestHandler):
             if manifest.get('drive_qr_enabled'):
                 write_manifest(manifest)
             print_target = requested_print_target if requested_print_target in ('primary','secondary','ar') else 'primary'
-            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed','ar_secondary':'ar_print_completed_secondary'}.get(requested_print_target, {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed'}.get(print_target,'auto_print_completed'))
+            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed','ar_secondary':'ar_secondary_print_completed'}.get(str(data.get('print_queue_kind') or print_target), 'auto_print_completed')
             if bool(data.get('auto_print')) and manifest.get(completed_key):
                 return self.send_json({'ok':True,'already_printed':True,'print_target':print_target,
                                        'message':'Cetak otomatis sudah pernah dikirim ke printer ini untuk sesi ini.'})
