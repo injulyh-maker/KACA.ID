@@ -4,7 +4,7 @@
   "title": "KACA.ID Cloud AR manifest v2",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "ar_id", "target_aspect_ratio", "playback"],
+  "required": ["schema", "ar_id", "target_aspect_ratio", "media_asset", "playback"],
   "properties": {
     "schema": { "const": "kaca-ar-manifest/v2" },
     "ar_id": {
@@ -13,6 +13,7 @@
       "maxLength": 100,
       "pattern": "^[A-Za-z0-9_-]+$"
     },
+    "media_asset": { "enum": ["live-photo.webm", "live-photo.mp4"] },
     "target_aspect_ratio": {
       "type": "number",
       "exclusiveMinimum": 0.1,
