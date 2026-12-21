@@ -11,17 +11,27 @@ Dokumen ini untuk uji coba manual. Jangan gunakan akun Google pribadi utama jika
 5. Batasi HTTP referrer ke domain HTTPS tempat WebAR dipasang (dan localhost hanya untuk pengembangan).
 6. Jangan membuat OAuth Client Secret atau refresh token tersedia di browser.
 
-## 2. Folder dan file
+## 2. Kompilasi target lokal
+
+1. Jalankan static server lokal dari root repository.
+2. Buka `/ar-web/target-compiler.html`.
+3. Pilih satu foto cetak final dalam format JPG, PNG, atau WEBP.
+4. Tekan **Kompilasi target**, tunggu sampai 100%, lalu unduh file `.mind`.
+5. Simpan foto target asli dan hasil `.mind` sebagai satu pasangan. Jangan mengedit/crop ulang foto setelah kompilasi.
+
+Kompilasi dilakukan di browser dengan MindAR Image Compiler. Foto target tidak diunggah oleh halaman compiler. Resolusi minimal yang diterima UI adalah 320 × 320 piksel; ini hanya validasi dasar, bukan jaminan tracking yang baik.
+
+## 3. Folder dan file
 
 Buat folder uji privat bernama `KACA STUDIO/AR-BETA/AR_TEST_001`. Simpan:
 - `manifest.json`
 - `target.jpg`: foto cetak yang dipakai sebagai image target.
-- `target.mind`: target yang dikompilasi oleh MindAR Image Target Compiler.
+- `target.mind`: target hasil kompilasi.
 - `live-photo.mp4`: video overlay.
 
 Jangan membagikan folder induk. Pada setiap file yang dibutuhkan pengunjung, tambahkan General access: Anyone with the link, role Viewer. Ini membuat file tersebut dapat dibaca siapa pun yang memiliki ID/link; jangan masukkan foto pelanggan tanpa persetujuan.
 
-## 3. Manifest
+## 4. Manifest
 
 Gunakan `kaca-ar-manifest-v1.schema.json`. Contoh:
 
@@ -42,7 +52,7 @@ Gunakan `kaca-ar-manifest-v1.schema.json`. Contoh:
 
 Unggah manifest sebagai file JSON dan bagikan file itu sebagai Viewer. Salin ID file manifest dari URL Drive.
 
-## 4. Buka WebAR
+## 5. Buka WebAR
 
 Salin `config.example.js` menjadi `config.js`, isi API key yang sudah dibatasi, lalu hosting folder `ar-web` melalui HTTPS.
 
@@ -51,7 +61,7 @@ Buka:
 
 Izinkan kamera. Browser harus berada pada HTTPS atau localhost. Arahkan kamera ke foto cetak yang sama persis dengan target.
 
-## 5. Pemeriksaan
+## 6. Pemeriksaan
 
 - Pastikan manifest berhasil dibaca.
 - Pastikan file `.mind` dan MP4 dapat diunduh melalui Drive API dari origin WebAR (CORS).
@@ -64,4 +74,4 @@ Jika Google Drive menolak CORS, kuota, atau media range/streaming, hentikan uji 
 
 ## Catatan
 
-File `.mind` adalah target image yang sudah dikompilasi. Tahap beta saat ini belum membuat file tersebut secara otomatis dari foto cetak. Generator target dan upload/permission otomatis masuk fase integrasi berikutnya.
+Compiler target browser tersedia sebagai alat beta. Ini belum terhubung otomatis ke alur sesi Windows/Android atau publisher Google Drive. Integrasi tersebut harus diuji terpisah dan tidak boleh menghambat cetak, QR lama, maupun Live Photo.
