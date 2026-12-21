@@ -20,22 +20,34 @@ function cloudAssetUrl(kind) {
 
 async function loadManifest() {
   if (!SAFE_AR_ID.test(arId)) throw new Error("QR tidak menyertakan ID AR KACA.ID yang valid.");
-  const response = await fetch(`${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/manifest`, {
-    cache: "no-store",
-    credentials: "omit",
-    headers: { "Accept": "application/json" }
-  });
-  if (!response.ok) throw new Error(`Data AR KACA Cloud tidak dapat dibaca (HTTP ${response.status}).`);
-  const manifest = await response.json();
-  if (manifest.schema !== "kaca-ar-manifest/v2") throw new Error("Versi manifest AR Cloud tidak didukung.");
-  if (manifest.ar_id !== arId) throw new Error("ID AR pada manifest tidak cocok.");
-  const ratio = Number(manifest.target_aspect_ratio);
-  if (!Number.isFinite(ratio) || ratio <= 0.1 || ratio > 10) throw new Error("Rasio foto target pada manifest tidak valid.");
-  return manifest;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(`${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/manifest`, {
+      cache: "no-store",
+      credentials: "omit",
+      headers: { "Accept": "application/json" },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`Data AR KACA Cloud tidak dapat dibaca (HTTP ${response.status}).`);
+    const manifest = await response.json();
+    if (manifest.schema !== "kaca-ar-manifest/v2") throw new Error("Versi manifest AR Cloud tidak didukung.");
+    if (manifest.ar_id !== arId) throw new Error("ID AR pada manifest tidak cocok.");
+    const ratio = Number(manifest.target_aspect_ratio);
+    if (!Number.isFinite(ratio) || ratio <= 0.1 || ratio > 10) throw new Error("Rasio foto target pada manifest tidak valid.");
+    return manifest;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Koneksi ke KACA Cloud terlalu lama. Periksa koneksi internet dan coba lagi.");
+    if (error instanceof TypeError) throw new Error("KACA Cloud tidak dapat dihubungi. Periksa koneksi atau konfigurasi API AR Cloud.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function startExperience() {
   button.disabled = true;
+  button.textContent = "Memuat data AR…";
   status("Mengambil data AR dari KACA Cloud…");
   let mindar;
   let video;
@@ -65,6 +77,7 @@ async function startExperience() {
       video.play().catch(() => status("Foto dikenali. Sentuh layar untuk memulai video."));
     };
     anchor.onTargetLost = () => { status("Arahkan kamera kembali ke foto cetak."); video.pause(); };
+    status("Menyiapkan kamera AR…");
     await mindar.start();
     $("intro").classList.add("hidden");
     status("Kamera aktif. Arahkan ke foto cetak KACA.ID.");
@@ -74,9 +87,18 @@ async function startExperience() {
     if (mindar) { try { mindar.stop(); } catch (_) {} }
     status(error?.message || "AR tidak dapat dimulai.");
     button.disabled = false;
+    button.textContent = "Coba lagi";
   }
 }
 
 button.addEventListener("click", startExperience);
-if (!SAFE_AR_ID.test(arId)) status("Buka halaman ini melalui QR AR KACA.ID.");
-else { button.disabled = false; status("Siap memuat AR Photo dari KACA Cloud."); }
+if (!SAFE_AR_ID.test(arId)) {
+  button.disabled = true;
+  button.textContent = "QR AR tidak valid";
+  status("Buka halaman ini melalui QR AR KACA.ID yang diterbitkan dari booth.");
+} else {
+  button.disabled = false;
+  button.textContent = "Mulai AR Photo";
+  status("Konfigurasi siap. Tekan Mulai AR Photo untuk mengaktifkan kamera.");
+}
+window.KACA_AR_READY?.();
