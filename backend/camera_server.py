@@ -1638,7 +1638,127 @@ def _blend_drive_qr(canvas, session):
         print('[GOOGLE_DRIVE_FRAME_QR_ERROR]', repr(exc), flush=True)
     return canvas
 
-def _print_asset_requirements(session, session_dir):
+def _blend_ar_qr(canvas, session):
+    """Burn the public AR URL into a separate printable copy, never output.jpg."""
+    url = str((session or {}).get('ar_url') or '').strip()
+    if not session.get('ar_qr_enabled') or not url.startswith('https://'):
+        return canvas
+    try:
+        layout = session.get('ar_qr_layout') or {'x': .02, 'y': .78, 'w': .16, 'h': .16}
+        if not isinstance(layout, dict):
+            raise ValueError('Posisi QR AR tidak valid.')
+        ch, cw = canvas.shape[:2]
+        fit_x = fit_y = 0.0
+        fit_w, fit_h = float(cw), float(ch)
+        frame_id = session.get('frame_id') or (session.get('settings') or {}).get('frame_id')
+        if frame_id and re.fullmatch('[a-f0-9]{12,32}', str(frame_id)):
+            frame = _cached_frame_png(frame_id)
+            if frame is not None and frame.shape[1] and frame.shape[0]:
+                fh, fw = frame.shape[:2]
+                scale = min(cw / float(fw), ch / float(fh))
+                fit_w, fit_h = fw * scale, fh * scale
+                fit_x, fit_y = (cw-fit_w)/2.0, (ch-fit_h)/2.0
+        import qrcode
+        qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=1, border=4)
+        qr.add_data(url)
+        qr.make(fit=True)
+        matrix = np.asarray(qr.get_matrix(), dtype='uint8')
+        x = max(0.0, min(.99, float(layout.get('x', .02))))
+        y = max(0.0, min(.99, float(layout.get('y', .78))))
+        w = max(.04, min(.5, float(layout.get('w', .16))))
+        h = max(.04, min(.5, float(layout.get('h', w))))
+        size = max(1, int(round(min(w*fit_w, h*fit_h))))
+        if size < 64:
+            raise ValueError('Area QR AR terlalu kecil; ukuran minimal 64 piksel.')
+        left = int(round(fit_x + x*fit_w + (w*fit_w-size)/2.0))
+        top = int(round(fit_y + y*fit_h + (h*fit_h-size)/2.0))
+        left = max(0, min(cw-size, left))
+        top = max(0, min(ch-size, top))
+        size = min(size, cw-left, ch-top)
+        qr_img = cv2.resize(255 - matrix*255, (size, size), interpolation=cv2.INTER_NEAREST)
+        canvas[top:top+size, left:left+size] = cv2.cvtColor(qr_img, cv2.COLOR_GRAY2BGR)
+        session['ar_qr_embedded'] = True
+        session.pop('ar_qr_embed_error', None)
+    except Exception as exc:
+        session['ar_qr_embedded'] = False
+        session['ar_qr_embed_error'] = str(exc)
+        print('[KACA_AR_QR_EMBED_ERROR]', repr(exc), flush=True)
+    return canvas
+
+
+def _refresh_ar_qr_output(session):
+    with print_qr_render_lock:
+        return _refresh_ar_qr_output_locked(session)
+
+
+def _refresh_ar_qr_output_locked(session):
+    """Create output_print_ar_qr.jpg; include the existing Drive QR when enabled."""
+    if not (session or {}).get('ar_qr_enabled'):
+        return False
+    url = str(session.get('ar_url') or '').strip()
+    if not url.startswith('https://'):
+        return False
+    sid = str(session.get('id') or '')
+    if not re.fullmatch('[A-Za-z0-9_-]{6,64}', sid):
+        return False
+    folder = os.path.join(SESSIONS_DIR, sid)
+    if session.get('drive_qr_enabled'):
+        if not _refresh_drive_qr_output(session):
+            return False
+        src = os.path.join(folder, 'output_print_qr.jpg')
+    else:
+        src = os.path.join(folder, 'output.jpg')
+    dst = os.path.join(folder, 'output_print_ar_qr.jpg')
+    if not os.path.isfile(src):
+        return False
+    try:
+        revision = (url + '|' + json.dumps(session.get('ar_qr_layout') or {}, sort_keys=True)
+                    + '|render=' + str(session.get('render_revision') or 'preview')
+                    + '|source=' + str(os.stat(src).st_mtime_ns))
+        stamp = os.path.join(folder, 'output_print_ar_qr.meta.json')
+        fingerprint = hashlib.sha256(revision.encode('utf-8')).hexdigest()
+        try:
+            with open(stamp, encoding='utf-8') as fp:
+                old = json.load(fp)
+        except (OSError, ValueError):
+            old = {}
+        if os.path.isfile(dst) and os.stat(dst).st_mtime_ns >= os.stat(src).st_mtime_ns and old.get('hash') == fingerprint:
+            session['ar_print_qr_ready'] = True
+            session['ar_print_qr_source_revision'] = session.get('render_revision')
+            return True
+        image = cv2.imread(src, cv2.IMREAD_COLOR)
+        if image is None:
+            return False
+        session['ar_qr_embedded'] = False
+        _blend_ar_qr(image, session)
+        if not session.get('ar_qr_embedded'):
+            return False
+        temp = dst + '.tmp.jpg'
+        try:
+            if not cv2.imwrite(temp, image, [int(cv2.IMWRITE_JPEG_QUALITY), 98]):
+                raise OSError('File cetak QR AR gagal ditulis.')
+            os.replace(temp, dst)
+            with open(stamp + '.tmp', 'w', encoding='utf-8') as fp:
+                json.dump({'hash': fingerprint}, fp)
+            os.replace(stamp + '.tmp', stamp)
+        finally:
+            if os.path.isfile(temp):
+                os.unlink(temp)
+        session['ar_print_qr_ready'] = True
+        session['ar_print_qr_source_revision'] = session.get('render_revision')
+        archive = session.get('local_archive_path')
+        if archive and os.path.isdir(archive):
+            final_dir = os.path.join(archive, 'Final_Results')
+            os.makedirs(final_dir, exist_ok=True)
+            shutil.copy2(dst, os.path.join(final_dir, 'Hasil_Frame_Dengan_AR_QR.jpg'))
+        return True
+    except Exception as exc:
+        session['ar_print_qr_ready'] = False
+        session['ar_qr_error'] = str(exc)
+        print('[KACA_AR_QR_PREPARE_ERROR]', repr(exc), flush=True)
+        return False
+
+def _print_asset_requirements(session, session_dir, include_ar=False):
     """Authoritative readiness for A/B/C/D/E; Live Photo never gates printing.
 
     QR and text are determined from *actual session content*, not whether a
