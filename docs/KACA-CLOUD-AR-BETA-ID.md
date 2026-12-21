@@ -69,7 +69,7 @@ Satu paket hanya boleh memiliki satu varian video (WebM atau MP4); kuota total p
 ## Gerbang rilis beta
 
 Build installer beta tidak dianggap siap hanya karena workflow build berhasil. Rilis memerlukan:
-1. Unit/integration test Cloud API lulus (8 pengujian otomatis saat ini).
+1. Unit/integration test Cloud API lulus (10 pengujian otomatis saat ini).
 2. WebAR syntax, kontrak manifest, dan deploy Pages lulus.
 3. Windows build dan tes regresi yang relevan lulus.
 4. Alur Windows dan Android: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
