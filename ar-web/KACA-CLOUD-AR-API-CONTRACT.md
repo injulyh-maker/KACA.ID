@@ -98,3 +98,6 @@ Google Drive AR publisher import have been removed from the camera backend.
 
 
 Manifest v2 includes `media_asset`, whose allowed values are `live-photo.webm` and `live-photo.mp4`.
+
+
+The v2 manifest `media_asset` field selects the browser-playable file (`live-photo.webm` or `live-photo.mp4`).
