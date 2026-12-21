@@ -10,6 +10,9 @@ assert.match(app, /MindAR Image Compiler|MindAR Compiler/);
 assert.match(app, /compileImageTargets\(\[image\]/);
 assert.match(app, /window\.kaca\.publishARPhoto\(sid/);
 assert.match(app, /arPublicConsent/);
+assert.match(app, /id="arPhotoEnabled"/);
+assert.match(app, /settings\.arPhotoEnabled=printPinPanel\.querySelector\('#arPhotoEnabled'\)\.checked/);
+assert.match(app, /arPublishCard[\s\S]{0,180}settings\.arPhotoEnabled===true/);
 assert.doesNotMatch(app, /id="arTargetMindFile"/, 'Windows AR must not require manual .mind selection');
 
 for (const name of ['Photos', 'Live_Photos', 'Final_Results', 'Video_Results']) {
