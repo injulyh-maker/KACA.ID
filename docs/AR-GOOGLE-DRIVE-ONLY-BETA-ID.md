@@ -92,3 +92,12 @@ Branch beta dan backup pra-AR tersedia. Scaffold WebAR dibuat terpisah dari jalu
 - Kompilasi dan upload AR dilakukan setelah hasil sesi tampil; tidak menjadi prasyarat antrean cetak. Bila gagal, hasil cetak, QR lama, dan Live Photo biasa tetap dapat digunakan.
 - WebAR membutuhkan hosting statis HTTPS (GitHub Pages direncanakan) dan Google Drive API key publik yang dibatasi pada domain Pages dan Drive API. API key belum dapat diisi otomatis oleh repository; harus disediakan melalui konfigurasi hosting.
 - Status: integrasi otomatis Windows beta; belum diuji dengan Google Drive nyata, printer, foto cetak, atau kamera HP.
+
+
+## GitHub Pages deployment
+
+- Static WebAR di-deploy dari `ar-web/` melalui GitHub Actions workflow `.github/workflows/deploy-kaca-ar-pages.yml`.
+- URL project default: `https://injulyh-maker.github.io/KACA.ID/`.
+- Repository Pages harus disetel ke **GitHub Actions**.
+- Repository Actions secret `KACA_AR_DRIVE_API_KEY` harus berisi API key Drive yang dibatasi pada Google Drive API dan referrer `https://injulyh-maker.github.io/*`.
+- API key hanya untuk akses browser ke file Drive yang memang dibagikan publik; OAuth secret/refresh token tidak pernah ditanam pada halaman.
