@@ -94,6 +94,7 @@ class ARCloudTests(unittest.TestCase):
         self.assertEqual(manifest.status_code, 200, manifest.text)
         self.assertEqual(manifest.json()["schema"], "kaca-ar-manifest/v2")
         self.assertEqual(manifest.json()["ar_id"], ar_id)
+        self.assertEqual(manifest.json()["media_asset"], "live-photo.webm")
         self.assertEqual(
             manifest.headers.get("access-control-allow-origin"),
             "https://injulyh-maker.github.io",
