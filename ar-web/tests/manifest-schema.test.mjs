@@ -2,25 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const schema = JSON.parse(fs.readFileSync(new URL("../kaca-ar-manifest-v1.schema.json", import.meta.url), "utf8"));
+const contract = fs.readFileSync(new URL("../KACA-CLOUD-AR-API-CONTRACT.md", import.meta.url), "utf8");
+const client = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const config = fs.readFileSync(new URL("../config.example.js", import.meta.url), "utf8");
 
-test("manifest schema is versioned and rejects unknown fields", () => {
-  assert.equal(schema.properties.schema.const, "kaca-ar-manifest/v1");
-  assert.equal(schema.additionalProperties, false);
-  assert.ok(schema.required.includes("target_mind_file_id"));
-  assert.ok(schema.required.includes("video_file_id"));
-  assert.ok(schema.required.includes("target_aspect_ratio"));
+test("WebAR uses the versioned KACA Cloud manifest contract", () => {
+  assert.match(client, /kaca-ar-manifest\\/v2/);
+  assert.match(client, /target_aspect_ratio/);
+  assert.match(client, /api\\/ar\\/v1\\/.*\\/manifest/);
+  assert.match(contract, /kaca-ar-manifest\\/v2/);
 });
 
-test("manifest file IDs have bounded safe syntax", () => {
-  const id = schema.$defs.driveFileId;
-  assert.equal(id.minLength, 10);
-  assert.equal(id.maxLength, 200);
-  assert.equal(id.pattern, "^[A-Za-z0-9_-]+$");
+test("WebAR media URLs are served from KACA Cloud, not Google Drive", () => {
+  assert.match(client, /https:\\/\\/kacastudio\\.id/);
+  assert.match(client, /target\\.mind/);
+  assert.match(client, /live-photo\\.mp4/);
+  assert.doesNotMatch(client, /googleapis\\.com\\/drive|driveMediaUrl|driveApiKey/);
 });
 
-test("browser config contains no OAuth client secret or refresh token", () => {
-  const config = fs.readFileSync(new URL("../config.example.js", import.meta.url), "utf8");
-  assert.match(config, /driveApiKey/);
-  assert.doesNotMatch(config, /client_secret|refresh_token|access_token/i);
+test("browser config contains no Google API key or OAuth credentials", () => {
+  assert.match(config, /cloudOrigin/);
+  assert.doesNotMatch(config, /apiKey|client_secret|refresh_token|access_token/i);
 });
