@@ -101,4 +101,4 @@ Manifest v2 includes `media_asset`, whose allowed values are `live-photo.webm` a
 The v2 manifest `media_asset` field selects the browser-playable file (`live-photo.webm` or `live-photo.mp4`).
 
 
-The beta client displays a QR code after successful publication. Embedding that AR QR into the customer's final print layout is a separate print-pipeline task and is not yet considered complete.
+The beta clients display a QR after publication and can create a separate reprint copy with the AR QR embedded. The first/automatic print remains unchanged; printer-device validation is still required.
