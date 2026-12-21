@@ -81,3 +81,14 @@ ID file adalah referensi Drive, bukan kredensial OAuth. Manifest tidak boleh mem
 ## Status saat ini
 
 Branch beta dan backup pra-AR tersedia. Scaffold WebAR dibuat terpisah dari jalur produksi. Belum ada integrasi upload/permission otomatis ke Windows/Android dan belum ada pengujian akun Google Drive nyata.
+
+
+## Pembaruan Windows Automatic AR Photo Beta 0.9.127
+
+- Windows mengambil `output.jpg` final dari backend lokal dan menjalankan MindAR Image Compiler otomatis di renderer saat operator menekan tombol publikasi AR.
+- Tidak ada pemilih file `.mind` atau proses unduh/unggah target manual.
+- Persetujuan publik tetap wajib secara eksplisit per sesi sebelum foto target dan Live Photo dipublikasikan.
+- Paket AR tetap berada di folder AR terpisah. Jalur upload sesi lama untuk `Photos/`, `Final_Results/`, `Live_Photos/`, GIF, Original, dan Hasil Frame tidak diubah oleh fitur ini.
+- Kompilasi dan upload AR dilakukan setelah hasil sesi tampil; tidak menjadi prasyarat antrean cetak. Bila gagal, hasil cetak, QR lama, dan Live Photo biasa tetap dapat digunakan.
+- WebAR membutuhkan hosting statis HTTPS (GitHub Pages direncanakan) dan Google Drive API key publik yang dibatasi pada domain Pages dan Drive API. API key belum dapat diisi otomatis oleh repository; harus disediakan melalui konfigurasi hosting.
+- Status: integrasi otomatis Windows beta; belum diuji dengan Google Drive nyata, printer, foto cetak, atau kamera HP.
