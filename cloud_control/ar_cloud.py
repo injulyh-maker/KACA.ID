@@ -292,12 +292,16 @@ def attach_ar_cloud(
         record = _row(closing_sql, ar_id)
         if not record or record["status"] != "published":
             raise HTTPException(404, "AR tidak ditemukan")
+        assets = json.loads(record["assets_json"] or "{}")
+        media_asset = next((name for name in VIDEO_ASSETS if name in assets), None)
+        if not media_asset:
+            raise HTTPException(404, "Video AR tidak ditemukan")
         return JSONResponse(
             {
                 "schema": "kaca-ar-manifest/v2",
                 "ar_id": ar_id,
                 "target_aspect_ratio": float(record["target_aspect_ratio"]),
-                "media_asset": video_asset,
+                "media_asset": media_asset,
                 "playback": {"loop": True, "muted": True},
             },
             headers={
