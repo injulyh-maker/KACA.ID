@@ -39,6 +39,7 @@ assert.match(app, /arPhotoEnabled===true\?'pending':'normal'/, 'AR-enabled sessi
 assert.match(app, /arAutoPrintDecision!=='normal'/, 'automatic normal printing must wait until the customer declines or AR fails');
 assert.match(app, /arAutoPrintDecision!=='normal'/, 'normal auto print must not duplicate a successful AR print');
 assert.match(app, /\/api\/session\/\$\{sid\}\/ar-print-queue/, 'approved AR must use the isolated AR print queue');
+assert.match(app, /arAutoPrintDecision==='ar'&&!settings\.additionalPrintEnabled/, 'AR manual printing must not bypass paid additional-print validation');
 assert.match(app, /enqueueNormalAutoPrint/, 'declined or failed AR must fall back to normal printing');
 assert.match(app, /arAutoPrintDecision==='pending'\)\{arAutoPrintDecision='normal';enqueueNormalAutoPrint/, 'leaving the result screen without consent must not strand auto print');
 assert.match(app, /arConsentInput\.onchange/, 'checking consent should start AR publication automatically');
