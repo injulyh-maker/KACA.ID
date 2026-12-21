@@ -6,6 +6,10 @@ on:
     paths:
       - 'android-tablet/**'
       - '.github/workflows/build-android-apk.yml'
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
