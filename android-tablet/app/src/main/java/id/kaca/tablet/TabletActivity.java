@@ -38,6 +38,11 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Arrays;
@@ -180,7 +185,89 @@ public final class TabletActivity extends MainActivity {
             intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT,prefs.getInt("video_duration_seconds",30));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(intent,VIDEO_CAPTURE_REQUEST);
-        }catch(Exception e){notice("Video tidak dapat dimulai: "+e.getMessage());}
+        }catch(Exception e){lastVideoUri=null;notice("Video tidak dapat dimulai: "+e.getMessage());}
+    }
+
+    private JSONObject uploadCloudARAsset(String arId,String assetName,InputStream source)throws Exception{
+        String route="/api/agent/ar/v1/drafts/"+Uri.encode(arId)+"/assets/"+Uri.encode(assetName);
+        URL url=new URL(MainActivity.CLOUD+route);
+        MainActivity.HttpsURLConnectionFix.verifyHttps(url);
+        HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+        connection.setConnectTimeout(20000);connection.setReadTimeout(180000);
+        connection.setRequestMethod("PUT");connection.setDoOutput(true);
+        connection.setChunkedStreamingMode(1024*1024);
+        connection.setRequestProperty("Content-Type","application/octet-stream");
+        connection.setRequestProperty("Accept","application/json");
+        connection.setRequestProperty("X-Booth-Id",prefs.getString("booth_id",""));
+        connection.setRequestProperty("X-Booth-Key",prefs.getString("booth_key",""));
+        try(InputStream input=source;OutputStream output=connection.getOutputStream()){
+            byte[] buffer=new byte[64*1024];int count;
+            while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
+            output.flush();
+        }
+        int status=connection.getResponseCode();
+        InputStream response=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        if(response!=null)try(InputStream input=response){byte[] buffer=new byte[4096];int count;while((count=input.read(buffer))!=-1)bytes.write(buffer,0,count);}
+        connection.disconnect();
+        JSONObject result=new JSONObject(bytes.toString("UTF-8"));
+        if(status<200||status>=300)throw new Exception(result.optString("detail","Upload aset AR gagal (HTTP "+status+")"));
+        return result;
+    }
+
+    private void deleteCloudARDraft(String arId){
+        HttpURLConnection connection=null;
+        try{
+            URL url=new URL(MainActivity.CLOUD+"/api/agent/ar/v1/drafts/"+Uri.encode(arId));
+            MainActivity.HttpsURLConnectionFix.verifyHttps(url);
+            connection=(HttpURLConnection)url.openConnection();
+            connection.setConnectTimeout(10000);connection.setReadTimeout(15000);
+            connection.setRequestMethod("DELETE");
+            connection.setRequestProperty("X-Booth-Id",prefs.getString("booth_id",""));
+            connection.setRequestProperty("X-Booth-Key",prefs.getString("booth_key",""));
+            connection.getResponseCode();
+        }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+    }
+
+    private void publishARPhoto(String targetMindBase64,double targetAspectRatio){
+        if(lastResult==null||lastVideoUri==null){notice("Ambil foto dan rekam video AR terlebih dahulu.");return;}
+        if(!Double.isFinite(targetAspectRatio)||targetAspectRatio<=0.1||targetAspectRatio>10){notice("Rasio foto target AR tidak valid.");return;}
+        if(targetMindBase64==null||targetMindBase64.length()>33554440){notice("Target MindAR melebihi batas 24 MiB.");return;}
+        worker.execute(()->{
+            String arId=null;File targetFile=null;
+            try{
+                verifiedLicense();
+                if(prefs.getString("booth_id","").isEmpty()||prefs.getString("booth_key","").isEmpty())
+                    throw new Exception("Aktifkan lisensi KACA Cloud pada tablet terlebih dahulu.");
+                byte[] mind=Base64.decode(targetMindBase64,Base64.DEFAULT);
+                if(mind.length==0||mind.length>24*1024*1024)throw new Exception("Target MindAR kosong atau lebih dari 24 MiB.");
+                targetFile=new File(getCacheDir(),"kaca-ar-target-"+System.currentTimeMillis()+".jpg");
+                try(FileOutputStream output=new FileOutputStream(targetFile)){
+                    if(!lastResult.compress(Bitmap.CompressFormat.JPEG,95,output))throw new IOException("Foto target gagal dikompresi.");
+                }
+                String boothId=prefs.getString("booth_id",""),boothKey=prefs.getString("booth_key","");
+                JSONObject draft=request("/api/agent/ar/v1/drafts",
+                    new JSONObject().put("target_aspect_ratio",targetAspectRatio),null,boothId,boothKey);
+                arId=draft.getString("ar_id");
+                try(InputStream photo=new FileInputStream(targetFile)){
+                    uploadCloudARAsset(arId,"target.jpg",photo);
+                }
+                uploadCloudARAsset(arId,"target.mind",new ByteArrayInputStream(mind));
+                InputStream video=getContentResolver().openInputStream(lastVideoUri);
+                if(video==null)throw new IOException("Video AR tidak dapat dibaca dari penyimpanan tablet.");
+                uploadCloudARAsset(arId,"live-photo.mp4",video);
+                JSONObject published=request("/api/agent/ar/v1/drafts/"+Uri.encode(arId)+"/publish",
+                    new JSONObject(),null,boothId,boothKey);
+                if(!"published".equals(published.optString("status"))||published.optString("url").isEmpty())
+                    throw new Exception("KACA Cloud belum mengonfirmasi publikasi AR.");
+                String finalUrl=published.getString("url");
+                js("window.kacaAndroid?.onARPublished("+JSONObject.quote(finalUrl)+")");
+            }catch(Exception e){
+                if(arId!=null)deleteCloudARDraft(arId);
+                String message=e.getMessage()==null?"Publikasi AR gagal.":e.getMessage();
+                js("window.kacaAndroid?.onARPublishFailed("+JSONObject.quote(message)+")");
+            }finally{if(targetFile!=null)targetFile.delete();}
+        });
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
@@ -189,8 +276,14 @@ public final class TabletActivity extends MainActivity {
             return;
         }
         if(requestCode==VIDEO_CAPTURE_REQUEST){
-            if(resultCode==Activity.RESULT_OK)notice("Video tersimpan di Movies/KACA-ID.");
-            else notice("Perekaman video dibatalkan.");
+            if(resultCode==Activity.RESULT_OK&&lastVideoUri!=null){
+                notice("Video tersimpan di Movies/KACA-ID.");
+                js("window.kacaAndroid?.onVideoReady()");
+            }else{
+                lastVideoUri=null;
+                notice("Perekaman video dibatalkan.");
+                js("window.kacaAndroid?.onVideoCancelled()");
+            }
             return;
         }
         super.onActivityResult(requestCode,resultCode,data);
@@ -384,6 +477,11 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void captureUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,true));}
         @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
+        @JavascriptInterface public void publishARPhoto(String targetMindBase64,String ratio){
+            double aspect;
+            try{aspect=Double.parseDouble(ratio);}catch(Exception e){notice("Rasio foto target AR tidak valid.");return;}
+            TabletActivity.this.publishARPhoto(targetMindBase64,aspect);
+        }
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
         @JavascriptInterface public void setFrame(String dataUrl){
             worker.execute(()->{
