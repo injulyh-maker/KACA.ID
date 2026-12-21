@@ -25,7 +25,7 @@ Routes:
   - Returns an opaque `ar_id` and `draft` status.
 - `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg`
 - `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.mind`
-- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.mp4`
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.webm`
 - `POST /api/agent/ar/v1/drafts/{ar_id}/publish`
 - `DELETE /api/agent/ar/v1/drafts/{ar_id}` (drafts only)
 
@@ -35,7 +35,7 @@ Publish rechecks file sizes and SHA-256 digests before changing status to
 `published`. The opaque ID is not an authorization credential; booth ownership
 is checked for every write.
 
-Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, MP4 150 MiB. The Windows beta client intentionally caps its compiled MindAR payload at 24 MiB to limit Electron IPC memory use.
+Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, WebM 150 MiB. The Windows beta client intentionally caps its compiled MindAR payload at 24 MiB to limit Electron IPC memory use.
 
 ## Public read routes
 
@@ -60,7 +60,7 @@ Only published assets are readable. Unpublished, revoked, or unknown IDs return
 404. Public AR responses allow the GitHub Pages origin
 `https://injulyh-maker.github.io`; the middleware applies
 `Cross-Origin-Resource-Policy: cross-origin` only to `/api/ar/v1/`.
-MP4 supports single byte-range requests, including suffix ranges, and returns
+WebM supports single byte-range requests, including suffix ranges, and returns
 206 with `Content-Range` and `Accept-Ranges`.
 
 ## WebAR QR URL
@@ -76,7 +76,7 @@ its existing signed-license state and booth credentials:
 1. Create an authenticated AR draft with the final image aspect ratio.
 2. Stream the local `output.jpg` to `target.jpg`.
 3. Upload the compiled MindAR target as `target.mind`.
-4. Stream the local `output_live.mp4` to `live-photo.mp4`.
+4. Stream the local `output_live.webm` to `live-photo.mp4`.
 5. Publish only after Cloud confirms the complete asset set.
 6. Return the GitHub Pages QR URL to the result slide.
 
