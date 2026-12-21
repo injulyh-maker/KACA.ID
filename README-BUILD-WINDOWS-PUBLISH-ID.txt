@@ -1,4 +1,4 @@
-KACA.ID v0.9.88 — WINDOWS INSTALLER OFFLINE / FULL RUNTIME
+KACA.ID v0.9.126 — WINDOWS INSTALLER OFFLINE / FULL RUNTIME
 ===========================================================
 
 TUJUAN
@@ -80,3 +80,11 @@ SUMBER RESMI
 Python: https://www.python.org/ftp/python/3.12.10/
 VC++: https://aka.ms/vc14/vc_redist.x64.exe
 Electron NSIS: https://www.electron.build/nsis
+
+
+CATATAN AR PHOTO BETA WINDOWS v0.9.126
+- Windows result screen menyertakan panel publikasi AR Photo beta.
+- Backend AR publisher (backend/ar_drive.py) termasuk dalam paket backend.
+- Verifikasi installer memastikan ar_drive.py ikut terkemas dan dapat dikompilasi oleh Python 3.12.
+- File target .mind tetap disiapkan melalui target compiler browser; Android tidak termasuk dalam build ini.
+- AR beta tidak mengubah alur cetak dan Live Photo reguler.
