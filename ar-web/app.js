@@ -12,6 +12,49 @@ const SAFE_AR_ID = /^[A-Za-z0-9_-]{8,100}$/;
 
 function status(message) { statusNode.textContent = message; }
 
+function cameraErrorMessage(error) {
+  const name = error?.name || "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+    return "Izin kamera ditolak. Izinkan Camera untuk situs KACA.ID melalui pengaturan situs browser, lalu muat ulang halaman.";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "Kamera tidak ditemukan. Pastikan perangkat memiliki kamera dan tidak sedang dinonaktifkan.";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
+    return "Kamera sedang digunakan aplikasi lain atau gagal dibuka. Tutup aplikasi kamera lain, lalu coba lagi.";
+  }
+  if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+    return "Kamera tidak mendukung pengaturan yang diminta browser. Coba gunakan browser terbaru.";
+  }
+  return error?.message || "Browser gagal mengakses kamera.";
+}
+
+async function checkCameraAccess() {
+  if (!window.isSecureContext || !/^https:$/.test(location.protocol) && location.hostname !== "localhost") {
+    throw new Error("Kamera membutuhkan halaman HTTPS. Buka halaman AR melalui alamat HTTPS KACA.ID.");
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Browser ini tidak menyediakan akses kamera. Gunakan Chrome atau Safari versi terbaru melalui HTTPS.");
+  }
+  status("Memeriksa izin dan perangkat kamera…");
+  let stream;
+  try {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+    } catch (error) {
+      if (error?.name === "OverconstrainedError") {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      } else {
+        throw error;
+      }
+    }
+  } catch (error) {
+    throw new Error(cameraErrorMessage(error));
+  } finally {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+  }
+}
+
 function cloudAssetUrl(kind) {
   if (!SAFE_AR_ID.test(arId)) throw new Error("ID AR pada QR tidak valid.");
   if (!["target.mind", "live-photo.webm", "live-photo.mp4"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
@@ -43,11 +86,13 @@ async function loadManifest() {
 
 async function startExperience() {
   button.disabled = true;
-  button.textContent = "Memuat data AR…";
-  status("Mengambil data AR dari KACA Cloud…");
+  button.textContent = "Memeriksa kamera…";
+  status("Meminta izin kamera perangkat…");
   let mindar;
   let video;
   try {
+    await checkCameraAccess();
+    status("Izin kamera tersedia. Mengambil data AR dari KACA Cloud…");
     const manifest = await loadManifest();
     video = document.createElement("video");
     video.src = cloudAssetUrl(manifest.media_asset);
@@ -75,7 +120,7 @@ async function startExperience() {
       video.play().catch(() => status("Foto dikenali. Sentuh layar untuk memulai video."));
     };
     anchor.onTargetLost = () => { status("Arahkan kamera kembali ke foto cetak."); video.pause(); };
-    status("Menyiapkan kamera AR…");
+    status("Membuka kamera AR…");
     await mindar.start();
     $("intro").classList.add("hidden");
     status("Kamera aktif. Arahkan ke foto cetak KACA.ID.");
