@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101522">
+  <title>KACA.ID AR Photo — Beta</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand"><span class="mark">K</span><div><strong>KACA.ID</strong><small>AR PHOTO · BETA</small></div></header>
+    <section class="intro" id="intro">
+      <p class="eyebrow">AUGMENTED REALITY PHOTO</p>
+      <h1>Hidupkan foto Anda.</h1>
+      <p class="muted">Arahkan kamera ke foto cetak yang memiliki QR KACA.ID AR.</p>
+      <button id="start" class="primary" disabled>Memuat konfigurasi…</button>
+      <p id="status" class="status" role="status">Menyiapkan pengalaman AR.</p>
+    </section>
+    <section id="ar-stage" class="ar-stage" aria-label="Tampilan kamera AR"></section>
+    <footer>Uji coba KACA.ID · Media disajikan dari Google Drive</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
