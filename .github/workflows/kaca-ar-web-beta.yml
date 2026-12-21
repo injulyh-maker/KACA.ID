@@ -6,25 +6,23 @@ on:
       - feature/kaca-ar-web-beta
     paths:
       - "ar-web/**"
-      - "backend/ar_drive.py"
       - "backend/camera_server.py"
-      - "backend/tests/test_ar_drive_publisher.py"
       - "cloud_control/**"
       - "src/app.js"
       - "tests/windows_automatic_ar_contract_test.js"
-      - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
+      - "cloud_control/tests/test_ar_cloud.py"
+      - "docs/KACA-CLOUD-AR-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   pull_request:
     branches:
       - feature/kaca-ar-web-beta
     paths:
       - "ar-web/**"
-      - "backend/ar_drive.py"
       - "backend/camera_server.py"
-      - "backend/tests/test_ar_drive_publisher.py"
       - "cloud_control/**"
       - "src/app.js"
-      - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
+      - "cloud_control/tests/test_ar_cloud.py"
+      - "docs/KACA-CLOUD-AR-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   workflow_dispatch:
 
@@ -58,5 +56,7 @@ jobs:
           python-version: "3.12"
       - name: Compile Windows backend modules
         run: python -m py_compile backend/camera_server.py backend/ar_drive.py cloud_control/server.py cloud_control/ar_cloud.py
-      - name: Run Google Drive AR publisher tests
-        run: python -m unittest backend.tests.test_ar_drive_publisher -v
+      - name: Run isolated KACA Cloud AR API tests
+        run: |
+          python -m pip install "httpx>=0.27,<1"
+          python -m unittest cloud_control.tests.test_ar_cloud -v
