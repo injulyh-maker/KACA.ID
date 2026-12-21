@@ -1016,7 +1016,8 @@ attach_admin_storage(app,data=DATA,transaction=transaction,closing_sql=closing_s
 # Isolated AR asset API; does not modify the legacy web gallery storage.
 from cloud_control.ar_cloud import attach_ar_cloud
 attach_ar_cloud(app, data=DATA, transaction=transaction,
-                closing_sql=closing_sql, agent_auth=agent_auth, unix=unix)
+                closing_sql=closing_sql, agent_auth=agent_auth, unix=unix,
+                audit=audit)
 
 
 def create_superadmin(email,name,password):
