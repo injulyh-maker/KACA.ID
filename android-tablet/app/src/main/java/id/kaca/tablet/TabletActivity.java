@@ -146,7 +146,9 @@ public final class TabletActivity extends MainActivity {
             Uri uri=Uri.parse(raw);
             String host=uri.getHost();
             if(!"https".equalsIgnoreCase(uri.getScheme()))return;
-            if(!"kacastudio.id".equalsIgnoreCase(host) && !"wa.me".equalsIgnoreCase(host))return;
+            String path=uri.getPath();
+            boolean arPage="injulyh-maker.github.io".equalsIgnoreCase(host)&&path!=null&&path.startsWith("/KACA.ID/");
+            if(!"kacastudio.id".equalsIgnoreCase(host) && !"wa.me".equalsIgnoreCase(host) && !arPage)return;
             startActivity(new Intent(Intent.ACTION_VIEW,uri));
         }catch(Exception ignored){}
     }
