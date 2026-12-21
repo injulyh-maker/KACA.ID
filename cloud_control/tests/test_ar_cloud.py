@@ -196,6 +196,18 @@ class ARCloudTests(unittest.TestCase):
         self.assertEqual(response.status_code, 413, response.text)
         self.assertFalse((self.root / "ar-assets" / ar_id / "target.jpg").exists())
 
+    def test_upload_preserves_configured_cloud_free_space_reserve(self):
+        ar_id = self.create_draft()
+        usage = type("Usage", (), {"free": 100})()
+        with patch("cloud_control.ar_cloud.AR_MIN_FREE_BYTES", 100), \
+             patch("cloud_control.ar_cloud.shutil.disk_usage", return_value=usage):
+            response = self.client.put(
+                f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
+                content=b"\\xff\\xd8\\xff" + b"disk-reserve-test",
+            )
+        self.assertEqual(response.status_code, 507, response.text)
+        self.assertFalse((self.root / "ar-assets" / ar_id / "target.jpg").exists())
+
     def test_one_video_variant_per_draft(self):
         ar_id = self.create_draft()
         webm = self.client.put(
