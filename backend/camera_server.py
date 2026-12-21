@@ -5261,11 +5261,20 @@ class Handler(BaseHTTPRequestHandler):
             if not str(data.get('printer_name') or '').strip():
                 return self.send_json({'ok':False,'error':'Pilih printer sebelum mencetak QR AR.'},400)
             try:
+                secondary_enabled=data.get('secondary_printer_enabled') is True
+                primary=str(data.get('printer_name') or '').strip()
+                secondary=str(data.get('secondary_printer_name') or '').strip()
+                if secondary_enabled and (not secondary or secondary.casefold()==primary.casefold()):
+                    raise ValueError('Secondary Printer harus dipilih dan berbeda dari printer utama')
                 job=print_queue.enqueue(sid,data,kind='ar')
+                secondary_job=None
+                if secondary_enabled:
+                    secondary_settings=dict(data,printer_name=secondary)
+                    secondary_job=print_queue.enqueue(sid,secondary_settings,kind='ar_secondary')
             except ValueError as exc:
                 return self.send_json({'ok':False,'error':str(exc)},400)
-            return self.send_json({'ok':True,'job':job,
-                                   'message':'Cetak ulang dengan QR AR masuk antrean terpisah.'})
+            return self.send_json({'ok':True,'job':job,'secondary_job':secondary_job,
+                                   'message':'Cetak QR AR masuk antrean printer utama dan printer kedua.' if secondary_job else 'Cetak QR AR masuk antrean terpisah.'})
         if path.startswith('/api/session/') and path.endswith('/print-queue'):
             sid=path.split('/')[3]
             manifest=read_manifest(sid)
@@ -5807,7 +5816,7 @@ class Handler(BaseHTTPRequestHandler):
             if manifest.get('drive_qr_enabled'):
                 write_manifest(manifest)
             print_target = requested_print_target if requested_print_target in ('primary','secondary','ar') else 'primary'
-            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed'}.get(print_target,'auto_print_completed')
+            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed','ar_secondary':'ar_print_completed_secondary'}.get(requested_print_target, {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed'}.get(print_target,'auto_print_completed'))
             if bool(data.get('auto_print')) and manifest.get(completed_key):
                 return self.send_json({'ok':True,'already_printed':True,'print_target':print_target,
                                        'message':'Cetak otomatis sudah pernah dikirim ke printer ini untuk sesi ini.'})
