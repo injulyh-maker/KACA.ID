@@ -49,7 +49,7 @@ async function startExperience() {
   try {
     const manifest = await loadManifest();
     video = document.createElement("video");
-    video.src = cloudAssetUrl("live-photo.mp4");
+    video.src = cloudAssetUrl("live-photo.webm");
     video.crossOrigin = "anonymous";
     video.loop = manifest.playback?.loop !== false;
     video.muted = manifest.playback?.muted !== false;
