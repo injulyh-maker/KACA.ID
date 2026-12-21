@@ -20,4 +20,18 @@ for (const asset of ['Foto_{number:02d}_{suffix}.jpg', 'Hasil_Frame.jpg', 'Live_
 assert.ok(server.includes("('originals.gif', os.path.join(final_dir, 'GIF_Originals.gif'))"));
 assert.ok(server.includes("('output_live.mp4', os.path.join(live_dir, 'Live_Photo_Frame.mp4'))"));
 
-console.log('Automatic AR target compilation and legacy Drive archive contract: OK');
+
+const cloudAgent = fs.readFileSync('cloud_control/agent.js', 'utf8');
+const preload = fs.readFileSync('preload.js', 'utf8');
+assert.match(app, /window\.kaca\.publishARPhoto\(sid/);
+assert.doesNotMatch(app, /\/api\/session\/\$\{sid\}\/ar\/publish/);
+assert.match(cloudAgent, /\/api\/agent\/ar\/v1\/drafts/);
+assert.match(cloudAgent, /X-Booth-Id/);
+assert.match(cloudAgent, /X-Booth-Key/);
+assert.match(cloudAgent, /uploadCloudARAsset\(arId,'target\.jpg'/);
+assert.match(cloudAgent, /uploadCloudARAsset\(arId,'target\.mind'/);
+assert.match(cloudAgent, /uploadCloudARAsset\(arId,'live-photo\.mp4'/);
+assert.match(preload, /publishARPhoto:.*cloud:ar-publish/);
+assert.doesNotMatch(cloudAgent, /googleapis\.com\/drive/);
+
+console.log('Automatic AR target compilation, KACA Cloud publisher, and legacy Drive archive contract: OK');
