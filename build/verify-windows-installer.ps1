@@ -11,9 +11,10 @@ $python = Join-Path $unpacked 'resources\python\python.exe'
 $vc = Join-Path $unpacked 'resources\vc_redist.x64.exe'
 $manifest = Join-Path $unpacked 'resources\runtime-build-complete.json'
 $cameraServer = Join-Path $unpacked 'resources\app\backend\camera_server.py'
+$arPublisher = Join-Path $unpacked 'resources\app\backend\ar_drive.py'
 $buildInfoFile = Join-Path $unpacked 'resources\app\build\build-info.json'
 $installedPackageFile = Join-Path $unpacked 'resources\app\package.json'
-foreach ($file in @($installer, $python, $vc, $manifest, $cameraServer, $buildInfoFile, $installedPackageFile)) {
+foreach ($file in @($installer, $python, $vc, $manifest, $cameraServer, $buildInfoFile, $installedPackageFile, $arPublisher)) {
     if (!(Test-Path $file)) { throw "Windows release tidak lengkap: $file" }
 }
 $installedVersion = (Get-Content $installedPackageFile -Raw | ConvertFrom-Json).version
@@ -64,7 +65,7 @@ if ($vcHash -ne $runtimeManifest.vc_redist_sha256) {
 }
 & $python -I -c 'import cv2,numpy,PIL,qrcode; print("PACKAGED_PYTHON_OK",cv2.__version__)'
 if ($LASTEXITCODE -ne 0) { throw 'Bundled Python gagal menjalankan OpenCV dalam paket unpacked.' }
-& $python -I -m py_compile $cameraServer
+& $python -I -m py_compile $cameraServer $arPublisher
 if ($LASTEXITCODE -ne 0) { throw 'Backend Python gagal preflight syntax.' }
 $hash=(Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
 "$hash  $installerName" | Set-Content -Encoding Ascii "$installer.sha256"
