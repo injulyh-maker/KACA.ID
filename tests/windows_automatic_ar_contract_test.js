@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const app = fs.readFileSync('src/app.js', 'utf8');
 const drive = fs.readFileSync('backend/google_drive.py', 'utf8');
 const server = fs.readFileSync('backend/camera_server.py', 'utf8');
+const printQueue = fs.readFileSync('backend/print_queue.py', 'utf8');
 
 assert.match(app, /MindAR Image Compiler|MindAR Compiler/);
 assert.match(app, /compileImageTargets\(\[image\]/);
@@ -20,6 +21,12 @@ for (const asset of ['Foto_{number:02d}_{suffix}.jpg', 'Hasil_Frame.jpg', 'Live_
 assert.ok(server.includes("('originals.gif', os.path.join(final_dir, 'GIF_Originals.gif'))"));
 assert.ok(server.includes("('output_live.mp4', os.path.join(live_dir, 'Live_Photo_Frame.mp4'))"));
 assert.ok(server.includes("'output_live.webm'"), 'WebM Live Photo route missing');
+assert.ok(server.includes('/ar/published'), 'local AR publication callback missing');
+assert.ok(server.includes('/ar-print-queue'), 'AR QR reprint endpoint missing');
+assert.ok(server.includes('output_print_ar_qr.jpg'), 'AR QR print asset missing');
+assert.match(app, /Cetak ulang dengan QR AR/);
+assert.match(printQueue, /'auto', 'secondary', 'ar'/);
+assert.match(printQueue, /kind == 'ar'/);
 
 
 const cloudAgent = fs.readFileSync('cloud_control/agent.js', 'utf8');
