@@ -9,6 +9,7 @@ on:
       - "backend/ar_drive.py"
       - "backend/camera_server.py"
       - "backend/tests/test_ar_drive_publisher.py"
+      - "cloud_control/**"
       - "src/app.js"
       - "tests/windows_automatic_ar_contract_test.js"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
@@ -21,6 +22,7 @@ on:
       - "backend/ar_drive.py"
       - "backend/camera_server.py"
       - "backend/tests/test_ar_drive_publisher.py"
+      - "cloud_control/**"
       - "src/app.js"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
@@ -53,6 +55,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Windows backend modules
-        run: python -m py_compile backend/camera_server.py backend/ar_drive.py
+        run: python -m py_compile backend/camera_server.py backend/ar_drive.py cloud_control/server.py cloud_control/ar_cloud.py
       - name: Run Google Drive AR publisher tests
         run: python -m unittest backend.tests.test_ar_drive_publisher -v
