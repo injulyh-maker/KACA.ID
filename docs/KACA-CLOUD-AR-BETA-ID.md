@@ -13,7 +13,7 @@ Google Drive tetap dipakai oleh alur arsip foto/sesi lama sesuai pengaturan boot
 Komponen:
 - Windows KACA Studio: mengambil hasil foto final dan Live Photo, mengompilasi target MindAR, meminta persetujuan operator, lalu menerbitkan paket AR ke KACA Cloud.
 - KACA Cloud: menyimpan aset pada direktori terisolasi `KACA_CLOUD_DATA_DIR/ar-assets`, mencatat metadata di tabel `ar_assets`, dan menyajikan manifest serta media publik hanya untuk AR berstatus `published`.
-- WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan MP4 dari KACA Cloud, lalu menampilkan video di atas foto cetak.
+- WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan WebM dari KACA Cloud, lalu menampilkan video di atas foto cetak.
 - Android: aplikasi tablet harus memakai kontrak manifest/URL Cloud yang sama. Integrasi UI publikasi AR dan uji kamera Android masih merupakan pekerjaan yang belum dinyatakan selesai.
 
 ## Alur publikasi Windows
@@ -22,7 +22,7 @@ Komponen:
 2. Operator memberikan persetujuan eksplisit untuk publikasi AR. Tanpa persetujuan, aset tidak dikirim.
 3. Renderer mengompilasi foto target dengan MindAR Image Compiler.
 4. Cloud Agent membuat draft melalui `POST /api/agent/ar/v1/drafts`.
-5. Booth mengunggah `target.jpg`, `target.mind`, dan `live-photo.mp4` menggunakan autentikasi booth.
+5. Booth mengunggah `target.jpg`, `target.mind`, dan `live-photo.webm` menggunakan autentikasi booth.
 6. Cloud memvalidasi ukuran, format dasar, kepemilikan draft, dan checksum.
 7. Draft hanya dapat diterbitkan jika ketiga aset lengkap dan checksum cocok.
 8. QR berisi URL GitHub Pages dengan parameter `?ar=<ar_id>` dibuat setelah Cloud mengonfirmasi status `published`.
@@ -36,7 +36,7 @@ Publikasi AR adalah proses tambahan. Kegagalan kompilasi, jaringan, atau upload 
 - `POST /api/agent/ar/v1/drafts/{ar_id}/publish` — verifikasi semua aset dan menerbitkan paket.
 - `DELETE /api/agent/ar/v1/drafts/{ar_id}` — menghapus draft yang belum diterbitkan.
 - `GET /api/ar/v1/{ar_id}/manifest` — manifest publik hanya untuk paket terbit.
-- `GET/HEAD /api/ar/v1/{ar_id}/assets/{asset_name}` — menyajikan aset terbit, termasuk HTTP Range untuk MP4.
+- `GET/HEAD /api/ar/v1/{ar_id}/assets/{asset_name}` — menyajikan aset terbit, termasuk HTTP Range untuk WebM.
 
 Aset yang didukung:
 - `target.jpg`: maksimal 20 MiB.
