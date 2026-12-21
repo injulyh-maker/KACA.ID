@@ -39,3 +39,18 @@ Batasan saat ini:
 - UI Windows beta menampilkan QR sebagai tautan setelah upload; belum ada QR overlay di frame cetak.
 - Fitur belum terintegrasi ke Android.
 - Belum dilakukan pengujian dengan akun Drive nyata, kamera/target cetak fisik, atau perangkat Android.
+
+
+## GitHub Pages (tanpa VPS)
+
+Workflow `.github/workflows/deploy-kaca-ar-pages.yml` menerbitkan isi folder `ar-web/` sebagai situs statis GitHub Pages. URL project yang dipakai Windows beta adalah:
+
+`https://injulyh-maker.github.io/KACA.ID/`
+
+Sebelum deployment pertama:
+1. Buka **Repository Settings → Pages** dan pilih **GitHub Actions** sebagai Build and deployment source.
+2. Buat Google API key untuk Drive API. Batasi API key hanya ke Google Drive API dan HTTP referrer `https://injulyh-maker.github.io/*`.
+3. Simpan key sebagai repository Actions secret bernama `KACA_AR_DRIVE_API_KEY`. Jangan commit key ke repository.
+4. Jalankan workflow **Deploy KACA.ID WebAR to GitHub Pages** atau push perubahan pada folder `ar-web/`.
+
+Jika secret belum tersedia atau Pages belum diaktifkan, deployment tidak akan berhasil. Tidak ada Cloud VPS atau backend AR VPS yang digunakan.
