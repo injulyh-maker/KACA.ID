@@ -42,7 +42,7 @@ test("Cloud AR publishes only complete asset sets and supports MP4 ranges", () =
   }
   assert.ok(cloud.includes("Content-Range"));
   assert.ok(cloud.includes("Accept-Ranges"));
-  assert.ok(cloud.includes("status = 'published'"));
+  assert.ok(cloud.includes("status='published'"));
 });
 
 test("browser config contains no Google API key or OAuth credentials", () => {
