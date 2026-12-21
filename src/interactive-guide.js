@@ -1,118 +1,17 @@
-(()=>{
-'use strict';
-const KEY='kaca.interactiveGuide.v1';
-const state={enabled:true,skipped:false,manual:false,index:0,targets:[],pageRoot:null,observer:null,refreshQueued:false};
-const read=()=>{try{return {...{enabled:true,skipped:false},...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return {enabled:true,skipped:false}}};
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify({enabled:state.enabled,skipped:state.skipped}))}catch{}};
-Object.assign(state,read());
-const $=(s,r=document)=>r.querySelector(s);
-const visible=el=>!!(el&&el.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none');
-const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
-function labelFor(el){return clean(el.getAttribute('aria-label')||el.title||el.innerText||el.textContent||el.value||'Tombol');}
-function explain(el){
- const t=labelFor(el).toLowerCase();
- const rules=[
-  [/mulai sesi|photo|mulai foto/,'Memulai sesi pemotretan baru dan melanjutkan ke proses foto.'],
-  [/lanjut|next/,'Melanjutkan ke tahap berikutnya dalam alur sesi foto.'],
-  [/kembali|sebelumnya|back/,'Kembali ke halaman atau tahap sebelumnya.'],
-  [/frame/,'Memilih atau mengatur desain frame yang digunakan pada hasil foto.'],
-  [/ambil foto|capture|jepret/,'Mengambil foto menggunakan kamera yang sedang dipilih.'],
-  [/ulang|retake|foto ulang/,'Mengambil ulang foto yang dipilih tanpa mengakhiri sesi.'],
-  [/filter/,'Memilih tampilan warna atau efek untuk hasil foto.'],
-  [/simpan|download|unduh/,'Menyimpan atau mengunduh hasil sesi foto.'],
-  [/cetak|print/,'Mengirim hasil foto ke antrean atau printer.'],
-  [/qr|bagikan|share/,'Membuka pilihan berbagi atau QR untuk mengakses hasil foto.'],
-  [/keluar|dashboard/,'Keluar dari alur sesi atau kembali ke Dashboard.'],
-  [/pilih|slot/,'Memilih item atau slot yang akan digunakan pada sesi.'],
-  [/kamera/,'Mengatur atau memilih kamera untuk sesi pemotretan.']
- ];
- const hit=rules.find(([re])=>re.test(t));
- return hit?hit[1]:'Tombol ini menjalankan fungsi '+(labelFor(el)||'yang ditampilkan')+'. Tekan untuk menggunakan fitur tersebut.';
+(()=>{'use strict';
+const s={enabled:true,position:'left',manual:false,root:null,stage:null,steps:[],index:0};const $=(q,r=document)=>r.querySelector(q),vis=e=>!!(e&&e.isConnected&&e.getClientRects().length&&!e.hidden&&getComputedStyle(e).display!=='none');
+function ui(){if($('#kacaGuideFloating'))return;let b=document.createElement('button');b.id='kacaGuideFloating';b.className='kaca-guide-fab';b.type='button';b.innerHTML='<span class="kaca-guide-fab-icon">?</span> Petunjuk';b.onclick=()=>{s.manual=true;s.index=0;build();show()};let p=document.createElement('section');p.id='kacaGuideTooltip';p.className='kaca-guide-tooltip';p.hidden=true;p.innerHTML='<div class="kaca-guide-top"><span class="kaca-guide-count"></span><button class="kaca-guide-close" type="button">×</button></div><strong class="kaca-guide-title"></strong><p class="kaca-guide-description"></p><div class="kaca-guide-actions"><button class="kaca-guide-skip" type="button">Skip</button><button class="kaca-guide-next" type="button">Lanjut →</button></div>';document.body.append(b,p);$('.kaca-guide-close',p).onclick=hide;$('.kaca-guide-skip',p).onclick=()=>{s.manual=false;hide()};$('.kaca-guide-next',p).onclick=next}
+function root(){return document.body.classList.contains('photo-session-mode')?$('.photo-session-content'):null}
+function build(){s.root=root();s.steps=[];if(!s.root)return;let n=Number(s.root.dataset.flowStep||0),v=s.root.classList.contains('video-session-content');const add=(title,desc,q)=>{let t=q?$(q,s.root):s.root;if(vis(t))s.steps.push({title,desc,t})};
+if(v){if(n===1){add('Panel Metode Transaksi','Pilih Voucher atau QRIS untuk memulai sesi.','#flowTransactionPanel')}if(n===2){add('Panel Pilih Frame','Pilih frame pada daftar, periksa preview, lalu lanjutkan.','#flowFramePanel');add('Tombol Lanjut','Konfirmasi frame terpilih untuk masuk ke rekaman.','#videoFrameNext')}if(n===3){add('Panel Rekam Video','Panel ini menampilkan preview kamera, durasi dan status rekaman.','#videoCaptureGrid');add('Mulai Rekam','Tekan untuk memulai rekaman video.','#videoStart');add('Mirror Kamera','Balik tampilan preview kamera.','#videoMirror')}if(n===4){add('Panel Preview Video','Tinjau rekaman dan ulangi bila diperlukan.','#videoReviewPanel');add('Lanjut ke Hasil','Buka halaman hasil rekaman.','#videoContinue')}if(n===5)add('Panel Hasil Video','Hasil rekaman, QR dan pilihan berbagi tersedia di sini.','#videoFinishedResult')}
+else{if(n===1)add('Panel Metode Transaksi','Pilih Voucher atau QRIS sesuai metode pembayaran.','#flowTransactionPanel');if(n===2){add('Panel Pilih Frame','Pilih desain pada daftar frame. Preview di sisi kanan menunjukkan frame terpilih. Petunjuk ini berlaku untuk seluruh panel, bukan tiap frame.','#flowFramePanel');add('Tombol Lanjut','Setelah frame sesuai, tekan Lanjut untuk masuk ke pemotretan.','#flowFrameNext')}if(n===3){if(window.kacaGuideSessionMode==='timed')add('Durasi Sesi Foto','Mode 2 menggunakan durasi sesi. Perhatikan timer untuk mengetahui sisa waktu.','#sessionTimer');add('Tombol Ambil Foto','Tekan Ambil Foto untuk mengambil gambar. Countdown berjalan jika diaktifkan.','#takePhoto');add('MultiCam','Gunakan kontrol ini untuk berpindah antara Kamera 1 dan Kamera 2.','#captureAngleSwitch');add('Mirror Kamera','Balik tampilan preview kamera.','#mirrorButton');add('Retake','Gunakan untuk mengambil ulang foto terakhir.','#retakePhoto')}if(n===4){add('Panel Pilih Filter','Panel ini berisi preview hasil, pilihan foto, filter, serta opsi teks jika diaktifkan. Pilih foto dan filter yang diinginkan.','#flowFilterPanel');add('Lanjut ke Hasil','Selesaikan pengaturan foto dan lanjutkan ke hasil sesi.','#flowFilterNext')}if(n===5)add('Panel Hasil Sesi','Periksa hasil foto, QR, pilihan cetak dan berbagi pada panel ini.','#finishedResult')}
 }
-function ensureUI(){
- if($('#kacaGuideFloating'))return;
- const fab=document.createElement('button');fab.id='kacaGuideFloating';fab.type='button';fab.className='kaca-guide-fab';fab.innerHTML='<span class="kaca-guide-fab-icon" aria-hidden="true">?</span><span>Petunjuk</span>';fab.setAttribute('aria-label','Buka petunjuk penggunaan');
- fab.addEventListener('click',()=>{state.manual=true;state.index=0;refreshTargets();show();});
- const tip=document.createElement('section');tip.id='kacaGuideTooltip';tip.className='kaca-guide-tooltip';tip.hidden=true;tip.setAttribute('role','region');tip.setAttribute('aria-label','Petunjuk penggunaan');
- tip.innerHTML='<div class="kaca-guide-top"><span class="kaca-guide-count"></span><button type="button" class="kaca-guide-close" aria-label="Tutup petunjuk">×</button></div><strong class="kaca-guide-title"></strong><p class="kaca-guide-description"></p><div class="kaca-guide-actions"><button type="button" class="kaca-guide-skip">Skip Petunjuk</button><button type="button" class="kaca-guide-next">Next <span aria-hidden="true">→</span></button></div>';
- document.body.append(fab,tip);
- $('.kaca-guide-close',tip).addEventListener('click',hide);
- $('.kaca-guide-skip',tip).addEventListener('click',()=>{state.skipped=true;state.manual=false;persist();hide();});
- $('.kaca-guide-next',tip).addEventListener('click',next);
-}
-function sessionRoot(){
- if(document.body.classList.contains('photo-session-mode'))return $('.photo-session-content')||$('#content');
- return null;
-}
-function refreshTargets(){
- const root=sessionRoot();state.pageRoot=root;
- const fab=$('#kacaGuideFloating');if(fab)fab.hidden=!root;
- if(!root){hide();return;}
- state.targets=[...root.querySelectorAll('button,[role="button"],input[type="button"],input[type="submit"]')].filter(el=>visible(el)&&!el.closest('#kacaGuideTooltip')&&el.id!=='kacaGuideFloating'&&!el.disabled);
- if(state.index>=state.targets.length)state.index=0;
-}
-function place(target){
- const tip=$('#kacaGuideTooltip');if(!tip||!target)return;
- const r=target.getBoundingClientRect(),w=tip.offsetWidth||248,h=tip.offsetHeight||145,g=10;
- let left=Math.max(12,Math.min(innerWidth-w-12,r.left+(r.width-w)/2));
- let top=r.top-h-g,side='top';
- if(top<12){top=r.bottom+g;side='bottom';}
- if(top+h>innerHeight-12){top=Math.max(12,Math.min(innerHeight-h-12,r.top+(r.height-h)/2));left=r.right+w+g<=innerWidth-12?r.right+g:Math.max(12,r.left-w-g);side='side';}
- if(left+w>innerWidth-12)left=Math.max(12,r.left-w-g);
- tip.style.left=Math.round(left)+'px';tip.style.top=Math.round(top)+'px';tip.dataset.placement=side;
-}
-function show(){
- ensureUI();refreshTargets();
- const tip=$('#kacaGuideTooltip'),target=state.targets[state.index];
- if(!target){hide();return;}
- tip.querySelector('.kaca-guide-count').textContent='PETUNJUK '+(state.index+1)+' / '+state.targets.length;
- tip.querySelector('.kaca-guide-title').textContent=labelFor(target);
- tip.querySelector('.kaca-guide-description').textContent=explain(target);
- tip.querySelector('.kaca-guide-next').innerHTML=state.index>=state.targets.length-1?'Selesai <span aria-hidden="true">✓</span>':'Next <span aria-hidden="true">→</span>';
- tip.hidden=false;
- document.querySelectorAll('.kaca-guide-highlight').forEach(el=>el.classList.remove('kaca-guide-highlight'));
- target.classList.add('kaca-guide-highlight');
- requestAnimationFrame(()=>place(target));
-}
-function hide(){
- const tip=$('#kacaGuideTooltip');if(tip)tip.hidden=true;
- document.querySelectorAll('.kaca-guide-highlight').forEach(el=>el.classList.remove('kaca-guide-highlight'));
-}
-function next(){
- state.index++;
- if(state.index>=state.targets.length){state.manual=false;hide();return;}
- show();
-}
-function mountGuideSettings(){
- if(window.kacaCurrentMenu!=='sessionSettings'||!$('#content')||$('#kacaGuideSettings'))return;
- const panel=document.createElement('section');panel.id='kacaGuideSettings';panel.className='panel kaca-guide-settings';
- panel.innerHTML='<div class="eyebrow2">KACA.ID / BANTUAN</div><h3>Petunjuk Penggunaan Sesi</h3><p class="muted">Tampilkan penjelasan singkat di dekat tombol saat operator pertama kali memasuki sesi. Tombol Petunjuk tetap tersedia untuk membuka panduan manual.</p><label class="kaca-guide-setting-row"><input id="kacaGuideAutoEnabled" type="checkbox"><span><b>Aktifkan petunjuk otomatis</b><small>Jelaskan tombol dan fitur secara berurutan pada setiap halaman sesi.</small></span></label><div class="actions"><button type="button" class="btn secondary" id="kacaGuideReset">Aktifkan Ulang Panduan</button></div>';
- $('#content').append(panel);
- const input=$('#kacaGuideAutoEnabled',panel);input.checked=state.enabled&&!state.skipped;
- input.addEventListener('change',()=>{state.enabled=input.checked;state.skipped=!input.checked;state.manual=false;persist();if(input.checked){state.index=0;scheduleRefresh();}else hide();});
- $('#kacaGuideReset',panel).addEventListener('click',()=>{state.enabled=true;state.skipped=false;state.manual=false;state.index=0;persist();input.checked=true;});
-}
-function scheduleRefresh(){
- if(state.refreshQueued)return;state.refreshQueued=true;
- requestAnimationFrame(()=>{state.refreshQueued=false;mountGuideSettings();const root=sessionRoot();if(root!==state.pageRoot){state.index=0;refreshTargets();if(state.enabled&&!state.skipped&&!state.manual&&state.targets.length)show();else if(state.manual&&state.targets.length)show();else hide();return;}
- if(!root){hide();return;}
- if($('#kacaGuideTooltip')&&!$('#kacaGuideTooltip').hidden){refreshTargets();if(state.targets[state.index])show();else hide();}
- else if(state.enabled&&!state.skipped&&!state.manual){refreshTargets();if(state.targets.length)show();}
- });
-}
-function init(){
- ensureUI();
- const mo=new MutationObserver(scheduleRefresh);mo.observe(document.body,{childList:true,subtree:true});state.observer=mo;
- window.addEventListener('resize',()=>{const target=state.targets[state.index];if(target&&visible(target)&&!$('#kacaGuideTooltip').hidden)place(target);});
- window.addEventListener('scroll',()=>{const target=state.targets[state.index];if(target&&visible(target)&&!$('#kacaGuideTooltip').hidden)place(target);},true);
- scheduleRefresh();
-}
-window.kacaInteractiveGuide={
- open(){state.manual=true;state.index=0;show();},
- close:hide,
- enable(value){state.enabled=Boolean(value);if(state.enabled){state.skipped=false;state.manual=false;persist();state.index=0;scheduleRefresh();}else{state.skipped=true;persist();hide();}},
- reset(){state.skipped=false;state.enabled=true;state.index=0;persist();scheduleRefresh();},
- status(){return {enabled:state.enabled,skipped:state.skipped,manual:state.manual};}
-};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+function hide(){let p=$('#kacaGuideTooltip');if(p)p.hidden=true;s.root?.querySelectorAll('.kaca-guide-highlight').forEach(e=>e.classList.remove('kaca-guide-highlight'))}
+function place(t){let p=$('#kacaGuideTooltip'),r=t.getBoundingClientRect(),w=p.offsetWidth||270,h=p.offsetHeight||150,x=Math.max(12,Math.min(innerWidth-w-12,r.left+(r.width-w)/2)),y=r.top-h-10,side='top';if(y<12){y=r.bottom+10;side='bottom'}if(y+h>innerHeight-12){y=Math.max(12,Math.min(innerHeight-h-12,r.top));x=r.right+w+10<innerWidth?r.right+10:Math.max(12,r.left-w-10);side='side'}p.style.left=x+'px';p.style.top=y+'px';p.dataset.placement=side}
+function show(){ui();let z=s.steps[s.index];if(!z){hide();return}let p=$('#kacaGuideTooltip');p.querySelector('.kaca-guide-count').textContent='PETUNJUK '+(s.index+1)+' / '+s.steps.length;p.querySelector('.kaca-guide-title').textContent=z.title;p.querySelector('.kaca-guide-description').textContent=z.desc;p.querySelector('.kaca-guide-next').textContent=s.index===s.steps.length-1?'Selesai ✓':'Lanjut →';p.hidden=false;s.root?.querySelectorAll('.kaca-guide-highlight').forEach(e=>e.classList.remove('kaca-guide-highlight'));z.t.classList.add('kaca-guide-highlight');requestAnimationFrame(()=>place(z.t))}
+function next(){if(++s.index>=s.steps.length){s.manual=false;hide()}else show()}
+function refresh(){ui();let r=root(),b=$('#kacaGuideFloating');b.hidden=!r;if(!r){s.root=null;hide();return}let stage=r.dataset.flowStep||'0';if(r!==s.root||stage!==s.stage){s.root=r;s.stage=stage;s.index=0;build();if(s.enabled&&s.steps.length){s.manual=false;show()}else hide()}else if(s.manual&&$('#kacaGuideTooltip').hidden){build();show()}}
+function position(){let b=$('#kacaGuideFloating');if(b)b.dataset.position=s.position}
+window.kacaInteractiveGuide={configure(o={}){s.enabled=o.enabled!==false;s.position=['left','center','right'].includes(o.position)?o.position:'left';position();if(!s.enabled){s.manual=false;hide()}else{s.root=null;refresh()}},open(){s.manual=true;s.index=0;build();show()},close:hide,enable(v){s.enabled=!!v;if(!s.enabled){s.manual=false;hide()}else{s.root=null;refresh()}},status(){return{enabled:s.enabled,position:s.position,stage:s.stage,index:s.index}}};
+function init(){ui();new MutationObserver(()=>requestAnimationFrame(refresh)).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','data-flow-step']});addEventListener('resize',()=>{let z=s.steps[s.index];if(z&&!$('#kacaGuideTooltip').hidden)place(z.t)});refresh()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
