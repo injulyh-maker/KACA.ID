@@ -43,7 +43,7 @@ Aset yang didukung:
 - `target.mind`: maksimal 50 MiB.
 - `live-photo.webm` (Windows) atau `live-photo.mp4` (Android): maksimal 150 MiB.
 
-Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk origin GitHub Pages KACA.ID. Endpoint tulis memerlukan kredensial booth; URL publik hanya dapat membaca paket yang telah diterbitkan.
+Satu paket hanya boleh memiliki satu varian video (WebM atau MP4); kuota total per booth adalah 2 GiB untuk draft dan paket terbit. CORS dibatasi untuk origin GitHub Pages KACA.ID. Endpoint tulis memerlukan kredensial booth; URL publik hanya dapat membaca paket yang telah diterbitkan.
 
 ## Privasi dan keamanan
 
@@ -69,7 +69,7 @@ Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk o
 ## Gerbang rilis beta
 
 Build installer beta tidak dianggap siap hanya karena workflow build berhasil. Rilis memerlukan:
-1. Unit/integration test Cloud API lulus (6 pengujian otomatis saat ini).
+1. Unit/integration test Cloud API lulus (8 pengujian otomatis saat ini).
 2. WebAR syntax, kontrak manifest, dan deploy Pages lulus.
 3. Windows build dan tes regresi yang relevan lulus.
 4. Alur Windows dan Android: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
