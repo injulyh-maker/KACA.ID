@@ -62,19 +62,26 @@ Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk o
 | Cloud API dan penyimpanan aset terisolasi | Implementasi tersedia; perlu tes deployment VPS |
 | Windows target compilation + Cloud publishing | Integrasi awal tersedia; perlu uji end-to-end |
 | Persetujuan publikasi | Tersedia di alur Windows; perlu validasi UI dan kegagalan |
-| Android memakai kontrak Cloud yang sama | Belum selesai |
-| Kamera Android/WebAR dan pencetakan QR | Belum diuji pada perangkat nyata |
+| Android memakai kontrak Cloud yang sama | Integrasi awal tersedia: foto target, rekam video, persetujuan, kompilasi MindAR, upload MP4 dan QR layar; perlu tes perangkat nyata |
+| Kamera Android/WebAR dan pencetakan QR | Kamera/QR layar perlu tes perangkat nyata; QR belum disatukan ke layout cetak |
 | Regresi QR, Live Photo, Drive, dan printer lama | Belum dinyatakan lulus |
 
 ## Gerbang rilis beta
 
 Build installer beta tidak dianggap siap hanya karena workflow build berhasil. Rilis memerlukan:
-1. Unit/integration test Cloud API lulus.
+1. Unit/integration test Cloud API lulus (6 pengujian otomatis saat ini).
 2. WebAR syntax, kontrak manifest, dan deploy Pages lulus.
 3. Windows build dan tes regresi yang relevan lulus.
-4. Alur Windows: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
+4. Alur Windows dan Android: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
 5. Android: scan QR → buka WebAR → izin kamera → deteksi foto → video tampil.
 6. QR lama, Live Photo, upload arsip Drive, dan cetak tetap berfungsi.
 7. Deployment Cloud diuji setelah backup dan verifikasi kapasitas penyimpanan.
 
 **Tidak ada perubahan pada `main` atau VPS produksi selama fase beta tanpa backup dan persetujuan deployment terpisah.**
+
+
+### Pembaruan integrasi Android dan WebM/MP4
+
+- Android tablet kini memiliki alur awal: ambil foto, rekam video AR, centang persetujuan publik, kompilasi target MindAR, upload foto/target/video MP4 ke KACA Cloud, lalu tampilkan QR setelah publikasi.
+- Windows memakai Live Photo WebM; Android memakai MP4 dari kamera sistem. Manifest v2 menyebut `media_asset`, sehingga WebAR memilih format yang sesuai.
+- Belum dilakukan uji kamera, jaringan, dan pemindaian QR pada tablet/HP fisik. QR AR juga belum dimasukkan ke hasil cetak otomatis.
