@@ -25,7 +25,8 @@ Routes:
   - Returns an opaque `ar_id` and `draft` status.
 - `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg`
 - `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/target.mind`
-- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.webm`
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.webm` (Windows)
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/live-photo.mp4` (Android)
 - `POST /api/agent/ar/v1/drafts/{ar_id}/publish`
 - `DELETE /api/agent/ar/v1/drafts/{ar_id}` (drafts only)
 
@@ -42,7 +43,7 @@ Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, WebM/MP4 150 M
 - `GET /api/ar/v1/{ar_id}/manifest`
 - `GET|HEAD /api/ar/v1/{ar_id}/assets/target.jpg`
 - `GET|HEAD /api/ar/v1/{ar_id}/assets/target.mind`
-- `GET|HEAD /api/ar/v1/{ar_id}/assets/live-photo.webm`
+- `GET|HEAD /api/ar/v1/{ar_id}/assets/live-photo.webm` or `live-photo.mp4`
 - `OPTIONS /api/ar/v1/{ar_id}/assets/{asset_name}`
 
 The manifest matches the current WebAR client:
@@ -94,3 +95,6 @@ Google Drive AR publisher import have been removed from the camera backend.
 - No VPS deployment or production database migration has been performed.
   Deployment requires a separately reviewed backup and manual release
   procedure.
+
+
+Manifest v2 includes `media_asset`, whose allowed values are `live-photo.webm` and `live-photo.mp4`.
