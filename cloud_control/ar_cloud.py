@@ -24,8 +24,10 @@ ASSET_LIMITS = {
     "target.jpg": 20 * 1024 * 1024,
     "target.mind": 50 * 1024 * 1024,
     "live-photo.webm": 150 * 1024 * 1024,
+    "live-photo.mp4": 150 * 1024 * 1024,
 }
-REQUIRED_ASSETS = tuple(ASSET_LIMITS)
+REQUIRED_ASSETS = ("target.jpg", "target.mind")
+VIDEO_ASSETS = ("live-photo.webm", "live-photo.mp4")
 TOTAL_LIMIT = sum(ASSET_LIMITS.values())
 CHUNK_SIZE = 1024 * 1024
 
@@ -66,6 +68,8 @@ def _signature_check(name: str, prefix: bytes):
         raise HTTPException(415, "target.jpg harus berupa JPEG valid")
     if name == "live-photo.webm" and not prefix.startswith(b"\x1a\x45\xdf\xa3"):
         raise HTTPException(415, "live-photo.webm harus berupa WebM valid")
+    if name == "live-photo.mp4" and (len(prefix) < 12 or prefix[4:8] != b"ftyp"):
+        raise HTTPException(415, "live-photo.mp4 harus berupa MP4 valid")
 
 
 def _row(closing_sql, ar_id):
@@ -231,9 +235,15 @@ def attach_ar_cloud(
         record = require_draft(ar_id, booth)
         metadata = json.loads(record["assets_json"] or "{}")
 
-        # This beta client always loads both MindAR data and the WebM, so all
-        # three assets must exist before publishing.
-        for name in REQUIRED_ASSETS:
+        # A package must include the target image, MindAR data, and one
+        # browser-playable video format. Windows prefers WebM; Android camera
+        # capture commonly produces H.264 MP4.
+        video_asset = next((name for name in VIDEO_ASSETS
+                            if name in metadata and _asset_path(root, ar_id, name).is_file()), None)
+        if not video_asset:
+            raise HTTPException(409, "Aset video AR (WebM atau MP4) belum tersedia")
+        required_assets = REQUIRED_ASSETS + (video_asset,)
+        for name in required_assets:
             item = metadata.get(name)
             path = _asset_path(root, ar_id, name)
             if not item or not path.is_file():
@@ -287,6 +297,7 @@ def attach_ar_cloud(
                 "schema": "kaca-ar-manifest/v2",
                 "ar_id": ar_id,
                 "target_aspect_ratio": float(record["target_aspect_ratio"]),
+                "media_asset": video_asset,
                 "playback": {"loop": True, "muted": True},
             },
             headers={
@@ -321,6 +332,7 @@ def attach_ar_cloud(
             "target.jpg": "image/jpeg",
             "target.mind": "application/octet-stream",
             "live-photo.webm": "video/webm",
+            "live-photo.mp4": "video/mp4",
         }[asset_name]
         headers = {
             **_cors_headers(),
