@@ -301,7 +301,7 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
  }
  // AR publishing uses the booth's existing device-bound Cloud credentials.
  // Large photo/video files are streamed from the local session API; only the
- // compiled MindAR target (capped at 50 MiB) is held briefly in memory.
+ // compiled MindAR target (capped at 24 MiB) is held briefly in memory.
  function uploadCloudARAsset(arId,assetName,{localRoute,buffer}={}){
   if(!config.boothId||!config.boothKey)throw Error('Booth belum memiliki kredensial KACA Cloud.');
   const dest=config.server+'/api/agent/ar/v1/drafts/'+encodeURIComponent(arId)+'/assets/'+encodeURIComponent(assetName);
@@ -344,10 +344,10 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
   const ratio=Number(payload.targetAspectRatio);
   if(!Number.isFinite(ratio)||ratio<=0.1||ratio>10)throw Error('Rasio target AR tidak valid.');
   const encoded=String(payload.targetMindBase64||'');
-  if(!encoded||encoded.length>Math.ceil(50*1024*1024*4/3)+8||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
-   throw Error('Data target MindAR kosong atau melebihi batas 50 MiB.');
+  if(!encoded||encoded.length>Math.ceil(24*1024*1024*4/3)+8||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
+   throw Error('Data target MindAR kosong atau melebihi batas 24 MiB.');
   const mind=Buffer.from(encoded,'base64');
-  if(!mind.length||mind.length>50*1024*1024)throw Error('Ukuran target MindAR harus 1 byte–50 MiB.');
+  if(!mind.length||mind.length>24*1024*1024)throw Error('Ukuran target MindAR harus 1 byte–24 MiB.');
   const draft=await cloud('/agent/ar/v1/drafts',{method:'POST',json:{target_aspect_ratio:ratio},timeout:25000});
   const arId=String(draft.ar_id||'');
   if(!/^[A-Za-z0-9_-]{8,100}$/.test(arId))throw Error('Cloud tidak mengembalikan ID AR yang valid.');
