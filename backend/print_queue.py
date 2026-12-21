@@ -56,6 +56,7 @@ class PrintQueue:
         settings = dict(settings)
         settings['auto_print'] = True
         settings['print_target'] = 'ar' if kind in ('ar', 'ar_secondary') else ('secondary' if kind == 'secondary' else 'primary')
+        settings['print_queue_kind'] = kind
         now = self.clock()
         with self.lock, self._connect() as db:
             count = db.execute("SELECT COUNT(*) FROM print_jobs WHERE status IN ('pending','submitting')").fetchone()[0]
