@@ -67,7 +67,7 @@ class ARCloudTests(unittest.TestCase):
         assets = {
             "target.jpg": b"\xff\xd8\xff" + b"jpeg-test-data",
             "target.mind": b"mindar-target-data",
-            "live-photo.webm": b"\\x1a\\x45\\xdf\\xa3" + b"webm-test-data",
+            "live-photo.webm": b"\x1a\x45\xdf\xa3" + b"webm-test-data",
         }
         for name, payload in assets.items():
             response = self.client.put(
@@ -103,7 +103,7 @@ class ARCloudTests(unittest.TestCase):
             headers={"Range": "bytes=0-3"},
         )
         self.assertEqual(media.status_code, 206)
-        self.assertEqual(media.content, b"\\x1a\\x45\\xdf\\xa3");
+        self.assertEqual(media.content, b"\x1a\x45\xdf\xa3")
         self.assertEqual(media.headers.get("accept-ranges"), "bytes")
         self.assertTrue(media.headers.get("content-range", "").startswith("bytes 0-3/"))
 
