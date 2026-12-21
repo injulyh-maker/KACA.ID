@@ -216,7 +216,7 @@ def attach_ar_cloud(
                     raise HTTPException(409, "Draft AR hanya boleh memakai satu format video.")
 
                 booth_rows = con.execute(
-                    "SELECT assets_json FROM ar_assets WHERE booth_id=? AND status!='revoked'",
+                    "SELECT assets_json FROM ar_assets WHERE booth_id=?",
                     (str(booth["id"]),),
                 ).fetchall()
                 booth_used = 0
@@ -304,6 +304,27 @@ def attach_ar_cloud(
                 raise HTTPException(409, "Draft AR sudah berubah")
         shutil.rmtree(root / ar_id, ignore_errors=True)
         return {"ok": True, "deleted": True}
+
+    @app.post("/api/agent/ar/v1/published/{ar_id}/revoke")
+    async def revoke_published(ar_id: str, booth=Depends(agent_auth)):
+        ar_id = _ar_id(ar_id)
+        record = _row(closing_sql, ar_id)
+        if (not record or record["booth_id"] != str(booth["id"])
+                or record["status"] != "published"):
+            raise HTTPException(404, "AR terbit tidak ditemukan")
+        with transaction() as con:
+            changed = con.execute(
+                "UPDATE ar_assets SET status='revoked' WHERE ar_id=? AND booth_id=? AND status='published'",
+                (ar_id, str(booth["id"])),
+            ).rowcount
+            if changed != 1:
+                raise HTTPException(409, "Status publikasi AR sudah berubah")
+        folder = root / ar_id
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            with transaction() as con:
+                con.execute("UPDATE ar_assets SET assets_json='{}' WHERE ar_id=? AND status='revoked'", (ar_id,))
+        return {"ok": True, "revoked": True}
 
     @app.get("/api/ar/v1/{ar_id}/manifest")
     async def public_manifest(ar_id: str):
