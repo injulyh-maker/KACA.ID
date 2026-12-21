@@ -29,7 +29,7 @@ assert.ok(server.includes('/ar-print-queue'), 'AR QR reprint endpoint missing');
 assert.ok(server.includes('output_print_ar_qr.jpg'), 'AR QR print asset missing');
 assert.match(app, /Cetak ulang dengan QR AR/);
 assert.match(printQueue, /'auto', 'secondary', 'ar'/);
-assert.match(printQueue, /kind in \('ar', 'ar_secondary'\)/);
+assert.match(printQueue, /kind not in \('auto', 'secondary', 'ar', 'ar_secondary'\)/);
 assert.match(printQueue, /'ar_secondary'/, 'AR print queue must support the configured secondary printer');
 assert.match(server, /kind='ar_secondary'/, 'AR print endpoint must enqueue secondary printer independently');
 assert.match(server, /ar_secondary_print_completed/, 'AR printer acknowledgements must be isolated');
