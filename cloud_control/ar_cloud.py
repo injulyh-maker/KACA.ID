@@ -31,6 +31,8 @@ VIDEO_ASSETS = ("live-photo.webm", "live-photo.mp4")
 TOTAL_LIMIT = sum(ASSET_LIMITS.values())
 AR_QUOTA_BYTES = 2 * 1024 * 1024 * 1024  # per booth, includes drafts and published AR packages
 CHUNK_SIZE = 1024 * 1024
+# Keep a configurable reserve so AR uploads cannot exhaust the Cloud volume.
+AR_MIN_FREE_BYTES = max(0, int(os.getenv("KACA_AR_MIN_FREE_BYTES", str(1024 * 1024 * 1024))))
 
 
 def _now(unix):
@@ -169,6 +171,8 @@ def attach_ar_cloud(
 
         destination = _asset_path(root, ar_id, asset_name)
         destination.parent.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(root).free < AR_MIN_FREE_BYTES:
+            raise HTTPException(507, "Penyimpanan Cloud hampir penuh; unggahan AR dihentikan demi menjaga layanan.")
         temporary = destination.with_name(
             destination.name + "." + secrets.token_hex(12) + ".part"
         )
@@ -183,6 +187,8 @@ def attach_ar_cloud(
                     total += len(chunk)
                     if total > ASSET_LIMITS[asset_name]:
                         raise HTTPException(413, "Ukuran aset melebihi batas")
+                    if shutil.disk_usage(root).free - len(chunk) < AR_MIN_FREE_BYTES:
+                        raise HTTPException(507, "Unggahan AR dihentikan karena batas ruang kosong Cloud tercapai.")
                     if len(prefix) < 32:
                         prefix.extend(chunk[:32 - len(prefix)])
                     digest.update(chunk)
