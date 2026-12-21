@@ -1,0 +1,80 @@
+# KACA.ID AR Photo — Cloud Beta
+
+Status: **UJI COBA / BETA**  
+Tanggal: 21 Desember 2026  
+Branch: `feature/kaca-ar-web-beta`
+
+## Arsitektur yang digunakan
+
+KACA.ID AR Photo memakai **KACA Cloud VPS sebagai penyimpanan aset dan API**, sedangkan halaman WebAR di-host secara statis melalui GitHub Pages.
+
+Google Drive tetap dipakai oleh alur arsip foto/sesi lama sesuai pengaturan booth. Google Drive **bukan** penyimpanan aset AR pada implementasi beta ini. Modul publisher Drive lama tidak dipanggil oleh alur AR baru.
+
+Komponen:
+- Windows KACA Studio: mengambil hasil foto final dan Live Photo, mengompilasi target MindAR, meminta persetujuan operator, lalu menerbitkan paket AR ke KACA Cloud.
+- KACA Cloud: menyimpan aset pada direktori terisolasi `KACA_CLOUD_DATA_DIR/ar-assets`, mencatat metadata di tabel `ar_assets`, dan menyajikan manifest serta media publik hanya untuk AR berstatus `published`.
+- WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan MP4 dari KACA Cloud, lalu menampilkan video di atas foto cetak.
+- Android: aplikasi tablet harus memakai kontrak manifest/URL Cloud yang sama. Integrasi UI publikasi AR dan uji kamera Android masih merupakan pekerjaan yang belum dinyatakan selesai.
+
+## Alur publikasi Windows
+
+1. Hasil foto final dan Live Photo sesi harus sudah tersedia di backend lokal.
+2. Operator memberikan persetujuan eksplisit untuk publikasi AR. Tanpa persetujuan, aset tidak dikirim.
+3. Renderer mengompilasi foto target dengan MindAR Image Compiler.
+4. Cloud Agent membuat draft melalui `POST /api/agent/ar/v1/drafts`.
+5. Booth mengunggah `target.jpg`, `target.mind`, dan `live-photo.mp4` menggunakan autentikasi booth.
+6. Cloud memvalidasi ukuran, format dasar, kepemilikan draft, dan checksum.
+7. Draft hanya dapat diterbitkan jika ketiga aset lengkap dan checksum cocok.
+8. QR berisi URL GitHub Pages dengan parameter `?ar=<ar_id>` dibuat setelah Cloud mengonfirmasi status `published`.
+
+Publikasi AR adalah proses tambahan. Kegagalan kompilasi, jaringan, atau upload AR tidak boleh menghentikan hasil cetak, QR lama, atau upload arsip sesi biasa.
+
+## API Cloud
+
+- `POST /api/agent/ar/v1/drafts` — membuat draft dengan rasio target.
+- `PUT /api/agent/ar/v1/drafts/{ar_id}/assets/{asset_name}` — upload aset dengan autentikasi booth.
+- `POST /api/agent/ar/v1/drafts/{ar_id}/publish` — verifikasi semua aset dan menerbitkan paket.
+- `DELETE /api/agent/ar/v1/drafts/{ar_id}` — menghapus draft yang belum diterbitkan.
+- `GET /api/ar/v1/{ar_id}/manifest` — manifest publik hanya untuk paket terbit.
+- `GET/HEAD /api/ar/v1/{ar_id}/assets/{asset_name}` — menyajikan aset terbit, termasuk HTTP Range untuk MP4.
+
+Aset yang didukung:
+- `target.jpg`: maksimal 20 MiB.
+- `target.mind`: maksimal 50 MiB.
+- `live-photo.mp4`: maksimal 150 MiB.
+
+Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk origin GitHub Pages KACA.ID. Endpoint tulis memerlukan kredensial booth; URL publik hanya dapat membaca paket yang telah diterbitkan.
+
+## Privasi dan keamanan
+
+- Tidak ada token booth, OAuth secret, atau kredensial server di halaman WebAR.
+- Aset AR publik dapat dibaca siapa pun yang memperoleh QR/URL; operator harus menyetujui publikasi.
+- Folder arsip Google Drive lama tidak disentuh oleh API AR.
+- Direktori AR Cloud terpisah dari media galeri lama.
+- Draft yang gagal diunggah dibersihkan oleh agent Windows; aset publik tidak dapat ditimpa melalui endpoint draft setelah diterbitkan.
+- Deployment Cloud memerlukan backup, ruang disk memadai, HTTPS, dan pemantauan. Jangan menyalin direktori AR ke lokasi publik lain.
+
+## Status implementasi
+
+| Area | Status |
+|---|---|
+| WebAR membaca manifest v2 dari KACA Cloud | Implementasi tersedia; perlu tes perangkat nyata |
+| Cloud API dan penyimpanan aset terisolasi | Implementasi tersedia; perlu tes deployment VPS |
+| Windows target compilation + Cloud publishing | Integrasi awal tersedia; perlu uji end-to-end |
+| Persetujuan publikasi | Tersedia di alur Windows; perlu validasi UI dan kegagalan |
+| Android memakai kontrak Cloud yang sama | Belum selesai |
+| Kamera Android/WebAR dan pencetakan QR | Belum diuji pada perangkat nyata |
+| Regresi QR, Live Photo, Drive, dan printer lama | Belum dinyatakan lulus |
+
+## Gerbang rilis beta
+
+Build installer beta tidak dianggap siap hanya karena workflow build berhasil. Rilis memerlukan:
+1. Unit/integration test Cloud API lulus.
+2. WebAR syntax, kontrak manifest, dan deploy Pages lulus.
+3. Windows build dan tes regresi yang relevan lulus.
+4. Alur Windows: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
+5. Android: scan QR → buka WebAR → izin kamera → deteksi foto → video tampil.
+6. QR lama, Live Photo, upload arsip Drive, dan cetak tetap berfungsi.
+7. Deployment Cloud diuji setelah backup dan verifikasi kapasitas penyimpanan.
+
+**Tidak ada perubahan pada `main` atau VPS produksi selama fase beta tanpa backup dan persetujuan deployment terpisah.**
