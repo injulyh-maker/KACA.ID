@@ -209,5 +209,28 @@ class ARCloudTests(unittest.TestCase):
         )
         self.assertEqual(mp4.status_code, 409, mp4.text)
 
+    def test_booth_owner_can_revoke_published_ar(self):
+        ar_id = self.create_draft()
+        self.upload_package(ar_id)
+        published = self.client.post(f"/api/agent/ar/v1/drafts/{ar_id}/publish")
+        self.assertEqual(published.status_code, 200, published.text)
+        revoked = self.client.post(f"/api/agent/ar/v1/published/{ar_id}/revoke")
+        self.assertEqual(revoked.status_code, 200, revoked.text)
+        self.assertTrue(revoked.json()["revoked"])
+        self.assertFalse((self.root / "ar-assets" / ar_id).exists())
+        self.assertEqual(self.client.get(f"/api/ar/v1/{ar_id}/manifest").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/api/ar/v1/{ar_id}/assets/live-photo.webm").status_code, 404
+        )
+
+    def test_only_publishing_booth_can_revoke_ar(self):
+        ar_id = self.create_draft()
+        self.upload_package(ar_id)
+        self.assertEqual(self.client.post(f"/api/agent/ar/v1/drafts/{ar_id}/publish").status_code, 200)
+        self.booth = {"id": "other_booth_999"}
+        denied = self.client.post(f"/api/agent/ar/v1/published/{ar_id}/revoke")
+        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(self.client.get(f"/api/ar/v1/{ar_id}/manifest").status_code, 200)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
