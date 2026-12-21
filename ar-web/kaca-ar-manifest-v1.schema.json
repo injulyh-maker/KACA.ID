@@ -5,14 +5,22 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "ar_id", "target_file_id", "target_mind_file_id", "video_file_id", "target_aspect_ratio"],
+  "$defs": {
+    "driveFileId": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    }
+  },
   "properties": {
     "schema": {"const": "kaca-ar-manifest/v1"},
     "ar_id": {"type": "string", "minLength": 8, "maxLength": 100, "pattern": "^[A-Za-z0-9_-]+$"},
     "title": {"type": "string", "maxLength": 120},
     "created_at": {"type": "string", "format": "date-time"},
-    "target_file_id": {"type": "string", "minLength": 10, "maxLength": 200},
-    "target_mind_file_id": {"type": "string", "minLength": 10, "maxLength": 200},
-    "video_file_id": {"type": "string", "minLength": 10, "maxLength": 200},
+    "target_file_id": {"$ref": "#/$defs/driveFileId"},
+    "target_mind_file_id": {"$ref": "#/$defs/driveFileId"},
+    "video_file_id": {"$ref": "#/$defs/driveFileId"},
     "media_type": {"const": "video/mp4"},
     "target_aspect_ratio": {"type": "number", "exclusiveMinimum": 0.1, "maximum": 10},
     "playback": {
