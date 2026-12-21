@@ -77,7 +77,7 @@ class ARCloudTests(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 200, f"{name}: {response.text}")
 
-    def test_publish_manifest_assets_and_mp4_range(self):
+    def test_publish_manifest_assets_and_webm_range(self):
         ar_id = self.create_draft()
         self.upload_package(ar_id)
 
@@ -99,7 +99,7 @@ class ARCloudTests(unittest.TestCase):
         )
 
         media = self.client.get(
-            f"/api/ar/v1/{ar_id}/assets/live-photo.mp4",
+            f"/api/ar/v1/{ar_id}/assets/live-photo.webm",
             headers={"Range": "bytes=0-7"},
         )
         self.assertEqual(media.status_code, 206)
