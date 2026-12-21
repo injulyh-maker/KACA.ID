@@ -19,6 +19,7 @@ for (const asset of ['Foto_{number:02d}_{suffix}.jpg', 'Hasil_Frame.jpg', 'Live_
 }
 assert.ok(server.includes("('originals.gif', os.path.join(final_dir, 'GIF_Originals.gif'))"));
 assert.ok(server.includes("('output_live.mp4', os.path.join(live_dir, 'Live_Photo_Frame.mp4'))"));
+assert.ok(server.includes("'output_live.webm'"), 'WebM Live Photo route missing');
 
 
 const cloudAgent = fs.readFileSync('cloud_control/agent.js', 'utf8');
