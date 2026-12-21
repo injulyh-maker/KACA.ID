@@ -35,7 +35,7 @@ Publish rechecks file sizes and SHA-256 digests before changing status to
 `published`. The opaque ID is not an authorization credential; booth ownership
 is checked for every write.
 
-Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, WebM 150 MiB. The Windows beta client intentionally caps its compiled MindAR payload at 24 MiB to limit Electron IPC memory use.
+Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, WebM/MP4 150 MiB. The Windows beta client intentionally caps its compiled MindAR payload at 24 MiB to limit Electron IPC memory use.
 
 ## Public read routes
 
