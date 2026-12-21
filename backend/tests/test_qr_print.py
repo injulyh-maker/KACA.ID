@@ -8,7 +8,7 @@ SERVER=Path(__file__).resolve().parents[1]/'camera_server.py'
 module=ast.parse(SERVER.read_text(encoding='utf8'),str(SERVER))
 names={'_blend_drive_qr','_refresh_drive_qr_output','_refresh_drive_qr_output_locked','_blend_ar_qr','_refresh_ar_qr_output','_refresh_ar_qr_output_locked','_print_asset_requirements'}
 functions=[node for node in module.body if isinstance(node,ast.FunctionDef) and node.name in names]
-assert len(functions)==2
+assert len(functions)==len(names)
 class QRTests(unittest.TestCase):
     def test_print_qr_in_saved_position_and_late_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -68,7 +68,7 @@ class QRTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder=Path(tmp)
             (folder/'output.jpg').write_bytes(b'base-photo')
-            env={'__builtins__':__builtins__,'os':os}
+            env={'__builtins__':__builtins__,'os':os,'_safe_print_text':lambda value:value if value and str(value.get('text','')).strip() else None}
             exec(compile(ast.Module(body=[node for node in module.body
                 if isinstance(node,ast.FunctionDef) and node.name=='_print_asset_requirements'],
                 type_ignores=[]),str(SERVER),'exec'),env)
