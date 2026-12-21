@@ -42,7 +42,7 @@ Current Cloud per-file limits: JPEG 20 MiB, MindAR target 50 MiB, WebM 150 MiB. 
 - `GET /api/ar/v1/{ar_id}/manifest`
 - `GET|HEAD /api/ar/v1/{ar_id}/assets/target.jpg`
 - `GET|HEAD /api/ar/v1/{ar_id}/assets/target.mind`
-- `GET|HEAD /api/ar/v1/{ar_id}/assets/live-photo.mp4`
+- `GET|HEAD /api/ar/v1/{ar_id}/assets/live-photo.webm`
 - `OPTIONS /api/ar/v1/{ar_id}/assets/{asset_name}`
 
 The manifest matches the current WebAR client:
@@ -76,7 +76,7 @@ its existing signed-license state and booth credentials:
 1. Create an authenticated AR draft with the final image aspect ratio.
 2. Stream the local `output.jpg` to `target.jpg`.
 3. Upload the compiled MindAR target as `target.mind`.
-4. Stream the local `output_live.webm` to `live-photo.mp4`.
+4. Stream the local `output_live.webm` to `live-photo.webm`.
 5. Publish only after Cloud confirms the complete asset set.
 6. Return the GitHub Pages QR URL to the result slide.
 
