@@ -2926,6 +2926,8 @@ const photoExitButton=$('#flowExit');
        finally{if(imageUrl)URL.revokeObjectURL(imageUrl);arPublishButton.disabled=false;}
      };
    }
+   const arConsentInput=document.getElementById('arPublicConsent');
+   if(arConsentInput&&arPublishButton){arConsentInput.onchange=()=>{if(arConsentInput.checked)arPublishButton.click();};}
    // Slide 4 parks captureGrid in a DocumentFragment. The controls inside it are
    // invisible to document.querySelector until slide 5 moves finishedResult to root.
    // Do that BEFORE binding print/share buttons (previously a null onclick exception).
@@ -3075,7 +3077,7 @@ const photoExitButton=$('#flowExit');
    finally{btn.disabled=false;btn.textContent=settings.additionalPrintEnabled?'Tambah Cetak':'Cetak Hasil';}
  };
  const maybeStartAutoPrint=async(st)=>{
-   if(!settings.autoPrintEnabled||resultAutoPrintSent||resultAutoPrintBusy||arAutoPrintDecision==='pending')return;
+   if(!settings.autoPrintEnabled||resultAutoPrintSent||resultAutoPrintBusy||arAutoPrintDecision!=='normal')return;
    // Enqueue immediately; the backend waits for the finished JPG and QR independently.
    // Closing this slide never cancels the durable print job.
    if(resultAutoPrintAttempts>=12)return;
