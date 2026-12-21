@@ -299,6 +299,73 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
     localReq.on('error',finish);
   });
  }
+ // AR publishing uses the booth's existing device-bound Cloud credentials.
+ // Large photo/video files are streamed from the local session API; only the
+ // compiled MindAR target (capped at 50 MiB) is held briefly in memory.
+ function uploadCloudARAsset(arId,assetName,{localRoute,buffer}={}){
+  if(!config.boothId||!config.boothKey)throw Error('Booth belum memiliki kredensial KACA Cloud.');
+  const dest=config.server+'/api/agent/ar/v1/drafts/'+encodeURIComponent(arId)+'/assets/'+encodeURIComponent(assetName);
+  return new Promise((resolve,reject)=>{
+   let settled=false,localReq=null,post=null;
+   const finish=(error,result)=>{if(settled)return;settled=true;if(error)reject(error);else resolve(result);};
+   const parsed=new URL(dest),transport=parsed.protocol==='https:'?https:http;
+   const headers={'X-Booth-Id':config.boothId,'X-Booth-Key':config.boothKey,
+    'Content-Type':'application/octet-stream','Accept':'application/json'};
+   if(Buffer.isBuffer(buffer))headers['Content-Length']=buffer.length;
+   post=transport.request(parsed,{method:'PUT',timeout:180000,headers},reply=>{
+    const chunks=[];let responseBytes=0;
+    reply.on('data',chunk=>{responseBytes+=chunk.length;if(responseBytes<=1024*1024)chunks.push(chunk);});
+    reply.on('end',()=>{
+     try{
+      const result=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
+      if(reply.statusCode<200||reply.statusCode>=300)throw Error(String(result.detail||result.error||'HTTP '+reply.statusCode));
+      finish(null,result);
+     }catch(error){finish(error);}
+    });
+   });
+   post.on('timeout',()=>post.destroy(Error('Cloud AR upload timeout')));
+   post.on('error',finish);
+   if(Buffer.isBuffer(buffer)){post.end(buffer);return;}
+   if(!localRoute){post.destroy();return finish(Error('Sumber aset AR tidak valid.'));}
+   localReq=http.get('http://127.0.0.1:8765'+localRoute,{timeout:30000},res=>{
+    if(res.statusCode!==200){res.resume();post.destroy();return finish(Error('Aset lokal belum siap ('+res.statusCode+'): '+assetName));}
+    res.on('error',error=>{post.destroy();finish(error);});
+    res.pipe(post);
+   });
+   localReq.on('timeout',()=>localReq.destroy(Error('Local AR asset timeout')));
+   localReq.on('error',error=>{post.destroy();finish(error);});
+  });
+ }
+ async function publishARPhoto(sessionId,payload={}){
+  if(!validOffline()||!config.boothId||!config.boothKey)
+   throw Error('Aktifkan lisensi KACA Cloud pada booth sebelum menerbitkan AR.');
+  const sid=String(sessionId||'');
+  if(!/^[A-Za-z0-9_-]{6,100}$/.test(sid))throw Error('ID sesi AR tidak valid.');
+  const ratio=Number(payload.targetAspectRatio);
+  if(!Number.isFinite(ratio)||ratio<=0.1||ratio>10)throw Error('Rasio target AR tidak valid.');
+  const encoded=String(payload.targetMindBase64||'');
+  if(!encoded||encoded.length>Math.ceil(50*1024*1024*4/3)+8||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
+   throw Error('Data target MindAR kosong atau melebihi batas 50 MiB.');
+  const mind=Buffer.from(encoded,'base64');
+  if(!mind.length||mind.length>50*1024*1024)throw Error('Ukuran target MindAR harus 1 byte–50 MiB.');
+  const draft=await cloud('/agent/ar/v1/drafts',{method:'POST',json:{target_aspect_ratio:ratio},timeout:25000});
+  const arId=String(draft.ar_id||'');
+  if(!/^[A-Za-z0-9_-]{8,100}$/.test(arId))throw Error('Cloud tidak mengembalikan ID AR yang valid.');
+  try{
+   await uploadCloudARAsset(arId,'target.jpg',{localRoute:'/api/session/'+encodeURIComponent(sid)+'/output.jpg'});
+   await uploadCloudARAsset(arId,'target.mind',{buffer:mind});
+   await uploadCloudARAsset(arId,'live-photo.mp4',{localRoute:'/api/session/'+encodeURIComponent(sid)+'/output_live.mp4'});
+   const published=await cloud('/agent/ar/v1/drafts/'+encodeURIComponent(arId)+'/publish',
+    {method:'POST',json:{},timeout:30000});
+   if(published.status!=='published'||!published.url)throw Error('Cloud belum mengonfirmasi publikasi AR.');
+   log('info','AR Photo published to KACA Cloud: '+arId);
+   return {ok:true,ar_id:arId,url:published.url,status:'published'};
+  }catch(error){
+   await cloud('/agent/ar/v1/drafts/'+encodeURIComponent(arId),{method:'DELETE',json:{},timeout:15000}).catch(()=>{});
+   throw error;
+  }
+ }
+
  async function uploadGallerySessions(preferences,{videoOnly=false}={}){
   if(webUploadBusy||!['web','both'].includes(preferences.mode))return;
   webUploadBusy=true;
@@ -473,6 +540,7 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
   return {enabled:true,url:reserved.url,qr_available:true};
  }
  ipcMain.handle('cloud:gallery-reserve',(_event,payload)=>reserveWebSession(payload?.sessionId,payload?.mode,payload?.eventName));
+ ipcMain.handle('cloud:ar-publish',(_event,payload)=>publishARPhoto(payload?.sessionId,payload||{}));
  ipcMain.handle('cloud:gallery-upload-now',()=>{
   // IPC request only triggers background work; never stall shutter or video UI.
   void realtimeGalleryTick().catch(err=>log('warn','Unggah sesi Web: '+err.message));
