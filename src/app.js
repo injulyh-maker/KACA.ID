@@ -3013,7 +3013,7 @@ const photoExitButton=$('#flowExit');
       borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',
       auto_print:!!automatic,...(extraPayment?{additional_print:true,extra_payment_method:extraPayment.method,extra_payment_invoice:extraPayment.invoice||'',operator_pin:extraPayment.pin||''}:{})};
    if(automatic)return api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(input)});
-   if(arAutoPrintDecision==='ar')return api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify({...input,auto_print:true})});
+   if(arAutoPrintDecision==='ar'&&!settings.additionalPrintEnabled)return api(`/api/session/${sid}/ar-print-queue`,{method:'POST',body:JSON.stringify({...input,auto_print:true})});
    return kacaSendToConfiguredPrinters(sid,input);
  };
  const printButton=$cap('#printSession');
