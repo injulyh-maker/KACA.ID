@@ -169,7 +169,7 @@ class ARCloudTests(unittest.TestCase):
         assets = {
             "target.jpg": b"\\xff\\xd8\\xff" + b"jpeg-test-data",
             "target.mind": b"mindar-target-data",
-            "live-photo.mp4": b"\\x00\\x00\\x00\\x18ftypmp42" + b"mp4-test-data",
+            "live-photo.mp4": b"\x00\x00\x00\x18ftypmp42" + b"mp4-test-data",
         }
         for name, payload in assets.items():
             response = self.client.put(
