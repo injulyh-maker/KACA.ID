@@ -6400,6 +6400,11 @@ if __name__ == '__main__':
 
 
 def _refresh_ar_qr_output(session):
+    with print_qr_render_lock:
+        return _refresh_ar_qr_output_locked(session)
+
+
+def _refresh_ar_qr_output_locked(session):
     """Create output_print_ar_qr.jpg; include the existing Drive QR when enabled."""
     if not (session or {}).get('ar_qr_enabled'):
         return False
