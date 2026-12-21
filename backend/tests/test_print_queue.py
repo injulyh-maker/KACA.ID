@@ -109,6 +109,18 @@ class PrintQueueTests(unittest.TestCase):
         with self.queue._connect() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM print_jobs WHERE kind='auto' AND status='submitted'").fetchone()[0],1)
 
+    def test_ar_qr_reprint_has_an_independent_queue_target(self):
+        job=self.queue.enqueue('session-012345',self.settings,kind='ar')
+        self.assertEqual(job['kind'],'ar')
+        with self.queue._connect() as db:
+            payload=json.loads(db.execute('SELECT settings_json FROM print_jobs WHERE id=?',(job['id'],)).fetchone()[0])
+        self.assertEqual(payload['print_target'],'ar')
+        with patch('urllib.request.urlopen',return_value=FakeResponse()) as urlopen:
+            self.assertTrue(self.queue.process_once())
+            posted=json.loads(urlopen.call_args.args[0].data.decode('utf-8'))
+            self.assertEqual(posted['print_target'],'ar')
+        self.assertEqual(self.queue.list(),[])
+
     def test_invalid_inputs(self):
         with self.assertRaises(ValueError): self.queue.enqueue('../../etc/passwd', self.settings)
         with self.assertRaises(ValueError): self.queue.enqueue('session-012345', {})
