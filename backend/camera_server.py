@@ -5789,7 +5789,8 @@ class Handler(BaseHTTPRequestHandler):
             manifest=read_manifest(sid)
             if manifest and manifest.get('render_status')=='error' and not manifest.get('print_still_ready'):
                 return self.send_json({'ok':False,'error':'Render JPG final gagal: '+str(manifest.get('render_error') or 'periksa log sesi'), 'retryable':False},400)
-            asset=_print_asset_requirements(manifest or {},folder)
+            requested_print_target=str(data.get('print_target') or 'primary')
+            asset=_print_asset_requirements(manifest or {},folder,include_ar=requested_print_target=='ar')
             if not asset['ready']:
                 # Retryable only before Windows spool submission; never send a
                 # text-free / QR-free preview just because Live Photo is ready.
@@ -5797,8 +5798,8 @@ class Handler(BaseHTTPRequestHandler):
             image_path=asset['path']
             if manifest.get('drive_qr_enabled'):
                 write_manifest(manifest)
-            print_target = 'secondary' if data.get('print_target') == 'secondary' else 'primary'
-            completed_key = 'auto_print_completed_secondary' if print_target == 'secondary' else 'auto_print_completed'
+            print_target = requested_print_target if requested_print_target in ('primary','secondary','ar') else 'primary'
+            completed_key = {'secondary':'auto_print_completed_secondary','ar':'ar_print_completed'}.get(print_target,'auto_print_completed')
             if bool(data.get('auto_print')) and manifest.get(completed_key):
                 return self.send_json({'ok':True,'already_printed':True,'print_target':print_target,
                                        'message':'Cetak otomatis sudah pernah dikirim ke printer ini untuk sesi ini.'})
