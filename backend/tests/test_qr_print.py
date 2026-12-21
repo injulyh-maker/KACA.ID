@@ -6,7 +6,7 @@ import cv2
 
 SERVER=Path(__file__).resolve().parents[1]/'camera_server.py'
 module=ast.parse(SERVER.read_text(encoding='utf8'),str(SERVER))
-names={'_blend_drive_qr','_refresh_drive_qr_output','_blend_ar_qr','_refresh_ar_qr_output'}
+names={'_blend_drive_qr','_refresh_drive_qr_output','_blend_ar_qr','_refresh_ar_qr_output','_refresh_ar_qr_output_locked'}
 functions=[node for node in module.body if isinstance(node,ast.FunctionDef) and node.name in names]
 assert len(functions)==2
 class QRTests(unittest.TestCase):
