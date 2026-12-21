@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>KACA.ID — AR Target Compiler</title>
+  <link rel="stylesheet" href="./target-compiler.css">
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"></script>
+  <script defer src="./target-compiler.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header><span class="eyebrow">KACA.ID · AR BETA</span><h1>Target Image Compiler</h1><p>Ubah satu foto cetak menjadi berkas target <code>.mind</code> untuk WebAR.</p></header>
+    <section class="panel">
+      <label class="file-label" for="target-file">Pilih foto target (JPG, PNG atau WEBP)</label>
+      <input id="target-file" type="file" accept="image/jpeg,image/png,image/webp">
+      <div class="preview-wrap"><img id="preview" alt="Pratinjau foto target" hidden><span id="empty-preview">Pratinjau foto akan tampil di sini.</span></div>
+      <div class="meta" id="image-meta">Belum ada foto dipilih.</div>
+      <button id="compile" disabled>Kompilasi target</button>
+      <div class="progress-track"><div id="progress-bar"></div></div>
+      <p id="status" role="status" aria-live="polite">Pilih foto dengan detail visual yang jelas dan tersebar merata.</p>
+      <a id="download" class="download" hidden>Unduh target.mind</a>
+    </section>
+    <aside><strong>Catatan:</strong> gunakan foto cetak final yang sama persis dengan yang akan dipindai. Hindari area kosong luas, blur, pantulan, atau desain yang terlalu polos. Proses kompilasi berlangsung di browser; foto tidak diunggah oleh halaman ini.</aside>
+    <footer>Beta internal — hasil target wajib diuji dengan foto cetak dan perangkat nyata sebelum dipakai pelanggan.</footer>
+  </main>
+</body>
+</html>
