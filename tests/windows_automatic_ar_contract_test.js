@@ -30,6 +30,13 @@ assert.ok(server.includes('output_print_ar_qr.jpg'), 'AR QR print asset missing'
 assert.match(app, /Cetak ulang dengan QR AR/);
 assert.match(printQueue, /'auto', 'secondary', 'ar'/);
 assert.match(printQueue, /kind == 'ar'/);
+assert.match(app, /id="arDeclineButton"/, 'customer must have an explicit normal-print choice');
+assert.match(app, /arAutoPrintDecision==='pending'/, 'automatic printing must wait for AR consent decision');
+assert.match(app, /arAutoPrintDecision!=='normal'/, 'normal auto print must not duplicate a successful AR print');
+assert.match(app, /\/api\/session\/\$\{sid\}\/ar-print-queue/, 'approved AR must use the isolated AR print queue');
+assert.match(app, /enqueueNormalAutoPrint/, 'declined or failed AR must fall back to normal printing');
+assert.match(app, /arConsentInput\.onchange/, 'checking consent should start AR publication automatically');
+
 
 
 const cloudAgent = fs.readFileSync('cloud_control/agent.js', 'utf8');
