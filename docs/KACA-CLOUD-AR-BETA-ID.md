@@ -14,7 +14,7 @@ Komponen:
 - Windows KACA Studio: mengambil hasil foto final dan Live Photo, mengompilasi target MindAR, meminta persetujuan operator, lalu menerbitkan paket AR ke KACA Cloud.
 - KACA Cloud: menyimpan aset pada direktori terisolasi `KACA_CLOUD_DATA_DIR/ar-assets`, mencatat metadata di tabel `ar_assets`, dan menyajikan manifest serta media publik hanya untuk AR berstatus `published`.
 - WebAR: halaman statis GitHub Pages membaca manifest v2, memuat target MindAR dan WebM/MP4 dari KACA Cloud, lalu menampilkan video di atas foto cetak.
-- Android: aplikasi tablet harus memakai kontrak manifest/URL Cloud yang sama. Integrasi UI publikasi AR dan uji kamera Android masih merupakan pekerjaan yang belum dinyatakan selesai.
+- Android: aplikasi tablet kini memakai kontrak manifest/URL Cloud yang sama untuk publikasi awal; pengujian perangkat fisik dan deployment Cloud produksi masih terbuka.
 
 ## Alur publikasi Windows
 
@@ -63,7 +63,7 @@ Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk o
 | Windows target compilation + Cloud publishing | Integrasi awal tersedia; perlu uji end-to-end |
 | Persetujuan publikasi | Tersedia di alur Windows; perlu validasi UI dan kegagalan |
 | Android memakai kontrak Cloud yang sama | Integrasi awal tersedia: foto target, rekam video, persetujuan, kompilasi MindAR, upload MP4 dan QR layar; perlu tes perangkat nyata |
-| Kamera Android/WebAR dan pencetakan QR | Kamera/QR layar perlu tes perangkat nyata; QR sudah memiliki jalur cetak ulang terpisah; belum diuji pada printer fisik |
+| Kamera Android/WebAR dan pencetakan QR | Jalur cetak ulang QR AR tersedia; perlu uji kamera dan printer fisik |
 | Regresi QR, Live Photo, Drive, dan printer lama | Belum dinyatakan lulus |
 
 ## Gerbang rilis beta
