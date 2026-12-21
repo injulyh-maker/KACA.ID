@@ -1,7 +1,7 @@
 {
   "name": "kaca-id-photobooth",
-  "version": "0.9.125",
-  "description": "KACA.ID 0.9.125 safe camera reconnection backoff and 0.4-second modal zoom",
+  "version": "0.9.126",
+  "description": "KACA.ID 0.9.126 Windows AR Photo beta integration and Google Drive publisher",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
