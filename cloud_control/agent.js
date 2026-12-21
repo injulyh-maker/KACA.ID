@@ -354,7 +354,7 @@ function initCloudAgent({app,getMainWindow,readSettings,writeSettings,log}){
   try{
    await uploadCloudARAsset(arId,'target.jpg',{localRoute:'/api/session/'+encodeURIComponent(sid)+'/output.jpg'});
    await uploadCloudARAsset(arId,'target.mind',{buffer:mind});
-   await uploadCloudARAsset(arId,'live-photo.mp4',{localRoute:'/api/session/'+encodeURIComponent(sid)+'/output_live.mp4'});
+   await uploadCloudARAsset(arId,'live-photo.webm',{localRoute:'/api/session/'+encodeURIComponent(sid)+'/output_live.webm'});
    const published=await cloud('/agent/ar/v1/drafts/'+encodeURIComponent(arId)+'/publish',
     {method:'POST',json:{},timeout:30000});
    if(published.status!=='published'||!published.url)throw Error('Cloud belum mengonfirmasi publikasi AR.');
