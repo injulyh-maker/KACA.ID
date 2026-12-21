@@ -63,7 +63,7 @@ Total ukuran satu paket dibatasi sesuai jumlah batas aset. CORS dibatasi untuk o
 | Windows target compilation + Cloud publishing | Integrasi awal tersedia; perlu uji end-to-end |
 | Persetujuan publikasi | Tersedia di alur Windows; perlu validasi UI dan kegagalan |
 | Android memakai kontrak Cloud yang sama | Integrasi awal tersedia: foto target, rekam video, persetujuan, kompilasi MindAR, upload MP4 dan QR layar; perlu tes perangkat nyata |
-| Kamera Android/WebAR dan pencetakan QR | Kamera/QR layar perlu tes perangkat nyata; QR belum disatukan ke layout cetak |
+| Kamera Android/WebAR dan pencetakan QR | Kamera/QR layar perlu tes perangkat nyata; QR sudah memiliki jalur cetak ulang terpisah; belum diuji pada printer fisik |
 | Regresi QR, Live Photo, Drive, dan printer lama | Belum dinyatakan lulus |
 
 ## Gerbang rilis beta
@@ -84,7 +84,7 @@ Build installer beta tidak dianggap siap hanya karena workflow build berhasil. R
 
 - Android tablet kini memiliki alur awal: ambil foto, rekam video AR, centang persetujuan publik, kompilasi target MindAR, upload foto/target/video MP4 ke KACA Cloud, lalu tampilkan QR setelah publikasi.
 - Windows memakai Live Photo WebM; Android memakai MP4 dari kamera sistem. Manifest v2 menyebut `media_asset`, sehingga WebAR memilih format yang sesuai.
-- Belum dilakukan uji kamera, jaringan, dan pemindaian QR pada tablet/HP fisik. QR AR juga belum dimasukkan ke hasil cetak otomatis.
+- Belum dilakukan uji kamera, jaringan, dan pemindaian QR pada tablet/HP fisik. QR AR dibuat sebagai salinan cetak terpisah setelah publikasi; cetak otomatis awal dan file hasil digital tidak diubah.
 
 ## Catatan deployment VPS produksi — blocker wajib diselesaikan
 
