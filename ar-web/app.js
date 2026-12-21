@@ -24,10 +24,7 @@ async function loadManifest() {
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(`${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/manifest`, {
-      cache: "no-store",
-      credentials: "omit",
-      headers: { "Accept": "application/json" },
-      signal: controller.signal
+      cache: "no-store", credentials: "omit", headers: { "Accept": "application/json" }, signal: controller.signal
     });
     if (!response.ok) throw new Error(`Data AR KACA Cloud tidak dapat dibaca (HTTP ${response.status}).`);
     const manifest = await response.json();
@@ -40,9 +37,7 @@ async function loadManifest() {
     if (error.name === "AbortError") throw new Error("Koneksi ke KACA Cloud terlalu lama. Periksa koneksi internet dan coba lagi.");
     if (error instanceof TypeError) throw new Error("KACA Cloud tidak dapat dihubungi. Periksa koneksi atau konfigurasi API AR Cloud.");
     throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
+  } finally { clearTimeout(timeout); }
 }
 
 async function startExperience() {
@@ -53,10 +48,8 @@ async function startExperience() {
   let video;
   try {
     const manifest = await loadManifest();
-    const targetUrl = cloudAssetUrl("target.mind");
-    const videoUrl = cloudAssetUrl("live-photo.mp4");
     video = document.createElement("video");
-    video.src = videoUrl;
+    video.src = cloudAssetUrl("live-photo.mp4");
     video.crossOrigin = "anonymous";
     video.loop = manifest.playback?.loop !== false;
     video.muted = manifest.playback?.muted !== false;
@@ -64,11 +57,15 @@ async function startExperience() {
     video.setAttribute("playsinline", "");
     video.preload = "auto";
 
-    mindar = new MindARThree({ container: stage, imageTargetSrc: targetUrl, uiLoading: "no", uiScanning: "no", uiError: "no" });
+    mindar = new MindARThree({
+      container: stage,
+      imageTargetSrc: cloudAssetUrl("target.mind"),
+      uiLoading: "no", uiScanning: "no", uiError: "no"
+    });
     const { renderer, scene, camera } = mindar;
     const anchor = mindar.addAnchor(0);
     const texture = new THREE.VideoTexture(video);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.encoding = THREE.sRGBEncoding;
     const material = new THREE.MeshBasicMaterial({ map: texture });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1 / manifest.target_aspect_ratio), material);
     anchor.group.add(plane);
@@ -83,6 +80,7 @@ async function startExperience() {
     status("Kamera aktif. Arahkan ke foto cetak KACA.ID.");
     renderer.setAnimationLoop(() => renderer.render(scene, camera));
   } catch (error) {
+    console.error("KACA AR start failed:", error);
     if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
     if (mindar) { try { mindar.stop(); } catch (_) {} }
     status(error?.message || "AR tidak dapat dimulai.");
