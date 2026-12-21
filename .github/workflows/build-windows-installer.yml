@@ -14,6 +14,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'cloud_control/**'
+      - 'ar-web/**'
+      - 'tests/windows_automatic_ar_contract_test.js'
       - 'build/**'
       - 'main.js'
       - 'preload.js'
