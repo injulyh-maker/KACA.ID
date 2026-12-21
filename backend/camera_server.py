@@ -5240,7 +5240,7 @@ class Handler(BaseHTTPRequestHandler):
             query=parse_qs(parsed.query)
             ar_ids=query.get('ar') or []
             if (parsed.scheme!='https' or parsed.netloc!='injulyh-maker.github.io'
-                    or parsed.path!='/KACA.ID/' or len(ar_ids)!=1
+                    or parsed.path!='/KACA.ID/' or parsed.fragment or set(query.keys())!={'ar'} or len(ar_ids)!=1
                     or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}',ar_ids[0])):
                 return self.send_json({'ok':False,'error':'URL AR KACA.ID tidak valid.'},400)
             manifest['ar_id']=ar_ids[0]
