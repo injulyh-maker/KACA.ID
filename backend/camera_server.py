@@ -5220,6 +5220,44 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith('/api/session/') and path.endswith('/ar/publish'):
                 return self.send_json({'ok':False,'error':'Data unggahan AR tidak valid.'},400)
             data = {}
+        if path.startswith('/api/session/') and path.endswith('/ar/published'):
+            sid=path.split('/')[3]
+            if not re.fullmatch(r'[A-Za-z0-9_-]{6,64}',sid):
+                return self.send_json({'ok':False,'error':'ID sesi tidak valid.'},400)
+            manifest=read_manifest(sid)
+            if not manifest:
+                return self.send_json({'ok':False,'error':'Sesi tidak ditemukan.'},404)
+            ar_url=str(data.get('url') or '').strip()
+            parsed=urlparse(ar_url)
+            query=parse_qs(parsed.query)
+            ar_ids=query.get('ar') or []
+            if (parsed.scheme!='https' or parsed.netloc!='injulyh-maker.github.io'
+                    or parsed.path!='/KACA.ID/' or len(ar_ids)!=1
+                    or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}',ar_ids[0])):
+                return self.send_json({'ok':False,'error':'URL AR KACA.ID tidak valid.'},400)
+            manifest['ar_id']=ar_ids[0]
+            manifest['ar_url']=ar_url
+            manifest['ar_qr_enabled']=True
+            manifest.setdefault('ar_qr_layout',{'x':.02,'y':.78,'w':.16,'h':.16})
+            manifest['ar_print_qr_ready']=False
+            qr_ready=_refresh_ar_qr_output(manifest)
+            write_manifest(manifest)
+            return self.send_json({'ok':True,'ar_id':ar_ids[0],'url':ar_url,
+                                   'qr_ready':bool(qr_ready),
+                                   'print_asset':'/api/session/'+sid+'/output_print_ar_qr.jpg' if qr_ready else None})
+        if path.startswith('/api/session/') and path.endswith('/ar-print-queue'):
+            sid=path.split('/')[3]
+            manifest=read_manifest(sid)
+            if not manifest or not manifest.get('ar_qr_enabled'):
+                return self.send_json({'ok':False,'error':'QR AR belum dipublikasikan.'},409)
+            if not str(data.get('printer_name') or '').strip():
+                return self.send_json({'ok':False,'error':'Pilih printer sebelum mencetak QR AR.'},400)
+            try:
+                job=print_queue.enqueue(sid,data,kind='ar')
+            except ValueError as exc:
+                return self.send_json({'ok':False,'error':str(exc)},400)
+            return self.send_json({'ok':True,'job':job,
+                                   'message':'Cetak ulang dengan QR AR masuk antrean terpisah.'})
         if path.startswith('/api/session/') and path.endswith('/print-queue'):
             sid=path.split('/')[3]
             manifest=read_manifest(sid)
