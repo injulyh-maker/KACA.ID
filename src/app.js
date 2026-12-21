@@ -1817,7 +1817,11 @@ const photoExitButton=$('#flowExit');
   offsetX:Math.max(-1,Math.min(1,Number(value?.offsetX)||0)),
   offsetY:Math.max(-1,Math.min(1,Number(value?.offsetY)||0))
  });
- let slotZoomDirty=false;const storeSlotTransform=(index,next)=>{const before=JSON.stringify(transformForSlot(index));slotTransforms[index]=clampSlotTransform({...transformForSlot(index),...next});if(JSON.stringify(slotTransforms[index])!==before)slotZoomDirty=true;};
+ let slotZoomDirty=false;const storeSlotTransform=(index,next)=>{
+  slotTransforms[index]=clampSlotTransform({...transformForSlot(index),...next});
+  // Ignore pointer jitter from tapping a slot; only visible crop changes are dirty.
+  slotZoomDirty=Object.values(slotTransforms).some(t=>Math.abs((Number(t.zoom)||1)-1)>.01||Math.abs(Number(t.offsetX)||0)>.01||Math.abs(Number(t.offsetY)||0)>.01);
+ };
  let slotZoomControls=null;
  const updateSlotZoomControls=()=>{
   if(!slotZoomControls)return;
@@ -1893,8 +1897,16 @@ const photoExitButton=$('#flowExit');
 
   const textSignature=()=>JSON.stringify(buildRenderPayload());
   const markDirty=()=>{
-    textDirty=true;
-    if(textStatus)textStatus.textContent=printText.text.trim()?'Perubahan belum disimpan':'Belum ada teks';
+    const currentText=String(textEntry?.value??printText.text??'').trim();
+    let previouslySavedText=false;
+    try{previouslySavedText=Boolean(savedTextSignature&&JSON.parse(savedTextSignature).print_text?.text);}catch{}
+    textDirty=Boolean(currentText)||previouslySavedText;
+    if(!textDirty){
+      savedTextSignature=JSON.stringify(buildRenderPayload());
+      if(textStatus)textStatus.textContent='Tidak ada teks: proses render tulisan dilewati';
+      return;
+    }
+    if(textStatus)textStatus.textContent='Perubahan teks belum disimpan';
   };
   markPreviewTextDirty=markDirty;
   // Built-in QWERTY keyboard, like the reliable admin PIN keypad.
@@ -2555,20 +2567,26 @@ const photoExitButton=$('#flowExit');
   if(backgroundRenderTimer){clearTimeout(backgroundRenderTimer);backgroundRenderTimer=null;}
   await backgroundRenderPromise.catch(()=>{});
   const payload=buildRenderPayload();
-  if(payload.print_text?.text && (textDirty || savedTextSignature!==JSON.stringify(payload)))
-    throw new Error('Perubahan teks belum disimpan. Tekan Simpan Text.');
-  if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Isi semua '+target()+' slot foto terlebih dahulu.');if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
+  if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0))throw new Error('Isi semua '+target()+' slot foto terlebih dahulu.');
+  if(!payload.selected_numbers.length)throw new Error('Pilih minimal satu foto untuk frame.');
   backgroundRenderRequested=true;
   await api('/api/session/prepare',{method:'POST',body:JSON.stringify(payload)});
   const started=Date.now();
   while(Date.now()-started<120000){
    const state=await api(`/api/session/${session.id}/render-status`);
-   if(state.still_ready||state.render_status==='ready'){slotZoomDirty=false;return state;}
+   const stillReady=state.prepared_still_ready===true||state.still_ready===true||state.render_status==='ready';
+   const textReady=!payload.print_text?.text||state.print_text_rendered===true;
+   if(stillReady&&textReady){
+    slotZoomDirty=false;textDirty=false;savedTextSignature=JSON.stringify(payload);
+    const textStatus=$('#kacaTextSaveStatus');
+    if(textStatus)textStatus.textContent=payload.print_text?.text?'Teks dan perubahan foto berhasil disimpan':'Perubahan foto berhasil disimpan';
+    return state;
+   }
    if(state.render_status==='error')throw new Error(state.render_error||'Render hasil akhir gagal.');
-   const note=$('#flowFilterNote');if(note)note.textContent='Menyiapkan foto final… Live Photo dan upload Google Drive dilanjutkan di latar belakang.';
+   const note=$('#flowFilterNote');if(note)note.textContent='Menyimpan perubahan teks dan foto… Live Photo serta upload Google Drive dilanjutkan di latar belakang.';
    await new Promise(resolve=>setTimeout(resolve,250));
   }
-  throw new Error('Foto final belum selesai disiapkan dalam 120 detik. Periksa log backend.');
+  throw new Error('Perubahan belum selesai disimpan dalam 120 detik. Periksa status render, lalu coba lagi.');
  };
  const renderFilterChoices=()=>{const box=$('#flowFilterChoices');if(!box)return;const modernSample=settings.kacaUiTheme==='modern'?(capturedPhotoCache.get(Number(photos[0]?.number))?.url||photos[0]?.url||''):'';const weddingThumb=session?.id&&photos[0]?.original?`http://127.0.0.1:8765/api/session/${session.id}/filter-preview/wedding-cold-wind/${encodeURIComponent(photos[0].original)}`:modernSample;box.innerHTML=filterDefs.map(f=>`<button type="button" class="filter-choice ${f.id===selectedFilter?'selected':''}" data-filter-id="${f.id}">${modernSample?'<span class="neo-reference-filter-thumb"><img loading="lazy" crossorigin="anonymous" alt="" src="'+esc(f.id==='wedding-cold-wind'?weddingThumb:modernSample)+'" style="filter:'+f.css+'"></span>':''}<span class="filter-choice-icon filter-${f.id}">${f.icon}</span><span class="filter-choice-copy"><b>${f.name}</b><small>${f.desc}</small></span><span class="filter-choice-check">✓</span></button>`).join('');box.querySelectorAll('[data-filter-id]').forEach(btn=>btn.onclick=()=>{selectedFilter=btn.dataset.filterId;settings.defaultFilter=selectedFilter;box.querySelectorAll('.filter-choice').forEach(el=>el.classList.toggle('selected',el===btn));$('#flowFilterNote').textContent=`Filter ${activeFilter().name} dipilih. Pratinjau kiri sudah diperbarui.`;drawFilterReview();scheduleBackgroundRender();});};
 
@@ -3210,7 +3228,33 @@ maybeStartResultCountdown();if(st.render_status==='ready'&&st.local_archive_stat
  }}
 }catch(e){const note=$cap('#resultRenderStatus');if(note)note.textContent='Menghubungkan kembali ke status hasil… '+e.message;const qrNote=$cap('#driveQrStatus');if(qrNote)qrNote.textContent='Memeriksa kembali QR lokal: '+e.message;console.warn('[KACA_RESULT_STATUS_POLL]',e);}finally{renderPollBusy=false;}};renderPoll=setInterval(pollResultStatus,1500);void maybeStartAutoPrint({});pollResultStatus();maybeStartResultCountdown();return true;}catch(e){if(finalizedSessionId){/* Hanya ID yang diterima dari respons finish yang membuktikan sesi sudah difinalisasi. */const sid=finalizedSessionId;status.textContent='Sesi berhasil difinalisasi. Tampilan hasil mengalami kendala saat dimuat.';try{if(sid){const base=`http://127.0.0.1:8765/api/session/${sid}`;const result=$cap('#finishedResult');if(result&&!result.innerHTML.trim())result.innerHTML=`<div class="result-card"><h3>Hasil sesi ${sid}</h3><p>Foto Anda sudah difinalisasi dan sedang diproses.</p><img src="${base}/output.jpg?v=${Date.now()}" alt="Hasil foto" style="display:block;max-width:100%;height:auto"><p id="resultFallbackStatus">Memuat hasil sesi…</p><button type="button" class="btn secondary" id="resultFallbackReturn">KEMBALI KE DASHBOARD</button></div>`;const back=$cap('#resultFallbackReturn');if(back)back.onclick=()=>{result.innerHTML='';photos=[];selectedNumbers=[];go('dashboard');};}setFlowStep(5);const note=$cap('#flowFilterNote');if(note)note.textContent='Sesi sudah tersimpan. Tampilan hasil sedang dipulihkan; jangan ulangi finalisasi.';}catch(fallbackError){console.error('[CUSTOMER_RESULT_UI_ERROR]',fallbackError);try{setFlowStep(5);}catch{}}return true;}status.textContent='Gagal menyelesaikan sesi: '+e.message;throw e;}finally{busy=false;update();}};
  $cap('#flowCaptureStart').hidden=true;
- $('#flowFilterNext').onclick=async()=>{if(mode==='timed'&&!selectionMode){await enterSelection('Pilih foto terbaik untuk hasil akhir.');setFlowStep(4);return;}if(!photos.length){status.textContent='Belum ada foto dalam sesi.';return;}if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0)){const note=$('#flowFilterNote');if(note)note.textContent='Isi semua '+target()+' slot sebelum lanjut. Sentuh slot lalu foto yang diinginkan.';return;}const pendingText=textDirty;const pendingZoom=slotZoomDirty;if(pendingText||pendingZoom){const detail=[pendingText?'teks pada frame':'',pendingZoom?'perbesaran/posisi foto':''].filter(Boolean).join(' dan ');const confirmed=window.confirm('Ada perubahan '+detail+' yang belum disimpan. Simpan perubahan sekarang sebelum melanjutkan ke hasil?');if(!confirmed){const note=$('#flowFilterNote');if(note)note.textContent='Perubahan belum disimpan. Anda dapat menyimpannya atau melanjutkan mengedit terlebih dahulu.';return;}try{if(pendingText){const saveButton=$('#kacaSaveText');if(!saveButton)throw new Error('Tombol Simpan Text tidak tersedia.');saveButton.click();const deadline=Date.now()+125000;while(textSaveBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));if(textSaveBusy||textDirty)throw new Error('Teks belum berhasil disimpan. Periksa status Simpan Text.');}if(slotZoomDirty){if(!pendingText)savedTextSignature=JSON.stringify(buildRenderPayload());await waitForPreparedPreview();}}catch(saveError){const note=$('#flowFilterNote');if(note)note.textContent='Perubahan belum berhasil disimpan: '+saveError.message;return;}}const btn=$('#flowFilterNext');try{btn.disabled=true;btn.textContent='MENYIMPAN HASIL…';const note=$('#flowFilterNote');if(note)note.textContent='Menyiapkan Live Photo, preview frame dan teks cetak. Tombol Lewati tetap memungkinkan proses cetak berjalan di belakang.';/* Jangan menunggu render preview 120 detik di layar pelanggan. Endpoint finish mengantrekan render final dan segera mengembalikan session ID. */showFlowSlideLoading('result');const finished=await finish.onclick();if(finished!==true)throw new Error(status.textContent||'Backend belum mengonfirmasi finalisasi sesi.');}catch(e){hideFlowSlideLoading();const note=$('#flowFilterNote');if(note)note.textContent='Finalisasi belum berhasil: '+e.message;status.textContent='Finalisasi belum berhasil: '+e.message;console.error('[KACA_FILTER_FINALIZE_BLOCKED]',e);btn.textContent='LANJUT KE HASIL';}finally{if(root===$('#content')){btn.disabled=false;if(btn.textContent!=='COBA LAGI')btn.textContent='LANJUT KE HASIL';}}};
+ $('#flowFilterNext').onclick=async()=>{
+  if(mode==='timed'&&!selectionMode){await enterSelection('Pilih foto terbaik untuk hasil akhir.');setFlowStep(4);return;}
+  if(!photos.length){status.textContent='Belum ada foto dalam sesi.';return;}
+  if(selectionMode&&!selectedNumbers.every(n=>Number.isInteger(n)&&n>0)){const note=$('#flowFilterNote');if(note)note.textContent='Isi semua '+target()+' slot sebelum lanjut. Sentuh slot lalu foto yang diinginkan.';return;}
+  const pendingText=textDirty,pendingZoom=slotZoomDirty;
+  if(pendingText||pendingZoom){
+   const details=[pendingText?'teks pada frame':'',pendingZoom?'perbesaran/posisi foto':''].filter(Boolean).join(' dan ');
+   const confirmed=await new Promise(resolve=>{
+    const overlay=document.createElement('div');
+    overlay.className='session-pin-overlay';overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Simpan perubahan sebelum melanjutkan');
+    overlay.innerHTML=`<div class="session-pin-card"><h3>Simpan Perubahan?</h3><p>Ada perubahan ${esc(details)} yang belum disimpan. Simpan sekarang agar hasil foto menggunakan perubahan terbaru?</p><div class="actions wrap"><button type="button" class="btn secondary" data-filter-save-cancel>Batal</button><button type="button" class="btn" data-filter-save-confirm>Simpan &amp; Lanjut</button></div></div>`;
+    document.body.appendChild(overlay);let closed=false;
+    const close=value=>{if(closed)return;closed=true;document.removeEventListener('keydown',onKey,true);overlay.remove();resolve(value);};
+    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();close(false);}};
+    document.addEventListener('keydown',onKey,true);
+    overlay.querySelector('[data-filter-save-cancel]').onclick=()=>close(false);
+    overlay.querySelector('[data-filter-save-confirm]').onclick=()=>close(true);
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close(false);});
+    setTimeout(()=>overlay.querySelector('[data-filter-save-confirm]')?.focus(),30);
+   });
+   if(!confirmed){const note=$('#flowFilterNote');if(note)note.textContent='Perubahan belum disimpan. Anda dapat melanjutkan mengedit atau menyimpan saat siap.';return;}
+   const btn=$('#flowFilterNext');btn.disabled=true;btn.textContent='MENYIMPAN…';
+   try{await waitForPreparedPreview();}
+   catch(saveError){const note=$('#flowFilterNote');if(note)note.textContent='Gagal menyimpan perubahan: '+saveError.message;status.textContent='Gagal menyimpan perubahan: '+saveError.message;btn.disabled=false;btn.textContent='LANJUT KE HASIL';return;}
+   finally{if(root===$('#content')&&btn.textContent==='MENYIMPAN…'){btn.disabled=false;btn.textContent='LANJUT KE HASIL';}}
+  }
+  const btn=$('#flowFilterNext');try{btn.disabled=true;btn.textContent='MENYIMPAN HASIL…';const note=$('#flowFilterNote');if(note)note.textContent='Menyiapkan Live Photo, preview frame dan teks cetak. Tombol Lewati tetap memungkinkan proses cetak berjalan di belakang.';/* Jangan menunggu render preview 120 detik di layar pelanggan. Endpoint finish mengantrekan render final dan segera mengembalikan session ID. */showFlowSlideLoading('result');const finished=await finish.onclick();if(finished!==true)throw new Error(status.textContent||'Backend belum mengonfirmasi finalisasi sesi.');}catch(e){hideFlowSlideLoading();const note=$('#flowFilterNote');if(note)note.textContent='Finalisasi belum berhasil: '+e.message;status.textContent='Finalisasi belum berhasil: '+e.message;console.error('[KACA_FILTER_FINALIZE_BLOCKED]',e);btn.textContent='LANJUT KE HASIL';}finally{if(root===$('#content')){btn.disabled=false;if(btn.textContent!=='COBA LAGI')btn.textContent='LANJUT KE HASIL';}}};
  const voucherEnabled=settings.enableVoucherPayment!==false,qrisEnabled=settings.enableQrisPayment!==false;const transactionEnabled=voucherEnabled||qrisEnabled;
  const transactionStep=root.querySelector('[data-step-label="1"]');
  root.classList.toggle('skip-transaction',!transactionEnabled);
