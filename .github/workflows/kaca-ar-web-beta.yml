@@ -7,7 +7,9 @@ on:
     paths:
       - "ar-web/**"
       - "backend/ar_drive.py"
+      - "backend/camera_server.py"
       - "backend/tests/test_ar_drive_publisher.py"
+      - "src/app.js"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   pull_request:
@@ -15,6 +17,10 @@ on:
       - feature/kaca-ar-web-beta
     paths:
       - "ar-web/**"
+      - "backend/ar_drive.py"
+      - "backend/camera_server.py"
+      - "backend/tests/test_ar_drive_publisher.py"
+      - "src/app.js"
       - "docs/AR-GOOGLE-DRIVE-ONLY-BETA-ID.md"
       - ".github/workflows/kaca-ar-web-beta.yml"
   workflow_dispatch:
@@ -34,6 +40,7 @@ jobs:
         run: |
           node --check ar-web/app.js
           node --check ar-web/target-compiler.js
+          node --check src/app.js
       - name: Validate JSON schema syntax
         run: node -e "JSON.parse(require('fs').readFileSync('ar-web/kaca-ar-manifest-v1.schema.json','utf8'))"
       - name: Run AR manifest tests
@@ -42,5 +49,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Compile Windows backend modules
+        run: python -m py_compile backend/camera_server.py backend/ar_drive.py
       - name: Run Google Drive AR publisher tests
         run: python -m unittest backend.tests.test_ar_drive_publisher -v
