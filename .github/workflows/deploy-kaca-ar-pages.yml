@@ -30,20 +30,9 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare static WebAR site
-        env:
-          KACA_AR_DRIVE_API_KEY: ${{ secrets.KACA_AR_DRIVE_API_KEY }}
         run: |
-          if [ -z "$KACA_AR_DRIVE_API_KEY" ]; then
-            echo "::error::Tambahkan repository secret KACA_AR_DRIVE_API_KEY sebelum deploy WebAR."
-            exit 1
-          fi
           mkdir -p _site
           cp -R ar-web/. _site/
-          cat > _site/config.js <<EOF
-          window.KACA_AR_CONFIG = {
-            driveApiKey: "$KACA_AR_DRIVE_API_KEY"
-          };
-          EOF
           touch _site/.nojekyll
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
