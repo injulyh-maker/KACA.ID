@@ -6,7 +6,7 @@ const native=window.AndroidBooth;
 const settingsKey='kaca_android_ui_settings_v1';
 let settings={dashboardTitle:'KACA Studio',dashboardAccent:'#d23a2b',dashboardSurface:'#ffffff',dashboardInk:'#171717',enablePhotoMode:true,enableVideoMode:true,countdown:3,jpegQuality:95,videoDuration:30,cameraFacing:'user',mirrorPreview:false,showGallery:true};
 try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')};}catch{}
-let page='dashboard',stream=null,lastPhoto='',framePreview='',drawer=false,galleryTimer=null;
+let page='dashboard',stream=null,lastPhoto='',framePreview='',drawer=false,galleryTimer=null,hasArVideo=false,arPublishBusy=false;
 settings.jpegQuality=Math.min(100,Math.max(65,Number(settings.jpegQuality)||95));
 settings.videoDuration=Math.min(180,Math.max(5,Number(settings.videoDuration)||30));
 settings.cameraFacing=['user','environment'].includes(settings.cameraFacing)?settings.cameraFacing:'user';
@@ -261,7 +261,66 @@ function setup(){
 }
 function generic(name){const descriptions={events:'Pengaturan event Windows memerlukan penyimpanan event yang terpisah; porting lengkap masih berjalan.',filters:'Filter live OpenCV Windows belum dibawa ke Android; foto Android tersimpan tanpa filter desktop.',output:'File hasil disimpan di galeri tablet. Fitur printer Windows belum didukung.',printers:'Printer driver Windows dan Canon EDSDK tidak dapat dijalankan sebagai driver Android.',devices:'Kamera tablet dapat dipakai. Kamera DSLR membutuhkan SDK Android dari vendor perangkat.',voucher:'Voucher Cloud dan diskon perangkat belum selesai dipindahkan ke Android.',payment:'Konfigurasi QRIS belum terintegrasi ke Android beta.',generalSettings:'Pengaturan kamera dan kualitas desktop menggunakan backend Python; port Android sedang dikembangkan.',setup:'Upload frame, aktifkan lisensi, lalu mulai PHOTO melalui menu Capture Studio.'};display(name,panel(esc(titles[name]||name),`<div class="android-note">${esc(descriptions[name]||'Fitur Android ini masih dalam pengembangan.')} Tidak ada fitur simulasi yang dianggap sebagai proses berhasil.</div><div class="android-action-row"><button class="btn" id="goFrames">Frame & Layout</button><button class="btn secondary" id="goLicense">Lisensi</button></div>`));$('#goFrames').onclick=frames;$('#goLicense').onclick=license;}
 function go(p){switch(p){case 'printers':return androidPrinters();case 'dashboard':return dashboard();case 'license':return license();case 'cloudControl':return cloudControl();case 'capture':return capture();case 'videoCapture':return capture(true);case 'frames':return frames();case 'appearance':return appearance();case 'sessionSettings':return sessionSettings();case 'generalSettings':return generalSettings();case 'devices':return devices();case 'setup':return setup();case 'output':return outputSettings();case 'archive':return archive();default:return generic(p);}}
-window.kacaAndroid={notice:toast,statusChanged:()=>badge(),onActivation:(ok,msg)=>{const b=$('#licenseActivate');if(b)b.disabled=false;toast(msg);badge();},onPhotoReady:(base64)=>{lastPhoto='data:image/jpeg;base64,'+base64;stopPreview();display('output',panel('Hasil Sesi Foto',`<div class="android-result"><div><h3>Foto dalam Frame</h3><img src="${lastPhoto}" alt="Hasil foto dalam frame"></div><div><h3>Hasil Sesi</h3><div class="android-note">Foto telah disimpan di Pictures/KACA-ID. Live Photo dan QR Google Drive pada tablet belum tersedia.</div></div></div><div class="android-action-row"><button class="btn" id="again">Foto Lagi</button><button class="btn secondary" id="share">Bagikan</button><button class="btn secondary" id="home">Dashboard</button></div>`));$('#again').onclick=()=>capture();$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=dashboard;const actions=$('#content .android-action-row');if(actions){actions.insertAdjacentHTML('afterbegin',`<button class="btn" id="androidQuickPrint4R">Cetak 4R</button><button class="btn secondary" id="androidQuickPrint2R">Cetak 2R</button><button class="btn secondary" id="androidQuickPrintStrip">Cetak 2R Strip</button>`);$('#androidQuickPrint4R').onclick=()=>native.printLastPhoto('4R',settings.printFit);$('#androidQuickPrint2R').onclick=()=>native.printLastPhoto('2R',settings.printFit);$('#androidQuickPrintStrip').onclick=()=>native.printLastPhoto('2R_STRIP',settings.printFit);}}};
+async function ensureMindARCompiler(){
+ if(window.MINDAR?.IMAGE?.Compiler)return window.MINDAR.IMAGE.Compiler;
+ await new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+  script.onload=resolve;script.onerror=()=>reject(new Error('MindAR Compiler gagal dimuat dari CDN.'));
+  document.head.appendChild(script);
+ });
+ const Compiler=window.MINDAR?.IMAGE?.Compiler;
+ if(typeof Compiler!=='function')throw new Error('MindAR Image Compiler tidak tersedia pada tablet.');
+ return Compiler;
+}
+function setARStatus(message){const el=$('#arStatus');if(el)el.textContent=message;}
+async function publishAndroidAR(){
+ if(arPublishBusy)return;
+ if(!lastPhoto){toast('Ambil foto terlebih dahulu.');return;}
+ if(!hasArVideo){toast('Rekam video AR terlebih dahulu.');return;}
+ if(!$('#arConsent')?.checked){setARStatus('Persetujuan publik pelanggan wajib dicentang sebelum upload.');return;}
+ arPublishBusy=true;const button=$('#publishARButton');if(button)button.disabled=true;
+ try{
+  setARStatus('Memuat MindAR Compiler…');
+  const Compiler=await ensureMindARCompiler();
+  const image=new Image();image.src=lastPhoto;await image.decode();
+  const compiler=new Compiler();
+  await compiler.compileImageTargets([image],progress=>setARStatus('Mengompilasi target foto: '+Number(progress).toFixed(1)+'%'));
+  const buffer=await compiler.exportData();
+  if(!buffer||!buffer.byteLength||buffer.byteLength>24*1024*1024)throw new Error('Target MindAR kosong atau lebih dari 24 MiB.');
+  const bytes=new Uint8Array(buffer);let binary='';
+  for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+  setARStatus('Target selesai. Mengunggah foto, target, dan video ke KACA Cloud…');
+  native.publishARPhoto(btoa(binary),String(image.naturalWidth/image.naturalHeight));
+ }catch(error){setARStatus(error?.message||'Publikasi AR gagal.');if(button)button.disabled=false;}
+ finally{arPublishBusy=false;}
+}
+window.kacaAndroid={
+ notice:toast,
+ statusChanged:()=>badge(),
+ onActivation:(ok,msg)=>{const b=$('#licenseActivate');if(b)b.disabled=false;toast(msg);badge();},
+ onPhotoReady:(base64)=>{
+  lastPhoto='data:image/jpeg;base64,'+base64;hasArVideo=false;stopPreview();
+  display('output',panel('Hasil Sesi Foto',`<div class="android-result"><div><h3>Foto dalam Frame</h3><img src="${lastPhoto}" alt="Hasil foto dalam frame"></div><div><h3>Hasil Sesi</h3><div class="android-note">Foto tersimpan di Pictures/KACA-ID. Rekam video AR untuk membuat foto cetak menjadi hidup.</div></div></div>
+  <div class="panel android-ar-panel"><div class="eyebrow2">KACA.ID / AUGMENTED REALITY</div><h3>AR Photo Beta</h3><p class="android-note">Rekam video singkat, lalu sistem membuat target foto dan mengunggah paket AR ke KACA Cloud. Tautan QR dapat dibagikan setelah publikasi.</p>
+  <label class="frame-enable-check"><input type="checkbox" id="arConsent"> Saya menyetujui foto dan video ini dibagikan publik melalui QR AR.</label>
+  <div class="android-action-row"><button class="btn secondary" id="recordARVideo">1. Rekam Video AR</button><button class="btn" id="publishARButton" disabled>2. Buat & Publikasikan AR</button><button class="btn secondary" id="arOpenLink" hidden>Buka Halaman AR</button></div>
+  <div class="notice" id="arStatus">Persetujuan diperlukan. Rekam video AR sebelum publikasi.</div></div>
+  <div class="android-action-row"><button class="btn" id="again">Foto Lagi</button><button class="btn secondary" id="share">Bagikan</button><button class="btn secondary" id="home">Dashboard</button></div>`));
+  $('#again').onclick=()=>capture();$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=dashboard;
+  $('#recordARVideo').onclick=()=>{hasArVideo=false;setARStatus('Membuka kamera untuk merekam video AR…');native.recordVideo();};
+  $('#publishARButton').onclick=publishAndroidAR;
+  const actions=$('#content .android-action-row:last-child');
+  if(actions)actions.insertAdjacentHTML('afterbegin',`<button class="btn" id="androidQuickPrint4R">Cetak 4R</button><button class="btn secondary" id="androidQuickPrint2R">Cetak 2R</button><button class="btn secondary" id="androidQuickPrintStrip">Cetak 2R Strip</button>`);
+  $('#androidQuickPrint4R').onclick=()=>native.printLastPhoto('4R',settings.printFit);
+  $('#androidQuickPrint2R').onclick=()=>native.printLastPhoto('2R',settings.printFit);
+  $('#androidQuickPrintStrip').onclick=()=>native.printLastPhoto('2R_STRIP',settings.printFit);
+ },
+ onVideoReady:()=>{hasArVideo=true;const b=$('#publishARButton');if(b)b.disabled=false;setARStatus('Video siap. Centang persetujuan pelanggan, lalu buat AR Photo.');},
+ onVideoCancelled:()=>{hasArVideo=false;const b=$('#publishARButton');if(b)b.disabled=true;setARStatus('Perekaman video dibatalkan.');},
+ onARPublished:(url)=>{setARStatus('AR Photo berhasil dipublikasikan. URL: '+url);const b=$('#arOpenLink');if(b){b.hidden=false;b.onclick=()=>native.openUrl(url);}},
+ onARPublishFailed:(message)=>{setARStatus('Publikasi AR gagal: '+message);const b=$('#publishARButton');if(b)b.disabled=false;}
+};
 
 window.kacaAndroid.onPtpReport=(report)=>{
  try{
