@@ -67,7 +67,7 @@ class ARCloudTests(unittest.TestCase):
         assets = {
             "target.jpg": b"\xff\xd8\xff" + b"jpeg-test-data",
             "target.mind": b"mindar-target-data",
-            "live-photo.mp4": b"\x00\x00\x00\x18ftypmp42" + b"mp4-test-data",
+            "live-photo.webm": b"\x00\x00\x00\x18ftypmp42" + b"webm-test-data",
         }
         for name, payload in assets.items():
             response = self.client.put(
@@ -151,7 +151,7 @@ class ARCloudTests(unittest.TestCase):
     def test_preflight_is_limited_to_known_assets_and_expected_origin(self):
         ar_id = self.create_draft()
         allowed = self.client.options(
-            f"/api/ar/v1/{ar_id}/assets/live-photo.mp4",
+            f"/api/ar/v1/{ar_id}/assets/live-photo.webm",
             headers={"Origin": "https://injulyh-maker.github.io"},
         )
         self.assertEqual(allowed.status_code, 204)
