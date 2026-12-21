@@ -167,7 +167,7 @@ class ARCloudTests(unittest.TestCase):
     def test_android_mp4_variant_is_published_and_declared_in_manifest(self):
         ar_id = self.create_draft()
         assets = {
-            "target.jpg": b"\\xff\\xd8\\xff" + b"jpeg-test-data",
+            "target.jpg": b"\xff\xd8\xff" + b"jpeg-test-data",
             "target.mind": b"mindar-target-data",
             "live-photo.mp4": b"\x00\x00\x00\x18ftypmp42" + b"mp4-test-data",
         }
