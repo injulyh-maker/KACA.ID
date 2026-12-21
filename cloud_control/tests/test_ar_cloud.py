@@ -203,7 +203,7 @@ class ARCloudTests(unittest.TestCase):
              patch("cloud_control.ar_cloud.shutil.disk_usage", return_value=usage):
             response = self.client.put(
                 f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
-                content=b"\\xff\\xd8\\xff" + b"disk-reserve-test",
+                content=b"\xff\xd8\xff" + b"disk-reserve-test",
             )
         self.assertEqual(response.status_code, 507, response.text)
         self.assertFalse((self.root / "ar-assets" / ar_id / "target.jpg").exists())
