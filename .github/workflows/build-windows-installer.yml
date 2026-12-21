@@ -8,7 +8,7 @@ on:
       - 'src/**'
       - '.github/workflows/build-windows-installer.yml'
   push:
-    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207, release/kaca-ar-beta]
+    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207, release/kaca-ar-beta, feature/kaca-ar-web-beta]
     paths:
       - 'backend/**'
       - 'src/**'
@@ -99,6 +99,7 @@ jobs:
           node tests/local_frame_catalog_recovery_test.js
           node --check preload.js
           node --check cloud_control/agent.js
+          node tests/windows_automatic_ar_contract_test.js
           ./runtime/python/python.exe -I -m py_compile cloud_control/web_gallery.py cloud_control/ar_cloud.py backend/camera_server.py backend/ar_drive.py
           ./runtime/python/python.exe -I -c "import sys,unittest; sys.path.insert(0,'.'); suite=unittest.defaultTestLoader.discover('backend/tests',pattern='test_ar_drive_publisher.py'); result=unittest.TextTestRunner(verbosity=2).run(suite); sys.exit(not result.wasSuccessful())"
           node -e "const fs=require('fs'); const ui=fs.readFileSync('src/app.js','utf8'); const agent=fs.readFileSync('cloud_control/agent.js','utf8'); if(!ui.includes('Penyimpanan Web KACA.ID')||!ui.includes('cloudSaveGalleryPreferences')||!agent.includes('cloud:gallery-save-preferences')) process.exit(1);"
