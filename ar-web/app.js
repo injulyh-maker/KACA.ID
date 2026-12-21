@@ -14,7 +14,7 @@ function status(message) { statusNode.textContent = message; }
 
 function cloudAssetUrl(kind) {
   if (!SAFE_AR_ID.test(arId)) throw new Error("ID AR pada QR tidak valid.");
-  if (!["target.mind", "live-photo.webm"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
+  if (!["target.mind", "live-photo.webm", "live-photo.mp4"].includes(kind)) throw new Error("Jenis aset AR tidak valid.");
   return `${CLOUD_ORIGIN}/api/ar/v1/${encodeURIComponent(arId)}/assets/${kind}`;
 }
 
@@ -32,6 +32,7 @@ async function loadManifest() {
     if (manifest.ar_id !== arId) throw new Error("ID AR pada manifest tidak cocok.");
     const ratio = Number(manifest.target_aspect_ratio);
     if (!Number.isFinite(ratio) || ratio <= 0.1 || ratio > 10) throw new Error("Rasio foto target pada manifest tidak valid.");
+    if (!["live-photo.webm", "live-photo.mp4"].includes(manifest.media_asset)) throw new Error("Format video AR pada manifest tidak didukung.");
     return manifest;
   } catch (error) {
     if (error.name === "AbortError") throw new Error("Koneksi ke KACA Cloud terlalu lama. Periksa koneksi internet dan coba lagi.");
@@ -49,7 +50,7 @@ async function startExperience() {
   try {
     const manifest = await loadManifest();
     video = document.createElement("video");
-    video.src = cloudAssetUrl("live-photo.webm");
+    video.src = cloudAssetUrl(manifest.media_asset);
     video.crossOrigin = "anonymous";
     video.loop = manifest.playback?.loop !== false;
     video.muted = manifest.playback?.muted !== false;
