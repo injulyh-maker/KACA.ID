@@ -25,10 +25,14 @@
       <p class="muted">Arahkan kamera ke foto cetak yang memiliki QR KACA.ID AR.</p>
       <button id="start" class="primary" disabled>Menyiapkan AR…</button>
       <p id="status" class="status" role="status">Memuat modul AR. Mohon tunggu sebentar.</p>
+      <p><a class="camera-test-link" href="./camera-test.html">Uji kamera perangkat tanpa QR AR</a></p>
     </section>
     <section id="ar-stage" class="ar-stage" aria-label="Tampilan kamera AR"></section>
     <footer>Uji coba KACA.ID · Media disajikan dari KACA Cloud</footer>
   </main>
+  <style>
+    .camera-test-link{display:inline-block;margin-top:10px;color:#e7bd63;font-size:13px;text-decoration:none;border-bottom:1px solid #8f7540;padding-bottom:3px}.camera-test-link:hover{color:#fff}
+  </style>
   <script>
     (() => {
       const button = document.getElementById("start");
