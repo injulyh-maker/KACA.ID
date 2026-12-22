@@ -80,18 +80,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="Extracted KACA-ID-PUBLIC-VPS source root")
+    parser.add_argument("--ar-cloud", type=Path, default=None,
+                        help="Beta ar_cloud.py path (defaults to <root>/cloud_control/ar_cloud.py)")
     parser.add_argument("--expected-server-sha256", default=REVIEWED_SERVER_SHA256,
                         help="Reviewed production server.py SHA-256")
     args = parser.parse_args()
 
     root = args.root.resolve()
     server_path = root / "cloud_control" / "server.py"
-    ar_path = root / "cloud_control" / "ar_cloud.py"
+    ar_path = (args.ar_cloud or (root / "cloud_control" / "ar_cloud.py")).resolve()
     if not server_path.is_file():
         print("BLOCKED: cloud_control/server.py not found under --root")
         return 2
     if not ar_path.is_file():
-        print("BLOCKED: cloud_control/ar_cloud.py not found under --root")
+        print(f"BLOCKED: beta ar_cloud.py not found at {ar_path}")
         return 2
 
     server_source = read_text(server_path)
@@ -122,9 +124,7 @@ def main() -> int:
     data_expression = assignment_expression(server_tree, "DATA")
     helper_missing = sorted(REQUIRED_HELPERS - names)
     has_ar_registration = "attach_ar_cloud" in calls
-    ar_attach_exists = "attach_ar_cloud" in names if (root / "cloud_control" / "ar_cloud.py") == server_path else (
-        "attach_ar_cloud" in ar_source and "def attach_ar_cloud" in ar_source
-    )
+    ar_attach_exists = "attach_ar_cloud" in ar_source and "def attach_ar_cloud" in ar_source
     expected_match = bool(args.expected_server_sha256) and digest.lower() == args.expected_server_sha256.lower()
 
     print("KACA.ID production AR compatibility probe — READ ONLY")
