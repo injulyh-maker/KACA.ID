@@ -56,7 +56,7 @@ const arClickStart=app.indexOf('arPublishButton.onclick=async()=>{');
 const arCompileStart=app.indexOf('let imageUrl=',arClickStart);
 assert.ok(arClickStart>=0&&arCompileStart>arClickStart,'AR publication handler must exist');
 assert.doesNotMatch(app.slice(arClickStart,arCompileStart), /clearInterval\(resultTimer\)/, 'AR publication must not stop the result countdown');
-assert.match(app, /\.\/vendor\/mind-ar\/dist\/mindar-image\.prod\.js/, 'MindAR compiler must load from the locally bundled library');
+assert.match(app, /\.\/vendor\/mind-ar\/dist\/mindar-image\.kaca\.js/, 'MindAR compiler must load from the standalone local browser bundle');
 assert.doesNotMatch(app.slice(app.indexOf('const loadMindArCompiler='), app.indexOf('const bufferToBase64=')), /https:\/\//, 'MindAR compiler loading must not depend on external CDNs');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 assert.equal(packageJson.dependencies?.['mind-ar'], '1.2.5', 'MindAR compiler must be pinned as a production dependency');
