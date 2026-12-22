@@ -2876,18 +2876,34 @@ const photoExitButton=$('#flowExit');
    const arDeclineButton=$cap('#arDeclineButton');
    const enqueueNormalAutoPrint=async()=>{if(!settings.autoPrintEnabled)return;const snapshot={printer_name:settings.printerName||'',secondary_printer_enabled:settings.secondaryPrinterEnabled===true,secondary_printer_name:settings.secondaryPrinterName||'',paper_size:settings.paperSize||'4R',custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',auto_print:true};await api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(snapshot)});};
    if(arDeclineButton){arDeclineButton.onclick=async()=>{if(arAutoPrintDecision!=='pending')return;arAutoPrintDecision='normal';arDeclineButton.disabled=true;const consent=$cap('#arPublicConsent');if(consent)consent.disabled=true;const note=$cap('#arPublishStatus');if(note)note.textContent='Pelanggan memilih cetak normal. Tidak ada aset AR yang diunggah.';try{await enqueueNormalAutoPrint();}catch(err){if(note)note.textContent+=' Antrean cetak normal gagal dibuat: '+err.message;}};}
+   let arPublishInProgress=false;
    if(arPublishButton){
      const arStatus=$cap('#arPublishStatus');
      const loadMindArCompiler=()=>new Promise((resolve,reject)=>{
-       if(typeof window.MINDAR?.IMAGE?.Compiler==='function'){resolve(window.MINDAR.IMAGE.Compiler);return;}
+       const ready=()=>typeof window.MINDAR?.IMAGE?.Compiler==='function'?window.MINDAR.IMAGE.Compiler:null;
+       const loaded=ready();if(loaded){resolve(loaded);return;}
+       let settled=false,attempt=0,timer=null;
+       const finish=(error,Compiler)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(error)reject(error);else resolve(Compiler);};
+       const urls=[
+         'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js',
+         'https://unpkg.com/mind-ar@1.2.5/dist/mindar-image.prod.js'
+       ];
+       const tryNext=()=>{
+         const Compiler=ready();if(Compiler){finish(null,Compiler);return;}
+         if(attempt>=urls.length){finish(new Error('MindAR Compiler gagal dimuat dari dua CDN. Periksa koneksi internet atau akses CDN pada komputer booth.'));return;}
+         const url=urls[attempt++],script=document.createElement('script');
+         script.src=url;script.async=true;script.dataset.kacaMindarCompiler='1';script.dataset.kacaLoadState='loading';
+         script.onload=()=>{script.dataset.kacaLoadState='loaded';const found=ready();if(found)finish(null,found);else tryNext();};
+         script.onerror=()=>{script.dataset.kacaLoadState='failed';script.remove();tryNext();};
+         timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();tryNext();},35000);
+         document.head.appendChild(script);
+       };
        const existing=document.querySelector('script[data-kaca-mindar-compiler]');
-       if(existing){existing.addEventListener('load',()=>resolve(window.MINDAR?.IMAGE?.Compiler));existing.addEventListener('error',()=>reject(new Error('Library MindAR gagal dimuat.')));return;}
-       const script=document.createElement('script');
-       script.src='https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
-       script.async=true;script.dataset.kacaMindarCompiler='1';
-       script.onload=()=>typeof window.MINDAR?.IMAGE?.Compiler==='function'?resolve(window.MINDAR.IMAGE.Compiler):reject(new Error('MindAR Image Compiler tidak tersedia.'));
-       script.onerror=()=>reject(new Error('Gagal mengunduh MindAR Compiler. Periksa koneksi internet.'));
-       document.head.appendChild(script);
+       if(existing&&existing.dataset.kacaLoadState==='loading'){
+         existing.addEventListener('load',()=>{const found=ready();if(found)finish(null,found);else tryNext();},{once:true});
+         existing.addEventListener('error',tryNext,{once:true});
+         timer=setTimeout(()=>{existing.remove();tryNext();},35000);
+       }else{if(existing)existing.remove();tryNext();}
      });
      const bufferToBase64=(buffer)=>{
        const bytes=new Uint8Array(buffer);let binary='';
@@ -2899,11 +2915,9 @@ const photoExitButton=$('#flowExit');
      arPublishButton.onclick=async()=>{
        const publishPublic=Boolean($cap('#arPublicConsent')?.checked);
        if(!publishPublic){arStatus.textContent='Minta persetujuan pelanggan atau pilih Cetak Normal Tanpa AR.';return;}
-       arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;const consentControl=$cap('#arPublicConsent');if(consentControl)consentControl.disabled=true;
+       if(arPublishInProgress)return;arPublishInProgress=true;arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;const consentControl=$cap('#arPublicConsent');if(consentControl)consentControl.disabled=true;
        try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arAutoPrintDecision='normal';arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}finally{arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;if(consentControl)consentControl.disabled=true;}return;}
-       // Keep the customer result countdown alive while AR compiles/uploads.
-       // The previous clearInterval left the result screen permanently frozen.
-       if(typeof resultDeadline!=='undefined')resultDeadline=Math.max(resultDeadline,Date.now()+180000);
+       // The result countdown pauses while AR is being generated/published and resumes after success or failure.
        let imageUrl='';
        try{
          arStatus.textContent='Memuat MindAR Compiler…';
@@ -2916,9 +2930,9 @@ const photoExitButton=$('#flowExit');
          const image=new Image();image.src=imageUrl;await image.decode();
          if(image.naturalWidth<320||image.naturalHeight<320)throw new Error('Resolusi JPG final terlalu kecil untuk target AR (minimal 320 × 320).');
          const compiler=new Compiler();
-         await compiler.compileImageTargets([image],progress=>{
+         await Promise.race([compiler.compileImageTargets([image],progress=>{
            arStatus.textContent='Membuat target AR otomatis: '+Number(progress).toFixed(1)+'%';
-         });
+         }),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Pembuatan target AR melewati batas 120 detik. Coba JPG lain atau periksa performa komputer booth.')),120000))]);
          const targetBuffer=await compiler.exportData();
          if(!targetBuffer||!targetBuffer.byteLength)throw new Error('Compiler tidak menghasilkan target AR.');
          if(targetBuffer.byteLength>24*1024*1024)throw new Error('Target AR lebih dari batas beta 24 MiB.');
@@ -2949,7 +2963,7 @@ const photoExitButton=$('#flowExit');
            }catch(printError){arStatus.appendChild(document.createTextNode(' Gagal antre cetak QR AR: '+(printError?.message||printError)));printAR.disabled=false;}};
          }
        }catch(error){arAutoPrintDecision='normal';arStatus.textContent='AR belum berhasil dibuat: '+(error?.message||error)+'. Melanjutkan cetak normal tanpa QR AR.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}if(arDeclineButton)arDeclineButton.disabled=true;}
-       finally{if(imageUrl)URL.revokeObjectURL(imageUrl);arPublishButton.disabled=false;}
+       finally{if(imageUrl)URL.revokeObjectURL(imageUrl);arPublishInProgress=false;arPublishButton.disabled=false;if(arDeclineButton&&arAutoPrintDecision==='pending')arDeclineButton.disabled=false;if(typeof resultCountdownStarted!=='undefined'&&resultCountdownStarted&&typeof resultDeadline!=='undefined'&&typeof resultCountdownSeconds!=='undefined')resultDeadline=Date.now()+resultCountdownSeconds*1000;}
      };
    }
    const arConsentInput=$cap('#arPublicConsent');
@@ -3030,7 +3044,7 @@ const photoExitButton=$('#flowExit');
      const qrNote=$cap('#driveQrStatus');
      if(qrNote)qrNote.textContent='Menyiapkan link hasil Galeri Web KACA.ID di latar belakang.';
    }
- }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
+ }).catch(()=>{});const resultCountdownEl=$cap('#resultReturnCountdown');if(resultCountdownEl){resultCountdownEl.textContent=String(resultCountdownSeconds);resultCountdownEl.setAttribute('aria-live','off');}const updateResultCountdown=()=>{if(resultLeaving||!resultCountdownStarted||arPublishInProgress)return;const left=Math.max(0,Math.ceil((resultDeadline-Date.now())/1000));const el=$cap('#resultReturnCountdown');if(el)el.textContent=String(left);if(left<=0)returnToDashboard();};const maybeStartResultCountdown=()=>{if(resultLeaving||resultCountdownStarted)return;/* Countdown slide akhir mulai tepat ketika slide dibuka; kesiapan QR, render lokal, dan upload tidak boleh menahannya. */resultCountdownStarted=true;resultDeadline=Date.now()+resultCountdownSeconds*1000;updateResultCountdown();resultTimer=setInterval(updateResultCountdown,250);};let resultAutoPrintSent=false,resultAutoPrintBusy=false,resultAutoPrintAttempts=0;
  const makePrintRequest=async(copies,automatic=false,extraPayment=null)=>{
    const input={printer_name:settings.printerName||'',secondary_printer_enabled:settings.secondaryPrinterEnabled===true,secondary_printer_name:settings.secondaryPrinterName||'',paper_size:settings.paperSize||'4R',
       custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),
