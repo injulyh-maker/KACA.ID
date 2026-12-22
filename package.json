@@ -6,7 +6,10 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "dist:win": "electron-builder --win nsis --x64"
+    "dist:win": "electron-builder --win nsis --x64",
+    "prestart": "node build/copy-mindar.js",
+    "predev": "node build/copy-mindar.js",
+    "pre-dist:win": "node build/copy-mindar.js"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -103,5 +106,8 @@
         "to": "runtime-build-complete.json"
       }
     ]
+  },
+  "dependencies": {
+    "mind-ar": "1.2.5"
   }
 }
