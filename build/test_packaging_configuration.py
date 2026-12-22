@@ -9,6 +9,9 @@ ROOT = Path(__file__).resolve().parent.parent
 pkg = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))
 assert __import__('re').fullmatch(r'0[.]9[.](?:11[7-9]|1[2-9][0-9]|[2-9][0-9]{2,})-build[.][0-9]+', pkg['version']), 'Unexpected build version'
 assert pkg['main'] == 'main.js'
+assert pkg['dependencies']['mind-ar'] == '1.2.5'
+assert 'pre-dist:win' in pkg['scripts'] and 'copy-mindar.js' in pkg['scripts']['pre-dist:win']
+assert (ROOT/'build/copy-mindar.js').exists()
 assert pkg['build']['asar'] is False
 assert pkg['build']['nsis']['perMachine'] is True
 assert pkg['build']['nsis']['oneClick'] is False
