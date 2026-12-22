@@ -268,5 +268,282 @@ class ARCloudTests(unittest.TestCase):
         self.assertEqual(denied.status_code, 404)
         self.assertEqual(self.client.get(f"/api/ar/v1/{ar_id}/manifest").status_code, 200)
 
+
+
+class ARCloudProductionContractTests(unittest.TestCase):
+    """Exercise AR routes with production-shaped booth/license/audit SQLite tables."""
+
+    def setUp(self):
+        import hashlib
+        import secrets
+        import uuid
+        from fastapi import Header, HTTPException
+
+        self.tmp = tempfile.TemporaryDirectory(prefix="kaca-ar-prod-contract-")
+        self.root = Path(self.tmp.name)
+        self.db = self.root / "cloud.sqlite3"
+        self.lock = threading.RLock()
+        self.now = 1770000000
+        self.keys = {
+            "booth_live_001": "test-booth-secret-one",
+            "booth_live_002": "test-booth-secret-two",
+            "booth_expired": "test-booth-secret-expired",
+            "booth_inactive": "test-booth-secret-inactive",
+        }
+
+        def sql():
+            con = sqlite3.connect(str(self.db), timeout=15, isolation_level=None)
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA foreign_keys=ON")
+            con.execute("PRAGMA busy_timeout=15000")
+            return con
+
+        @contextlib.contextmanager
+        def transaction():
+            with self.lock:
+                con = sql()
+                try:
+                    con.execute("BEGIN IMMEDIATE")
+                    yield con
+                    con.execute("COMMIT")
+                except Exception:
+                    try:
+                        con.execute("ROLLBACK")
+                    except Exception:
+                        pass
+                    raise
+                finally:
+                    con.close()
+
+        @contextlib.contextmanager
+        def closing_sql():
+            con = sql()
+            try:
+                yield con
+            finally:
+                con.close()
+
+        def one(con, query, params=()):
+            row = con.execute(query, params).fetchone()
+            return dict(row) if row is not None else None
+
+        def unix():
+            return self.now
+
+        def hash_token(value):
+            return hashlib.sha256(value.encode()).hexdigest()
+
+        def agent_auth(
+            x_booth_id: str = Header(default=""),
+            x_booth_key: str = Header(default=""),
+        ):
+            if not x_booth_id or not x_booth_key:
+                raise HTTPException(401, "Kredensial booth tidak ada")
+            with closing_sql() as con:
+                row = one(
+                    con,
+                    """SELECT b.*,l.status,l.expires_at
+                       FROM booths b JOIN licenses l ON b.license_id=l.id
+                       WHERE b.id=?""",
+                    (x_booth_id,),
+                )
+            if (
+                not row
+                or row["status"] != "active"
+                or row["expires_at"] < unix()
+                or not secrets.compare_digest(
+                    row["secret_hash"], hash_token(x_booth_key)
+                )
+            ):
+                raise HTTPException(401, "Kredensial booth tidak valid")
+            return row
+
+        def audit(con, actor, action, booth_id="", detail=""):
+            con.execute(
+                "INSERT INTO audit VALUES(?,?,?,?,?,?)",
+                (uuid.uuid4().hex, actor, action, booth_id, str(detail)[:1000], unix()),
+            )
+
+        with sql() as con:
+            con.executescript("""
+                CREATE TABLE licenses (
+                    id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL
+                );
+                CREATE TABLE booths (
+                    id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    license_id TEXT NOT NULL UNIQUE REFERENCES licenses(id),
+                    name TEXT NOT NULL,
+                    device_hash TEXT NOT NULL,
+                    secret_hash TEXT NOT NULL,
+                    online INTEGER NOT NULL DEFAULT 0,
+                    last_seen INTEGER NOT NULL DEFAULT 0,
+                    remote_until INTEGER NOT NULL DEFAULT 0,
+                    current_version TEXT,
+                    camera_caps TEXT NOT NULL DEFAULT '{}',
+                    created_at INTEGER NOT NULL
+                );
+                CREATE TABLE audit (
+                    id TEXT PRIMARY KEY,
+                    actor TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    booth_id TEXT,
+                    detail TEXT,
+                    created_at INTEGER NOT NULL
+                );
+            """)
+            fixtures = (
+                ("booth_live_001", "license_live_001", "active", self.now + 86400, self.keys["booth_live_001"]),
+                ("booth_live_002", "license_live_002", "active", self.now + 86400, self.keys["booth_live_002"]),
+                ("booth_expired", "license_expired", "active", self.now - 1, self.keys["booth_expired"]),
+                ("booth_inactive", "license_inactive", "suspended", self.now + 86400, self.keys["booth_inactive"]),
+            )
+            for booth_id, license_id, status, expiry, key in fixtures:
+                con.execute(
+                    "INSERT INTO licenses(id,status,expires_at) VALUES(?,?,?)",
+                    (license_id, status, expiry),
+                )
+                con.execute(
+                    """INSERT INTO booths
+                       (id,owner_id,license_id,name,device_hash,secret_hash,created_at)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    (
+                        booth_id, "owner_" + booth_id, license_id, booth_id,
+                        "device-hash-fixture", hash_token(key), self.now,
+                    ),
+                )
+
+        self.app = FastAPI()
+        self.data_dir = self.root / "cloud-data"
+        self.data_dir.mkdir()
+        legacy = self.data_dir / "gallery"
+        legacy.mkdir()
+        (legacy / "legacy-marker.txt").write_text("keep-existing-gallery", encoding="utf-8")
+
+        attach_ar_cloud(
+            self.app,
+            data=self.data_dir,
+            transaction=transaction,
+            closing_sql=closing_sql,
+            agent_auth=agent_auth,
+            unix=unix,
+            audit=audit,
+        )
+        self.client = TestClient(self.app)
+        self.auth_one = {
+            "X-Booth-Id": "booth_live_001",
+            "X-Booth-Key": self.keys["booth_live_001"],
+        }
+        self.auth_two = {
+            "X-Booth-Id": "booth_live_002",
+            "X-Booth-Key": self.keys["booth_live_002"],
+        }
+
+    def tearDown(self):
+        self.client.close()
+        self.tmp.cleanup()
+
+    def test_production_auth_requires_valid_booth_key_and_active_license(self):
+        missing = self.client.post(
+            "/api/agent/ar/v1/drafts", json={"target_aspect_ratio": 16 / 9}
+        )
+        self.assertEqual(missing.status_code, 401)
+
+        wrong_key = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers={"X-Booth-Id": "booth_live_001", "X-Booth-Key": "wrong-key"},
+        )
+        self.assertEqual(wrong_key.status_code, 401)
+
+        expired = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers={
+                "X-Booth-Id": "booth_expired",
+                "X-Booth-Key": self.keys["booth_expired"],
+            },
+        )
+        self.assertEqual(expired.status_code, 401)
+
+        inactive = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers={
+                "X-Booth-Id": "booth_inactive",
+                "X-Booth-Key": self.keys["booth_inactive"],
+            },
+        )
+        self.assertEqual(inactive.status_code, 401)
+
+        accepted = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers=self.auth_one,
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+
+    def test_audit_is_persisted_using_production_table_shape(self):
+        created = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers=self.auth_one,
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        ar_id = created.json()["ar_id"]
+
+        with sqlite3.connect(str(self.db)) as con:
+            rows = con.execute(
+                "SELECT actor,action,booth_id,detail FROM audit ORDER BY created_at"
+            ).fetchall()
+        self.assertEqual(
+            rows,
+            [("booth_live_001", "ar.draft.created", "booth_live_001", ar_id)],
+        )
+
+    def test_real_booth_identity_enforces_draft_ownership(self):
+        created = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers=self.auth_one,
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        ar_id = created.json()["ar_id"]
+
+        denied = self.client.put(
+            f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
+            content=b"\\xff\\xd8\\xffjpeg",
+            headers=self.auth_two,
+        )
+        self.assertEqual(denied.status_code, 404)
+
+        allowed = self.client.put(
+            f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
+            content=b"\\xff\\xd8\\xffjpeg",
+            headers=self.auth_one,
+        )
+        self.assertEqual(allowed.status_code, 200, allowed.text)
+
+    def test_ar_storage_is_separate_and_does_not_touch_legacy_gallery(self):
+        created = self.client.post(
+            "/api/agent/ar/v1/drafts",
+            json={"target_aspect_ratio": 16 / 9},
+            headers=self.auth_one,
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        ar_id = created.json()["ar_id"]
+
+        self.assertTrue((self.data_dir / "ar-assets" / ar_id).is_dir())
+        self.assertTrue(
+            (self.data_dir / "gallery" / "legacy-marker.txt").is_file()
+        )
+        self.assertEqual(
+            (self.data_dir / "gallery" / "legacy-marker.txt").read_text(encoding="utf-8"),
+            "keep-existing-gallery",
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
