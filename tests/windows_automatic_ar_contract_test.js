@@ -43,6 +43,12 @@ assert.match(app, /arAutoPrintDecision==='ar'&&!settings\.additionalPrintEnabled
 assert.match(app, /enqueueNormalAutoPrint/, 'declined or failed AR must fall back to normal printing');
 assert.match(app, /arAutoPrintDecision==='pending'\)\{arAutoPrintDecision='normal';enqueueNormalAutoPrint/, 'leaving the result screen without consent must not strand auto print');
 assert.match(app, /arConsentInput\.onchange/, 'checking consent should start AR publication automatically');
+assert.match(app, /const arPublishButton=\$cap\('#arPublishButton'\)/, 'AR publish control must be resolved from the parked capture fragment');
+assert.match(app, /const arDeclineButton=\$cap\('#arDeclineButton'\)/, 'normal-print choice must be resolved from the parked capture fragment');
+assert.match(app, /const arStatus=\$cap\('#arPublishStatus'\)/, 'AR status must be resolved from the parked capture fragment');
+assert.match(app, /const arConsentInput=\$cap\('#arPublicConsent'\)/, 'AR consent must be resolved from the parked capture fragment');
+assert.doesNotMatch(app, /document\.getElementById\('ar(?:PublishButton|DeclineButton|PublishStatus|PublicConsent)'\)/, 'AR result controls are not in document until slide 5 is opened');
+assert.match(app, /finishNowButton=\$cap\('#resultFinishNow'\)/, 'Selesai must be bound from the active result fragment');
 const arClickStart=app.indexOf('arPublishButton.onclick=async()=>{');
 const arCompileStart=app.indexOf('let imageUrl=',arClickStart);
 assert.ok(arClickStart>=0&&arCompileStart>arClickStart,'AR publication handler must exist');
