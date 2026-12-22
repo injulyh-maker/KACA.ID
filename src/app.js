@@ -2893,8 +2893,8 @@ const photoExitButton=$('#flowExit');
          if(attempt>=urls.length){finish(new Error('MindAR Compiler gagal dimuat dari dua CDN. Periksa koneksi internet atau akses CDN pada komputer booth.'));return;}
          const url=urls[attempt++],script=document.createElement('script');
          script.src=url;script.async=true;script.dataset.kacaMindarCompiler='1';script.dataset.kacaLoadState='loading';
-         script.onload=()=>{script.dataset.kacaLoadState='loaded';const found=ready();if(found)finish(null,found);else tryNext();};
-         script.onerror=()=>{script.dataset.kacaLoadState='failed';script.remove();tryNext();};
+         script.onload=()=>{if(timer)clearTimeout(timer);timer=null;script.dataset.kacaLoadState='loaded';const found=ready();if(found)finish(null,found);else tryNext();};
+         script.onerror=()=>{if(timer)clearTimeout(timer);timer=null;script.dataset.kacaLoadState='failed';script.remove();tryNext();};
          timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();tryNext();},35000);
          document.head.appendChild(script);
        };
