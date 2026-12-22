@@ -10,6 +10,9 @@ pkg = json.loads((ROOT/'package.json').read_text(encoding='utf-8'))
 assert __import__('re').fullmatch(r'0[.]9[.](?:11[7-9]|1[2-9][0-9]|[2-9][0-9]{2,})-build[.][0-9]+', pkg['version']), 'Unexpected build version'
 assert pkg['main'] == 'main.js'
 assert pkg['dependencies']['mind-ar'] == '1.2.5'
+assert pkg['devDependencies']['esbuild'] == '0.24.2'
+assert pkg['devDependencies']['buffer'] == '6.0.3'
+assert pkg['devDependencies']['util'] == '0.12.5'
 assert 'pre-dist:win' in pkg['scripts'] and 'copy-mindar.js' in pkg['scripts']['pre-dist:win']
 assert (ROOT/'build/copy-mindar.js').exists()
 assert pkg['build']['asar'] is False
