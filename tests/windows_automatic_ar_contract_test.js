@@ -61,9 +61,14 @@ assert.doesNotMatch(app.slice(app.indexOf('const loadMindArCompiler='), app.inde
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 assert.equal(packageJson.dependencies?.['mind-ar'], '1.2.5', 'MindAR compiler must be pinned as a production dependency');
 assert.equal(packageJson.devDependencies?.esbuild, '0.24.2', 'Standalone MindAR IIFE bundler must be pinned');
+assert.equal(packageJson.devDependencies?.buffer, '6.0.3', 'MindAR browser bundle must use a pinned Buffer polyfill');
+assert.equal(packageJson.devDependencies?.util, '0.12.5', 'MindAR browser bundle must use a pinned util polyfill');
 const copyScript = fs.readFileSync('build/copy-mindar.js', 'utf8');
 assert.match(copyScript, /mindar-image\.prod\.js/);
 assert.match(copyScript, /esbuild\.build/);
+assert.match(copyScript, /bufferPolyfill/);
+assert.match(copyScript, /utilPolyfill/);
+assert.match(copyScript, /alias: \{ buffer: bufferPolyfill, util: utilPolyfill \}/);
 assert.match(copyScript, /format: 'iife'/, 'MindAR ES module must be converted to a classic-script bundle for Electron file://');
 assert.match(copyScript, /mindar-image\.kaca\.js/);
 assert.match(copyScript, /cpSync\(source, destination, \{ recursive: true, force: true \}\)/, 'Build must copy the complete MindAR dist folder including worker chunks');
