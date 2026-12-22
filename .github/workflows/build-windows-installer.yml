@@ -86,7 +86,12 @@ jobs:
       - name: Validate Web QR and customer gallery assets
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           node build/copy-mindar.js
+          if ($LASTEXITCODE -ne 0) { throw 'MindAR local bundle generation failed; installer build is blocked.' }
+          $mindarBundle = Join-Path $PWD 'src/vendor/mind-ar/dist/mindar-image.kaca.js'
+          if (!(Test-Path $mindarBundle) -or (Get-Item $mindarBundle).Length -lt 100000) { throw 'MindAR local browser bundle is missing or incomplete.' }
           node --check src/app.js
           node --check src/operator_gallery.js
           node tests/operator_gallery_contract_test.js
@@ -177,7 +182,13 @@ jobs:
         run: npm run dist:win -- --publish never
       - name: Verify installer and embedded Python (no global runtime)
         shell: pwsh
-        run: ./build/verify-windows-installer.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./build/verify-windows-installer.ps1
+          $packagedMindar = Join-Path $PWD 'dist/win-unpacked/resources/app/src/vendor/mind-ar/dist/mindar-image.kaca.js'
+          if (!(Test-Path $packagedMindar) -or (Get-Item $packagedMindar).Length -lt 100000) { throw 'Packaged installer is missing the local MindAR browser bundle.' }
+          Write-Host "[KACA AR] Verified packaged MindAR bundle: $packagedMindar"
       - name: Upload EXE for release
         uses: actions/upload-artifact@v4
         with:
