@@ -38,6 +38,7 @@ from fastapi import FastAPI, Header, HTTPException, Request, Depends, Query
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
+from cloud_control.ar_cloud import apply_cloud_response_policy
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv('KACA_CLOUD_DATA_DIR', str(ROOT / 'data'))).resolve()
@@ -267,7 +268,6 @@ async def safe_response_headers(request:Request,call_next):
     response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
     response.headers['X-Frame-Options']='DENY'
     response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
-    from cloud_control.ar_cloud import apply_cloud_response_policy
     apply_cloud_response_policy(
         request.url.path, request.headers.get('origin', ''), response.headers
     )
