@@ -514,14 +514,14 @@ class ARCloudProductionContractTests(unittest.TestCase):
 
         denied = self.client.put(
             f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
-            content=b"\\xff\\xd8\\xffjpeg",
+            content=b"\xff\xd8\xffjpeg",
             headers=self.auth_two,
         )
         self.assertEqual(denied.status_code, 404)
 
         allowed = self.client.put(
             f"/api/agent/ar/v1/drafts/{ar_id}/assets/target.jpg",
-            content=b"\\xff\\xd8\\xffjpeg",
+            content=b"\xff\xd8\xffjpeg",
             headers=self.auth_one,
         )
         self.assertEqual(allowed.status_code, 200, allowed.text)
