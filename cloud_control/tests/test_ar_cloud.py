@@ -1,6 +1,6 @@
 """KACA AR Cloud API tests: isolated SQLite, temporary media, no real booth data."""
 import contextlib
-import os
+import threading
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -21,24 +21,38 @@ class ARCloudTests(unittest.TestCase):
         self.booth = {"id": "booth_owner_001"}
         self.audit_events = []
         self.app = FastAPI()
+        self.data_lock = threading.RLock()
+
+        # Match the reviewed production server.py connection factory exactly:
+        # SQLite Row mappings, explicit transaction mode, foreign keys, and
+        # the same busy timeout. The test still uses a disposable DB file.
+        def sql():
+            con = sqlite3.connect(str(self.db), timeout=15, isolation_level=None)
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA foreign_keys=ON")
+            con.execute("PRAGMA busy_timeout=15000")
+            return con
 
         @contextlib.contextmanager
         def transaction():
-            con = sqlite3.connect(self.db)
-            con.row_factory = sqlite3.Row
-            try:
-                yield con
-                con.commit()
-            except Exception:
-                con.rollback()
-                raise
-            finally:
-                con.close()
+            with self.data_lock:
+                con = sql()
+                try:
+                    con.execute("BEGIN IMMEDIATE")
+                    yield con
+                    con.execute("COMMIT")
+                except Exception:
+                    try:
+                        con.execute("ROLLBACK")
+                    except Exception:
+                        pass
+                    raise
+                finally:
+                    con.close()
 
         @contextlib.contextmanager
         def closing_sql():
-            con = sqlite3.connect(self.db)
-            con.row_factory = sqlite3.Row
+            con = sql()
             try:
                 yield con
             finally:
@@ -191,6 +205,7 @@ class ARCloudTests(unittest.TestCase):
         media = self.client.get(f"/api/ar/v1/{ar_id}/assets/live-photo.mp4")
         self.assertEqual(media.status_code, 200)
         self.assertEqual(media.headers.get("content-type"), "video/mp4")
+
     def test_per_booth_quota_rejects_upload_without_leaving_asset(self):
         ar_id = self.create_draft()
         with patch("cloud_control.ar_cloud.AR_QUOTA_BYTES", 10):
