@@ -2882,28 +2882,17 @@ const photoExitButton=$('#flowExit');
      const loadMindArCompiler=()=>new Promise((resolve,reject)=>{
        const ready=()=>typeof window.MINDAR?.IMAGE?.Compiler==='function'?window.MINDAR.IMAGE.Compiler:null;
        const loaded=ready();if(loaded){resolve(loaded);return;}
-       let settled=false,attempt=0,timer=null;
+       const localUrl='./vendor/mind-ar/dist/mindar-image.prod.js';
+       let settled=false,timer=null;
        const finish=(error,Compiler)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(error)reject(error);else resolve(Compiler);};
-       const urls=[
-         'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js',
-         'https://unpkg.com/mind-ar@1.2.5/dist/mindar-image.prod.js'
-       ];
-       const tryNext=()=>{
-         const Compiler=ready();if(Compiler){finish(null,Compiler);return;}
-         if(attempt>=urls.length){finish(new Error('MindAR Compiler gagal dimuat dari dua CDN. Periksa koneksi internet atau akses CDN pada komputer booth.'));return;}
-         const url=urls[attempt++],script=document.createElement('script');
-         script.src=url;script.async=true;script.dataset.kacaMindarCompiler='1';script.dataset.kacaLoadState='loading';
-         script.onload=()=>{if(timer)clearTimeout(timer);timer=null;script.dataset.kacaLoadState='loaded';const found=ready();if(found)finish(null,found);else tryNext();};
-         script.onerror=()=>{if(timer)clearTimeout(timer);timer=null;script.dataset.kacaLoadState='failed';script.remove();tryNext();};
-         timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();tryNext();},35000);
-         document.head.appendChild(script);
-       };
        const existing=document.querySelector('script[data-kaca-mindar-compiler]');
-       if(existing&&existing.dataset.kacaLoadState==='loading'){
-         existing.addEventListener('load',()=>{const found=ready();if(found)finish(null,found);else tryNext();},{once:true});
-         existing.addEventListener('error',tryNext,{once:true});
-         timer=setTimeout(()=>{existing.remove();tryNext();},35000);
-       }else{if(existing)existing.remove();tryNext();}
+       if(existing)existing.remove();
+       const script=document.createElement('script');
+       script.src=localUrl;script.async=true;script.dataset.kacaMindarCompiler='1';script.dataset.kacaLoadState='loading';
+       script.onload=()=>{script.dataset.kacaLoadState='loaded';const Compiler=ready();if(Compiler)finish(null,Compiler);else finish(new Error('File MindAR lokal berhasil dibaca tetapi API MINDAR.IMAGE.Compiler tidak tersedia. Periksa kelengkapan folder vendor/mind-ar/dist pada installer.'));};
+       script.onerror=()=>{script.dataset.kacaLoadState='failed';finish(new Error('MindAR lokal tidak ditemukan atau gagal dijalankan: '+localUrl+'. Jalankan ulang installer AR Beta yang menyertakan library MindAR.'));};
+       timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();finish(new Error('Pemuatan MindAR lokal melewati 15 detik. File library mungkin tidak lengkap atau gagal dieksekusi.'));},15000);
+       document.head.appendChild(script);
      });
      const bufferToBase64=(buffer)=>{
        const bytes=new Uint8Array(buffer);let binary='';
