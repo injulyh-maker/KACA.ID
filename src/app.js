@@ -486,6 +486,7 @@ function mountGeneralSettingsSubmenus(onCameraOpen){
   'Teks Foto Cetak':'storage',
   'Tampilan Berbagi pada Hasil Akhir':'storage',
   'PIN Menu Pengaturan':'storage',
+  'KACA.ID AR Foto (Beta)':'storage',
   'PIN Galeri Operator':'storage',
   'Auto Run Windows':'storage',
   'Kualitas Foto, Video & Cetakan':'camera',
@@ -581,9 +582,6 @@ async function renderGeneralSettings(){
  printPinPanel.innerHTML=`<div class="eyebrow2">KACA.ID / FITUR PELANGGAN</div>
  <h3>Teks Foto Cetak</h3><p class="muted">Pelanggan dapat menulis teks saat memilih filter, mengatur jenis font, warna, ukuran, dan posisi langsung pada frame. Hasil ikut tercetak dalam JPG.</p>
  <label class="frame-enable-check"><input id="customerPrintTextEnabled" type="checkbox" ${settings.customerPrintTextEnabled===true?'checked':''}> Aktifkan editor teks pada slide Pilih Filter</label>
- <h3 style="margin-top:20px">KACA.ID AR Photo (Beta)</h3>
- <label class="frame-enable-check"><input id="arPhotoEnabled" type="checkbox" ${settings.arPhotoEnabled===true?'checked':''}> Aktifkan fitur AR Photo pada hasil sesi dan cetakan</label>
- <small class="field-help">Jika aktif, operator dapat menerbitkan AR Photo dari hasil sesi. Pelanggan memindai QR AR pada cetakan melalui browser untuk melihat Live Photo bergerak di atas foto. Persetujuan pelanggan tetap diminta pada setiap sesi.</small>
  <h3 style="margin-top:20px">Tampilan Berbagi pada Hasil Akhir</h3>
  <label class="frame-enable-check"><input id="showResultContactSharing" type="checkbox" ${settings.showResultContactSharing!==false?'checked':''}> Tampilkan formulir WhatsApp dan email pada slide Hasil Foto</label>
  <small class="field-help">Jika dinonaktifkan, QR hasil digital dan tombol cetak tetap tampil.</small>
@@ -592,6 +590,31 @@ async function renderGeneralSettings(){
  <div class="field"><label>PIN 4–8 angka (jika diaktifkan)</label><input id="adminPinGeneral" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" value="${esc(settings.adminPin||'')}"></div>
  <div class="actions"><button type="button" class="btn" id="savePrintPin">Simpan Fitur</button></div><div class="notice" id="printPinStatus">PIN nonaktif jika belum pernah disetel.</div>`;
  $('#content').prepend(printPinPanel);
+ const arPhotoSettingsPanel=document.createElement('section');
+ arPhotoSettingsPanel.className='panel';
+ arPhotoSettingsPanel.innerHTML=`<div class="eyebrow2">KACA.ID / AUGMENTED REALITY</div>
+ <h3>KACA.ID AR Foto (Beta)</h3>
+ <p class="muted">Aktifkan penerbitan AR Foto dari hasil sesi dan cetakan. Pelanggan dapat memindai QR AR pada cetakan melalui browser untuk melihat Live Photo. Persetujuan pelanggan tetap diminta pada setiap sesi.</p>
+ <label class="frame-enable-check"><input id="arPhotoEnabledGeneral" type="checkbox" ${settings.arPhotoEnabled===true?'checked':''}> Aktifkan fitur KACA AR Foto</label>
+ <div class="actions"><button type="button" class="btn" id="saveArPhotoSetting">Simpan Pengaturan AR Foto</button></div>
+ <div class="notice" id="arPhotoSettingStatus">Status: ${settings.arPhotoEnabled===true?'aktif':'nonaktif'}. Tekan Simpan untuk menerapkan perubahan.</div>`;
+ $('#content').append(arPhotoSettingsPanel);
+ arPhotoSettingsPanel.querySelector('#saveArPhotoSetting').onclick=async()=>{
+  const btn=arPhotoSettingsPanel.querySelector('#saveArPhotoSetting');
+  const checkbox=arPhotoSettingsPanel.querySelector('#arPhotoEnabledGeneral');
+  const status=arPhotoSettingsPanel.querySelector('#arPhotoSettingStatus');
+  const previous=settings.arPhotoEnabled;
+  btn.disabled=true;status.textContent='Menyimpan pengaturan KACA AR Foto…';
+  try{
+   settings.arPhotoEnabled=checkbox.checked;
+   await saveScopedSettings();
+   status.textContent='Pengaturan KACA AR Foto berhasil disimpan. Status: '+(settings.arPhotoEnabled?'aktif':'nonaktif')+'.';
+  }catch(e){
+   settings.arPhotoEnabled=previous;
+   checkbox.checked=previous===true;
+   status.textContent='Gagal menyimpan pengaturan KACA AR Foto: '+(e?.message||String(e));
+  }finally{btn.disabled=false;}
+ };
  printPinPanel.querySelector('#savePrintPin').onclick=async()=>{
   const enabled=printPinPanel.querySelector('#adminPinEnabled').checked;
   const pin=printPinPanel.querySelector('#adminPinGeneral').value.trim();
@@ -599,7 +622,6 @@ async function renderGeneralSettings(){
   settings.adminPinEnabled=enabled;
   if(enabled)settings.adminPin=pin;
   settings.customerPrintTextEnabled=printPinPanel.querySelector('#customerPrintTextEnabled').checked;
-  settings.arPhotoEnabled=printPinPanel.querySelector('#arPhotoEnabled').checked;
   settings.showResultContactSharing=printPinPanel.querySelector('#showResultContactSharing').checked;
   await saveScopedSettings();
   printPinPanel.querySelector('#printPinStatus').textContent='Fitur tersimpan. PIN '+(enabled?'aktif':'nonaktif')+'.';
