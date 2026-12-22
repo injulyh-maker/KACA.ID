@@ -10,8 +10,8 @@ assert.match(app, /MindAR Image Compiler|MindAR Compiler/);
 assert.match(app, /compileImageTargets\(\[image\]/);
 assert.match(app, /window\.kaca\.publishARPhoto\(sid/);
 assert.match(app, /arPublicConsent/);
-assert.match(app, /id="arPhotoEnabled"/);
-assert.match(app, /settings\.arPhotoEnabled=printPinPanel\.querySelector\('#arPhotoEnabled'\)\.checked/);
+assert.match(app, /id="arPhotoEnabledGeneral"/, 'AR setting must live in the General settings tab');
+assert.match(app, /saveArPhotoSetting[\s\S]{0,900}await saveScopedSettings\(\)/, 'AR setting must persist through its dedicated save action');
 assert.match(app, /arPublishCard[\s\S]{0,180}settings\.arPhotoEnabled===true/);
 assert.doesNotMatch(app, /id="arTargetMindFile"/, 'Windows AR must not require manual .mind selection');
 
