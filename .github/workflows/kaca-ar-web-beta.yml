@@ -12,6 +12,7 @@ on:
       - "backend/tests/test_print_queue.py"
       - "backend/tests/test_priority_print_asset_matrix.py"
       - "cloud_control/**"
+      - "tools/**"
       - "src/app.js"
       - "android-tablet/ui/android-ui.js"
       - "tests/windows_automatic_ar_contract_test.js"
