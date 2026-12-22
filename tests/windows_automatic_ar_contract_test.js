@@ -53,7 +53,11 @@ const arClickStart=app.indexOf('arPublishButton.onclick=async()=>{');
 const arCompileStart=app.indexOf('let imageUrl=',arClickStart);
 assert.ok(arClickStart>=0&&arCompileStart>arClickStart,'AR publication handler must exist');
 assert.doesNotMatch(app.slice(arClickStart,arCompileStart), /clearInterval\(resultTimer\)/, 'AR publication must not stop the result countdown');
-assert.match(app, /resultDeadline=Math\.max\(resultDeadline,Date\.now\(\)\+180000\)/, 'AR publication may extend the result deadline while keeping countdown active');
+assert.match(app, /https:\/\/unpkg\.com\/mind-ar@1\.2\.5\/dist\/mindar-image\.prod\.js/, 'MindAR loader must have a fallback CDN');
+assert.match(app, /setTimeout\(\(\)=>\{script\.dataset\.kacaLoadState='timeout'/, 'MindAR script loading must not wait forever');
+assert.match(app, /melewati batas 120 detik/, 'MindAR target compilation must have a hard timeout');
+assert.match(app, /!resultCountdownStarted\|\|arPublishInProgress/, 'result screen countdown must pause during AR generation and publication');
+assert.match(app, /arPublishInProgress=false;arPublishButton\.disabled=false/, 'AR publishing state must always be released after completion or failure');
 
 
 
