@@ -1,12 +1,8 @@
 name: Deploy KACA.ID WebAR to GitHub Pages
 
+# Deliberately manual: beta commits must never publish the public AR site
+# automatically. Run this workflow only after an explicit release decision.
 on:
-  push:
-    branches:
-      - feature/kaca-ar-web-beta
-    paths:
-      - "ar-web/**"
-      - ".github/workflows/deploy-kaca-ar-pages.yml"
   workflow_dispatch:
 
 permissions:
