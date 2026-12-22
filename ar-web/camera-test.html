@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101522">
+  <title>KACA.ID AR — Uji Kamera</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#101522;color:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#263451 0,#101522 55%)}
+    main{width:min(760px,100%);min-height:100vh;margin:auto;padding:22px 16px;display:flex;flex-direction:column;gap:18px}
+    header{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#e7bd63;color:#182033;font-weight:900;font-size:22px}header strong,header small{display:block;letter-spacing:.08em}header small{font-size:10px;color:#9caac1;margin-top:3px}
+    h1{font-size:clamp(27px,6vw,40px);margin:12px 0 6px}.muted{color:#aab6ca;line-height:1.6;font-size:14px}
+    .panel{background:#171f30;border:1px solid #34445f;border-radius:18px;padding:14px;box-shadow:0 16px 48px #0004}
+    .preview{position:relative;overflow:hidden;aspect-ratio:4/3;background:#070b12;border-radius:12px;display:grid;place-items:center}
+    video{width:100%;height:100%;object-fit:cover;display:block} .placeholder{position:absolute;color:#8290a8;text-align:center;padding:20px;font-size:14px}
+    .status{min-height:44px;padding:12px 13px;background:#101827;border:1px solid #2b3b55;border-radius:10px;color:#b9c8dd;font-size:13px;line-height:1.5;margin:12px 0}
+    .status.error{border-color:#87535a;color:#ffc4c4}.status.ok{border-color:#36745f;color:#a4f0d2}
+    .controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+    button,select{font:inherit;border-radius:10px;padding:12px 14px;font-weight:700}
+    button{border:1px solid #568fe0;background:#236ac5;color:white;cursor:pointer}button.secondary{background:#1c2b44;border-color:#405777}button:disabled{opacity:.45;cursor:not-allowed}
+    select{flex:1;min-width:180px;background:#101827;color:#f5f7fb;border:1px solid #405777}
+    .hint{font-size:12px;color:#8798b2;line-height:1.6}.back{color:#e7bd63;text-decoration:none;font-size:13px}
+    @media(max-width:520px){main{padding:17px 12px}.panel{padding:10px}.preview{aspect-ratio:3/4}.controls button{flex:1}}
+  </style>
+</head>
+<body>
+<main>
+  <header><span class="mark">K</span><div><strong>KACA.ID</strong><small>AR PHOTO · CAMERA CHECK</small></div></header>
+  <section><p class="muted">DIAGNOSTIK PERANGKAT</p><h1>Uji Kamera KACA.ID</h1><p class="muted">Halaman ini menguji akses kamera secara langsung tanpa memerlukan QR AR, MindAR, atau koneksi ke KACA Cloud.</p></section>
+  <section class="panel">
+    <div class="preview"><video id="camera" autoplay muted playsinline></video><div id="placeholder" class="placeholder">Kamera belum diaktifkan.<br>Tekan tombol Mulai Kamera.</div></div>
+    <div id="status" class="status" role="status" aria-live="polite">Siap. Pastikan halaman dibuka melalui HTTPS dan izinkan akses kamera saat diminta browser.</div>
+    <div class="controls">
+      <button id="start">Mulai Kamera</button>
+      <button id="switch" class="secondary" disabled>Ganti Kamera</button>
+      <button id="stop" class="secondary" disabled>Matikan</button>
+    </div>
+    <div class="controls"><select id="devices" aria-label="Pilih perangkat kamera" disabled><option value="">Pilih kamera</option></select></div>
+  </section>
+  <p class="hint">Catatan: browser hanya mengizinkan akses kamera pada HTTPS atau localhost. Jika kamera gagal dibuka, tutup aplikasi lain yang sedang memakai kamera, periksa izin situs, lalu tekan Coba Lagi.</p>
+  <a class="back" href="./">← Kembali ke KACA.ID AR</a>
+</main>
+<script>
+(() => {
+  const video = document.getElementById("camera");
+  const placeholder = document.getElementById("placeholder");
+  const status = document.getElementById("status");
+  const startButton = document.getElementById("start");
+  const switchButton = document.getElementById("switch");
+  const stopButton = document.getElementById("stop");
+  const devicesSelect = document.getElementById("devices");
+  let stream = null;
+  let facing = "environment";
+  let switching = false;
+
+  function report(message, type = "") {
+    status.textContent = message;
+    status.className = "status" + (type ? " " + type : "");
+  }
+  function explain(error) {
+    const name = error && error.name;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      return "Akses kamera tidak tersedia. Buka halaman HTTPS KACA.ID menggunakan Chrome, Edge, atau Safari versi terbaru.";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError")
+      return "Izin kamera ditolak atau diblokir. Aktifkan izin Camera pada pengaturan situs browser, kemudian coba lagi.";
+    if (name === "NotFoundError" || name === "DevicesNotFoundError")
+      return "Kamera tidak ditemukan. Pastikan perangkat memiliki kamera yang aktif.";
+    if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError")
+      return "Kamera sedang digunakan aplikasi lain atau gagal dibuka. Tutup aplikasi kamera lain, lalu coba lagi.";
+    if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError")
+      return "Kamera tidak mendukung pilihan ini. Pilih kamera lain atau gunakan mode otomatis.";
+    return "Kamera gagal dibuka: " + (error?.message || name || "kesalahan tidak diketahui");
+  }
+  async function refreshDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const selected = stream?.getVideoTracks?.()[0]?.getSettings?.().deviceId || "";
+    devicesSelect.replaceChildren();
+    devices.forEach((device, index) => {
+      const option = document.createElement("option");
+      option.value = device.deviceId;
+      option.textContent = device.label || ("Kamera " + (index + 1));
+      option.selected = !!selected && device.deviceId === selected;
+      devicesSelect.append(option);
+    });
+    devicesSelect.disabled = devices.length < 2;
+    switchButton.disabled = devices.length < 2 && !stream;
+    if (!devices.length) {
+      const option = document.createElement("option");
+      option.textContent = "Kamera tidak ditemukan";
+      devicesSelect.append(option);
+    }
+  }
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.pause();
+    video.srcObject = null;
+    placeholder.hidden = false;
+    startButton.disabled = false;
+    startButton.textContent = "Mulai Kamera";
+    switchButton.disabled = true;
+    stopButton.disabled = true;
+    devicesSelect.disabled = true;
+  }
+  async function openCamera(deviceId = "", preferredFacing = facing) {
+    if (switching) return;
+    switching = true;
+    startButton.disabled = true;
+    switchButton.disabled = true;
+    report("Meminta izin dan membuka kamera…");
+    try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+        throw new Error("Halaman harus menggunakan HTTPS dan browser yang mendukung akses kamera.");
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+        video.srcObject = null;
+      }
+      const videoConstraints = deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: { ideal: preferredFacing }, width: { ideal: 1280 }, height: { ideal: 720 } };
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+      video.srcObject = stream;
+      await video.play();
+      placeholder.hidden = true;
+      const track = stream.getVideoTracks()[0];
+      track.addEventListener("ended", () => {
+        if (stream?.getVideoTracks?.()[0] === track) {
+          stopCamera();
+          report("Kamera terputus. Tekan Mulai Kamera untuk mencoba kembali.", "error");
+        }
+      });
+      const settings = track.getSettings();
+      if (settings.facingMode) facing = settings.facingMode;
+      startButton.textContent = "Mulai Ulang";
+      stopButton.disabled = false;
+      report("Kamera aktif" + (track.label ? ": " + track.label : "") + ". Resolusi " + (settings.width || "?") + " × " + (settings.height || "?") + ".", "ok");
+      await refreshDevices();
+      switchButton.disabled = false;
+    } catch (error) {
+      console.error("KACA camera test:", error);
+      stopCamera();
+      report(explain(error), "error");
+    } finally {
+      switching = false;
+      startButton.disabled = false;
+    }
+  }
+  startButton.addEventListener("click", () => openCamera());
+  switchButton.addEventListener("click", async () => {
+    facing = facing === "environment" ? "user" : "environment";
+    await openCamera("", facing);
+  });
+  stopButton.addEventListener("click", () => {
+    stopCamera();
+    report("Kamera dimatikan.");
+  });
+  devicesSelect.addEventListener("change", event => {
+    if (event.target.value) openCamera(event.target.value);
+  });
+  navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
+  window.addEventListener("pagehide", stopCamera);
+  refreshDevices().catch(() => {});
+})();
+</script>
+</body>
+</html>
