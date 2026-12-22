@@ -364,7 +364,8 @@ class ARCloudProductionContractTests(unittest.TestCase):
                 (uuid.uuid4().hex, actor, action, booth_id, str(detail)[:1000], unix()),
             )
 
-        with sql() as con:
+        con = sql()
+        try:
             con.executescript("""
                 CREATE TABLE licenses (
                     id TEXT PRIMARY KEY,
@@ -414,6 +415,8 @@ class ARCloudProductionContractTests(unittest.TestCase):
                         "device-hash-fixture", hash_token(key), self.now,
                     ),
                 )
+        finally:
+            con.close()
 
         self.app = FastAPI()
         self.data_dir = self.root / "cloud-data"
@@ -494,10 +497,13 @@ class ARCloudProductionContractTests(unittest.TestCase):
         self.assertEqual(created.status_code, 200, created.text)
         ar_id = created.json()["ar_id"]
 
-        with sqlite3.connect(str(self.db)) as con:
+        con = sqlite3.connect(str(self.db))
+        try:
             rows = con.execute(
                 "SELECT actor,action,booth_id,detail FROM audit ORDER BY created_at"
             ).fetchall()
+        finally:
+            con.close()
         self.assertEqual(
             rows,
             [("booth_live_001", "ar.draft.created", "booth_live_001", ar_id)],
