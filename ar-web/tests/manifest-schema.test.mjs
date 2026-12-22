@@ -35,7 +35,11 @@ test("Cloud AR writes are booth-authenticated and assets are isolated", () => {
   assert.ok(cloud.includes("os.replace"));
   assert.ok(cloud.includes("status='published'"));
   assert.ok(server.includes("attach_ar_cloud"));
-  assert.ok(server.includes("Cross-Origin-Resource-Policy'] = 'cross-origin'"));
+  // The response policy lives in the isolated AR adapter and is invoked by
+  // the Cloud middleware; don't pin this test to an inline assignment in server.py.
+  assert.ok(server.includes("apply_cloud_response_policy("));
+  assert.ok(cloud.includes("def apply_cloud_response_policy("));
+  assert.ok(cloud.includes('"cross-origin" if is_public_ar else "same-origin"'));
 });
 
 test("Cloud AR publishes only complete asset sets and supports WebM ranges", () => {
