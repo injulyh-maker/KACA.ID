@@ -2,6 +2,9 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const app = fs.readFileSync('src/app.js', 'utf8');
+const html = fs.readFileSync('src/index.html', 'utf8');
+assert.match(html, /script-src 'self' https:\/\/cdn\\.jsdelivr\\.net https:\/\/unpkg\\.com 'wasm-unsafe-eval'/, 'CSP must permit the MindAR compiler CDN scripts and WebAssembly');
+assert.match(html, /worker-src 'self' blob:/, 'CSP must permit MindAR compiler Web Workers created from Blob URLs');
 const drive = fs.readFileSync('backend/google_drive.py', 'utf8');
 const server = fs.readFileSync('backend/camera_server.py', 'utf8');
 const printQueue = fs.readFileSync('backend/print_queue.py', 'utf8');
