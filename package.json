@@ -105,7 +105,8 @@
         "from": "runtime/runtime-build-complete.json",
         "to": "runtime-build-complete.json"
       }
-    ]
+    ],
+    "npmRebuild": false
   },
   "dependencies": {
     "mind-ar": "1.2.5"
