@@ -2,6 +2,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const esbuild = require('esbuild');
+const bufferPolyfill = require.resolve('buffer/');
+const utilPolyfill = require.resolve('util/');
 
 async function main() {
   const root = path.resolve(__dirname, '..');
@@ -30,6 +32,7 @@ async function main() {
     globalName: 'KacaMindAR',
     platform: 'browser',
     target: ['es2020'],
+    alias: { buffer: bufferPolyfill, util: utilPolyfill },
     write: false,
     minify: true,
     legalComments: 'none'
