@@ -76,9 +76,13 @@ jobs:
       - name: Install Electron builder on build runner
         shell: pwsh
         run: |
-          # package-lock.json in older snapshots is incomplete; install and
-          # reconcile dependencies on the isolated CI runner for this build.
-          npm install --no-audit --no-fund --legacy-peer-deps
+          # Install JS packages without running unrelated native addon builds.
+          # canvas@2.11.2 has no Node 22 prebuilt binary and its source build
+          # requires GTK/Cairo headers that are not part of the Windows runner.
+          npm install --no-audit --no-fund --legacy-peer-deps --ignore-scripts
+          # Electron's install script is required to download the Electron runtime
+          # used by electron-builder; run it explicitly after the safe install.
+          node node_modules/electron/install.js
       - name: Validate Web QR and customer gallery assets
         shell: pwsh
         run: |
