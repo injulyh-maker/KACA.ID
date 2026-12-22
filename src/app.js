@@ -2875,7 +2875,7 @@ const photoExitButton=$('#flowExit');
    const arPublishButton=$cap('#arPublishButton');
    const arDeclineButton=$cap('#arDeclineButton');
    const enqueueNormalAutoPrint=async()=>{if(!settings.autoPrintEnabled)return;const snapshot={printer_name:settings.printerName||'',secondary_printer_enabled:settings.secondaryPrinterEnabled===true,secondary_printer_name:settings.secondaryPrinterName||'',paper_size:settings.paperSize||'4R',custom_width:Number(settings.customWidth||4),custom_height:Number(settings.customHeight||6),copies:Math.max(1,Math.min(20,Number(settings.printCopies)||1)),dpi:Number(settings.printDpi||300),borderless:!!settings.printBorderless,driver_paper_name:settings.printerDriverPaper||'',auto_print:true};await api(`/api/session/${sid}/print-queue`,{method:'POST',body:JSON.stringify(snapshot)});};
-   if(arDeclineButton){arDeclineButton.onclick=async()=>{if(arAutoPrintDecision!=='pending')return;arAutoPrintDecision='normal';arDeclineButton.disabled=true;const consent=document.getElementById('arPublicConsent');if(consent)consent.disabled=true;const note=document.getElementById('arPublishStatus');if(note)note.textContent='Pelanggan memilih cetak normal. Tidak ada aset AR yang diunggah.';try{await enqueueNormalAutoPrint();}catch(err){if(note)note.textContent+=' Antrean cetak normal gagal dibuat: '+err.message;}};}
+   if(arDeclineButton){arDeclineButton.onclick=async()=>{if(arAutoPrintDecision!=='pending')return;arAutoPrintDecision='normal';arDeclineButton.disabled=true;const consent=$cap('#arPublicConsent');if(consent)consent.disabled=true;const note=$cap('#arPublishStatus');if(note)note.textContent='Pelanggan memilih cetak normal. Tidak ada aset AR yang diunggah.';try{await enqueueNormalAutoPrint();}catch(err){if(note)note.textContent+=' Antrean cetak normal gagal dibuat: '+err.message;}};}
    if(arPublishButton){
      const arStatus=$cap('#arPublishStatus');
      const loadMindArCompiler=()=>new Promise((resolve,reject)=>{
@@ -2897,9 +2897,9 @@ const photoExitButton=$('#flowExit');
        return btoa(binary);
      };
      arPublishButton.onclick=async()=>{
-       const publishPublic=Boolean(document.getElementById('arPublicConsent')?.checked);
+       const publishPublic=Boolean($cap('#arPublicConsent')?.checked);
        if(!publishPublic){arStatus.textContent='Minta persetujuan pelanggan atau pilih Cetak Normal Tanpa AR.';return;}
-       arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;const consentControl=document.getElementById('arPublicConsent');if(consentControl)consentControl.disabled=true;
+       arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;const consentControl=$cap('#arPublicConsent');if(consentControl)consentControl.disabled=true;
        try{const cloud=await window.kaca.cloudStatus();if(!cloud?.licenseActive||!cloud?.boothId){throw new Error('Lisensi KACA Cloud booth belum aktif. Buka menu Lisensi dan aktifkan booth terlebih dahulu.');}}catch(error){arAutoPrintDecision='normal';arStatus.textContent=error?.message||'Status lisensi KACA Cloud tidak dapat diverifikasi.';try{await enqueueNormalAutoPrint();}catch(fallbackError){arStatus.textContent+=' Antrean cetak normal gagal: '+fallbackError.message;}finally{arPublishButton.disabled=true;if(arDeclineButton)arDeclineButton.disabled=true;if(consentControl)consentControl.disabled=true;}return;}
        // Keep the customer result countdown alive while AR compiles/uploads.
        // The previous clearInterval left the result screen permanently frozen.
