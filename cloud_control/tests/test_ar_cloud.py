@@ -10,7 +10,39 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from cloud_control.ar_cloud import AR_PAGE, attach_ar_cloud
+from cloud_control.ar_cloud import (
+    AR_PAGE, apply_cloud_response_policy, attach_ar_cloud,
+)
+
+
+class ARResponsePolicyTests(unittest.TestCase):
+    def test_public_ar_keeps_public_cache_and_cross_origin_policy(self):
+        headers = {"Cache-Control": "public, max-age=3600"}
+        apply_cloud_response_policy(
+            "/api/ar/v1/abc12345/assets/live-photo.webm",
+            "https://injulyh-maker.github.io",
+            headers,
+        )
+        self.assertEqual(headers["Cache-Control"], "public, max-age=3600")
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "cross-origin")
+        self.assertEqual(
+            headers["Access-Control-Allow-Origin"],
+            "https://injulyh-maker.github.io",
+        )
+        self.assertEqual(headers["Access-Control-Allow-Methods"], "GET, HEAD, OPTIONS")
+
+    def test_other_api_remains_no_store_and_same_origin(self):
+        headers = {"Cache-Control": "public, max-age=3600"}
+        apply_cloud_response_policy("/api/health", "", headers)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+
+    def test_non_api_page_keeps_cache_policy_and_same_origin(self):
+        headers = {}
+        apply_cloud_response_policy("/", "", headers)
+        self.assertNotIn("Cache-Control", headers)
+        self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
 
 
 class ARCloudTests(unittest.TestCase):
