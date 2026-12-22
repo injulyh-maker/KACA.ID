@@ -38,22 +38,6 @@ function checkCameraSupport() {
   }
 }
 
-function cameraErrorMessage(error) {
-  const name = error?.name || "";
-  if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
-    return "Izin kamera ditolak. Izinkan Camera untuk situs KACA.ID melalui pengaturan situs browser, lalu muat ulang halaman.";
-  }
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "Kamera tidak ditemukan. Pastikan perangkat memiliki kamera dan tidak sedang dinonaktifkan.";
-  }
-  if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
-    return "Kamera sedang digunakan aplikasi lain atau gagal dibuka. Tutup aplikasi kamera lain, lalu coba lagi.";
-  }
-  if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
-    return "Kamera tidak mendukung pengaturan yang diminta browser. Coba gunakan browser terbaru.";
-  }
-  return error?.message || "Browser gagal mengakses kamera.";
-}
 
 function cloudAssetUrl(kind) {
   if (!SAFE_AR_ID.test(arId)) throw new Error("ID AR pada QR tidak valid.");
