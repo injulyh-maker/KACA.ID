@@ -2882,16 +2882,17 @@ const photoExitButton=$('#flowExit');
      const loadMindArCompiler=()=>new Promise((resolve,reject)=>{
        const ready=()=>typeof window.MINDAR?.IMAGE?.Compiler==='function'?window.MINDAR.IMAGE.Compiler:null;
        const loaded=ready();if(loaded){resolve(loaded);return;}
-       const localUrl='./vendor/mind-ar/dist/mindar-image.prod.js';
+       const localUrl='./vendor/mind-ar/dist/mindar-image.kaca.js';
        let settled=false,timer=null;
        const finish=(error,Compiler)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(error)reject(error);else resolve(Compiler);};
        const existing=document.querySelector('script[data-kaca-mindar-compiler]');
+       if(existing?.dataset.kacaLoadState==='loaded'){const Compiler=ready();if(Compiler)finish(null,Compiler);else finish(new Error('Bundle MindAR lokal termuat tetapi Compiler tidak diekspor.'));return;}
        if(existing)existing.remove();
        const script=document.createElement('script');
        script.src=localUrl;script.async=true;script.dataset.kacaMindarCompiler='1';script.dataset.kacaLoadState='loading';
-       script.onload=()=>{script.dataset.kacaLoadState='loaded';const Compiler=ready();if(Compiler)finish(null,Compiler);else finish(new Error('File MindAR lokal berhasil dibaca tetapi API MINDAR.IMAGE.Compiler tidak tersedia. Periksa kelengkapan folder vendor/mind-ar/dist pada installer.'));};
-       script.onerror=()=>{script.dataset.kacaLoadState='failed';finish(new Error('MindAR lokal tidak ditemukan atau gagal dijalankan: '+localUrl+'. Jalankan ulang installer AR Beta yang menyertakan library MindAR.'));};
-       timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();finish(new Error('Pemuatan MindAR lokal melewati 15 detik. File library mungkin tidak lengkap atau gagal dieksekusi.'));},15000);
+       script.onload=()=>{script.dataset.kacaLoadState='loaded';const Compiler=ready();if(Compiler)finish(null,Compiler);else finish(new Error('Bundle MindAR lokal berhasil dimuat tetapi Compiler tidak tersedia. Instalasi AR Beta tidak lengkap.'));};
+       script.onerror=()=>{script.dataset.kacaLoadState='failed';finish(new Error('Bundle MindAR lokal tidak ditemukan atau gagal dijalankan: '+localUrl+'. Jalankan ulang installer AR Beta.'));};
+       timer=setTimeout(()=>{script.dataset.kacaLoadState='timeout';script.remove();finish(new Error('Pemuatan bundle MindAR lokal melewati 15 detik.'));},15000);
        document.head.appendChild(script);
      });
      const bufferToBase64=(buffer)=>{
