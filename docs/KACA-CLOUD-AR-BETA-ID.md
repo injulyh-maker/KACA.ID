@@ -86,6 +86,22 @@ Build installer beta tidak dianggap siap hanya karena workflow build berhasil. R
 - Windows memakai Live Photo WebM; Android memakai MP4 dari kamera sistem. Manifest v2 menyebut `media_asset`, sehingga WebAR memilih format yang sesuai.
 - Belum dilakukan uji kamera, jaringan, dan pemindaian QR pada tablet/HP fisik. QR AR dibuat sebagai salinan cetak terpisah setelah publikasi; cetak otomatis awal dan file hasil digital tidak diubah.
 
+## Pemeriksaan kompatibilitas source produksi (read-only)
+
+Jangan menebak jenis database atau menyalin modul ke VPS hanya karena source beta memiliki nama helper yang sama. Untuk memeriksa arsip source produksi yang sudah diekstrak secara lokal, jalankan dari folder repository beta:
+
+```bash
+python tools/check_ar_production_compat.py --root "D:/path/KACA-ID-PUBLIC-VPS"
+```
+
+Probe ini hanya membaca `cloud_control/server.py` dan `cloud_control/ar_cloud.py`, menghitung SHA-256 source, serta memeriksa indikator SQLite/PostgreSQL, ekspresi DATA/DB, helper transaksi, autentikasi agent, dan registrasi AR. Probe tidak membuka database, membaca `.env`, menghubungi VPS, mencetak kredensial, atau mengubah file.
+
+- `PRELIMINARY COMPATIBILITY PASS` hanya berarti kontrak source dasar cocok; bukan izin deployment.
+- `REVIEW` berarti fingerprint source berbeda dari arsip yang sebelumnya ditinjau atau route AR sudah terdaftar. Bandingkan source dan hindari duplikasi route.
+- `BLOCKED` berarti backend database/helper belum teridentifikasi atau prasyarat tidak lengkap.
+
+Simpan output probe tanpa mengirim file database, `.env`, private key, token, atau nilai header booth. Jalankan pada arsip source produksi, bukan pada branch beta.
+
 ## Catatan deployment VPS produksi — blocker wajib diselesaikan
 
 Modul `cloud_control/ar_cloud.py` saat ini dipasang pada `cloud_control/server.py`, yaitu implementasi referensi yang memakai SQLite dan `KACA_CLOUD_DATA_DIR`. Ini cukup untuk unit/integration test terisolasi, tetapi **belum boleh diasumsikan cocok dengan API produksi**.
