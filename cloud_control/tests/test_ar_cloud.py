@@ -45,6 +45,74 @@ class ARResponsePolicyTests(unittest.TestCase):
         self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
 
 
+class ARResponseMiddlewareIntegrationTests(unittest.TestCase):
+    def test_fastapi_middleware_applies_policy_to_http_responses(self):
+        app = FastAPI()
+
+        # Same middleware call pattern as server.py, isolated from production DB init.
+        @app.middleware("http")
+        async def response_headers(request, call_next):
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            apply_cloud_response_policy(
+                request.url.path, request.headers.get("origin", ""), response.headers
+            )
+            return response
+
+        @app.get("/api/ar/v1/test/assets/live-photo.webm")
+        def public_ar_asset():
+            from fastapi.responses import Response
+            return Response(
+                content=b"ar-media",
+                media_type="video/webm",
+                headers={"Cache-Control": "public, max-age=3600"},
+            )
+
+        @app.get("/api/health")
+        def private_api():
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                {"ok": True}, headers={"Cache-Control": "public, max-age=3600"}
+            )
+
+        @app.get("/")
+        def public_page():
+            from fastapi.responses import HTMLResponse
+            return HTMLResponse("<main>KACA</main>")
+
+        with TestClient(app) as client:
+            ar = client.get(
+                "/api/ar/v1/test/assets/live-photo.webm",
+                headers={"Origin": "https://injulyh-maker.github.io"},
+            )
+            self.assertEqual(ar.status_code, 200)
+            self.assertEqual(ar.headers["cache-control"], "public, max-age=3600")
+            self.assertEqual(ar.headers["cross-origin-resource-policy"], "cross-origin")
+            self.assertEqual(
+                ar.headers["access-control-allow-origin"],
+                "https://injulyh-maker.github.io",
+            )
+            self.assertEqual(ar.headers["x-content-type-options"], "nosniff")
+
+            private = client.get("/api/health")
+            self.assertEqual(private.status_code, 200)
+            self.assertEqual(private.headers["cache-control"], "no-store")
+            self.assertEqual(private.headers["cross-origin-resource-policy"], "same-origin")
+            self.assertNotIn("access-control-allow-origin", private.headers)
+
+            page = client.get("/")
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.headers["cross-origin-resource-policy"], "same-origin")
+            self.assertNotIn("cache-control", page.headers)
+
+            rejected_origin = client.get(
+                "/api/ar/v1/test/assets/live-photo.webm",
+                headers={"Origin": "https://example.invalid"},
+            )
+            self.assertEqual(rejected_origin.status_code, 200)
+            self.assertNotIn("access-control-allow-origin", rejected_origin.headers)
+
+
 class ARCloudTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="kaca-ar-cloud-")
