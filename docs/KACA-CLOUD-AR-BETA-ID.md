@@ -69,7 +69,7 @@ Satu paket hanya boleh memiliki satu varian video (WebM atau MP4); kuota total p
 ## Gerbang rilis beta
 
 Build installer beta tidak dianggap siap hanya karena workflow build berhasil. Rilis memerlukan:
-1. Unit/integration test Cloud API lulus (10 pengujian otomatis saat ini).
+1. Unit/integration test Cloud API lulus (15 pengujian AR sebelumnya; jumlah harus mengikuti suite aktif).
 2. WebAR syntax, kontrak manifest, dan deploy Pages lulus.
 3. Windows build dan tes regresi yang relevan lulus.
 4. Alur Windows dan Android: hasil sesi → consent → target compile → upload → publish → QR tervalidasi.
@@ -102,14 +102,16 @@ Probe ini hanya membaca `cloud_control/server.py` dan `cloud_control/ar_cloud.py
 
 Simpan output probe tanpa mengirim file database, `.env`, private key, token, atau nilai header booth. Jalankan pada arsip source produksi, bukan pada branch beta.
 
-## Catatan deployment VPS produksi — blocker wajib diselesaikan
+## Hasil pemeriksaan source produksi (read-only)
 
-Modul `cloud_control/ar_cloud.py` saat ini dipasang pada `cloud_control/server.py`, yaitu implementasi referensi yang memakai SQLite dan `KACA_CLOUD_DATA_DIR`. Ini cukup untuk unit/integration test terisolasi, tetapi **belum boleh diasumsikan cocok dengan API produksi**.
+Arsip source yang diperiksa secara lokal memiliki fingerprint `cloud_control/server.py`:
 
-Repository menyediakan `deploy/preflight-cloud-production.sh` yang secara eksplisit menghentikan deployment bila mendeteksi stack PostgreSQL + `cloud-api`, dan melarang penggantian stack tersebut dengan server SQLite referensi. Karena itu:
-- Jangan mengganti container/API produksi dengan `cloud_control/server.py`.
-- Jangan menjalankan migrasi SQLite atau menyalin file database referensi ke VPS.
-- Porting endpoint AR ke backend produksi harus memakai autentikasi booth, koneksi PostgreSQL, transaction helper, dan kebijakan storage yang memang dipakai layanan aktif.
-- Backup dan preflight read-only wajib dilakukan sebelum deployment. Sampai adapter produksi selesai dan diuji, endpoint `https://kacastudio.id/api/ar/v1/...` belum dinyatakan tersedia.
+`2525cbca5a23210c639387760568a018d043228a8706423e8654dd91bdf60776`
 
-Status ini adalah blocker rilis end-to-end, bukan alasan untuk mengubah server produksi secara spekulatif.
+Probe menemukan SQLite, `KACA_CLOUD_DATA_DIR`, tabel/helper yang dibutuhkan (`transaction`, `closing_sql`, `agent_auth`, `unix`, dan `audit`), serta belum menemukan registrasi route AR pada source tersebut. Ini adalah **hasil pemeriksaan source arsip**, bukan bukti bahwa runtime VPS yang sedang aktif identik atau bahwa endpoint AR sudah tersedia secara publik.
+
+Branch beta memiliki pemanggilan `attach_ar_cloud(...)` setelah objek FastAPI dibuat dan helper autentikasi tersedia. Integrasi itu hanya berlaku pada branch beta. Sebelum porting ke layanan produksi, source/runtime aktif, container, konfigurasi reverse proxy, kebijakan storage, ruang disk, dan backup harus diverifikasi secara terpisah.
+
+Middleware respons juga harus mempertahankan pengecualian sempit untuk `/api/ar/v1/`: manifest/aset publik boleh mempertahankan cache publik dan `Cross-Origin-Resource-Policy: cross-origin`; endpoint API lain tetap `Cache-Control: no-store` dan `Cross-Origin-Resource-Policy: same-origin`.
+
+**Tidak ada perubahan pada `main` atau VPS produksi selama fase beta tanpa backup dan persetujuan deployment terpisah.** Jangan mengganti layanan/container produksi, menjalankan migrasi, atau menyalin database berdasarkan hasil probe source saja.
