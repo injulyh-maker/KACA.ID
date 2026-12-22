@@ -267,19 +267,10 @@ async def safe_response_headers(request:Request,call_next):
     response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
     response.headers['X-Frame-Options']='DENY'
     response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
-    if request.url.path.startswith('/api/'):
-        response.headers['Cache-Control']='no-store'
-    # WebAR is hosted on GitHub Pages. Permit only this public AR namespace
-    # to be embedded cross-origin; every other Cloud endpoint stays unchanged.
-    if request.url.path.startswith('/api/ar/v1/'):
-        origin = request.headers.get('origin', '')
-        if origin == 'https://injulyh-maker.github.io':
-            response.headers['Access-Control-Allow-Origin'] = origin
-            response.headers['Vary'] = 'Origin'
-        response.headers['Access-Control-Allow-Methods'] = 'GET, HEAD, OPTIONS'
-        response.headers['Access-Control-Allow-Headers'] = 'Range, Content-Type'
-        response.headers['Access-Control-Expose-Headers'] = 'Accept-Ranges, Content-Length, Content-Range'
-        response.headers['Cross-Origin-Resource-Policy'] = 'cross-origin'
+    from cloud_control.ar_cloud import apply_cloud_response_policy
+    apply_cloud_response_policy(
+        request.url.path, request.headers.get('origin', ''), response.headers
+    )
     return response
 
 
