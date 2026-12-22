@@ -82,6 +82,7 @@ jobs:
       - name: Validate Web QR and customer gallery assets
         shell: pwsh
         run: |
+          node build/copy-mindar.js
           node --check src/app.js
           node --check src/operator_gallery.js
           node tests/operator_gallery_contract_test.js
