@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const app = fs.readFileSync('src/app.js', 'utf8');
 const html = fs.readFileSync('src/index.html', 'utf8');
-assert.ok(html.includes("script-src 'self' https://cdn.jsdelivr.net https://unpkg.com 'wasm-unsafe-eval'"), 'CSP must permit the MindAR compiler CDN scripts and WebAssembly');
+assert.ok(html.includes("script-src 'self' 'wasm-unsafe-eval'"), 'CSP must permit local MindAR scripts and WebAssembly without requiring external CDNs');
 assert.match(html, /worker-src 'self' blob:/, 'CSP must permit MindAR compiler Web Workers created from Blob URLs');
 const drive = fs.readFileSync('backend/google_drive.py', 'utf8');
 const server = fs.readFileSync('backend/camera_server.py', 'utf8');
