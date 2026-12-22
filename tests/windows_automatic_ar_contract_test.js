@@ -60,9 +60,13 @@ assert.match(app, /\.\/vendor\/mind-ar\/dist\/mindar-image\.prod\.js/, 'MindAR c
 assert.doesNotMatch(app.slice(app.indexOf('const loadMindArCompiler='), app.indexOf('const bufferToBase64=')), /https:\/\//, 'MindAR compiler loading must not depend on external CDNs');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 assert.equal(packageJson.dependencies?.['mind-ar'], '1.2.5', 'MindAR compiler must be pinned as a production dependency');
+assert.equal(packageJson.devDependencies?.esbuild, '0.24.2', 'Standalone MindAR IIFE bundler must be pinned');
 const copyScript = fs.readFileSync('build/copy-mindar.js', 'utf8');
-assert.match(copyScript, /mindar-image\.prod\.js/);
-assert.match(copyScript, /cpSync\(source, destination, \{ recursive: true, force: true \}\)/, 'Build must copy the complete MindAR dist folder including worker chunks');
+assert.match(copyScript, /mindar-image\\.prod\\.js/);
+assert.match(copyScript, /esbuild\\.build/);
+assert.match(copyScript, /format: 'iife'/, 'MindAR ES module must be converted to a classic-script bundle for Electron file://');
+assert.match(copyScript, /mindar-image\\.kaca\\.js/);
+assert.match(copyScript, /cpSync\\(source, destination, \\{ recursive: true, force: true \\}\\)/, 'Build must copy the complete MindAR dist folder including worker chunks');
 assert.match(app, /setTimeout\(\(\)=>\{script\.dataset\.kacaLoadState='timeout'/, 'MindAR local script loading must not wait forever');
 assert.match(app, /melewati batas 120 detik/, 'MindAR target compilation must have a hard timeout');
 assert.match(app, /!resultCountdownStarted\|\|arPublishInProgress/, 'result screen countdown must pause during AR generation and publication');
