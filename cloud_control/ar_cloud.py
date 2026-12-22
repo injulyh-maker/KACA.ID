@@ -55,6 +55,31 @@ def _asset_path(root: Path, ar_id: str, name: str) -> Path:
     return path
 
 
+def apply_cloud_response_policy(path: str, origin: str, headers):
+    """Apply the Cloud-wide response policy with a narrow public AR exception.
+
+    Public AR reads must retain their explicit public cache headers and allow
+    the GitHub Pages origin to fetch media. Every other API remains no-store.
+    """
+    is_public_ar = path.startswith("/api/ar/v1/")
+    if path.startswith("/api/") and not is_public_ar:
+        headers["Cache-Control"] = "no-store"
+
+    headers["Cross-Origin-Resource-Policy"] = (
+        "cross-origin" if is_public_ar else "same-origin"
+    )
+
+    if is_public_ar:
+        if origin == AR_ORIGIN:
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Vary"] = "Origin"
+        headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+        headers["Access-Control-Allow-Headers"] = "Range, Content-Type"
+        headers["Access-Control-Expose-Headers"] = (
+            "Accept-Ranges, Content-Length, Content-Range"
+        )
+
+
 def _cors_headers():
     return {
         "Access-Control-Allow-Origin": AR_ORIGIN,
