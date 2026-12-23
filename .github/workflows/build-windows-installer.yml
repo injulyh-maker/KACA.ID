@@ -8,7 +8,7 @@ on:
       - 'src/**'
       - '.github/workflows/build-windows-installer.yml'
   push:
-    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207, development/windows-v0.9.125-build-688]
+    branches: [main, feature/background-print-queue-20261202, fix/rebuild-from-09105-with-drive-20261206, release/windows-v09107-from-v09106-20261207, development/windows-v0.9.125-build-688, feature/camera-resume-recovery-build777]
     paths:
       - 'backend/**'
       - 'src/**'
@@ -156,6 +156,7 @@ jobs:
           node tests/text_rn_frame_title_regression_test.js
           node tests/local_print_fonts_test.js
           node tests/camera_persistent_reconnect_test.js
+          node tests/camera_resume_recovery_build777_test.js
           node tests/modern_default_theme_test.js
           node tests/frame_camera_watchdog_dashboard_exit_test.js
           node tests/backend_hang_modal_motion_test.js
