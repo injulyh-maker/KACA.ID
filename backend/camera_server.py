@@ -3825,7 +3825,7 @@ def open_secondary_camera(index):
             existing_index = secondary_selected_index
             existing_frame = latest_secondary_frame
             existing_frame_fresh = secondary_last_frame_time is not None and time.time()-secondary_last_frame_time < 5
-        if existing_cap is not None and existing_cap.isOpened() and str(existing_index) == str(index) and existing_frame is not None and existing_frame_fresh:
+        if existing_cap is not None and existing_frame_fresh and str(existing_index) == str(index) and existing_frame is not None and existing_cap.isOpened():
             return {'ok': True, 'index': int(index), 'backend': 'OpenCV (reuse)', 'width': int(existing_frame.shape[1]), 'height': int(existing_frame.shape[0]), 'reused': True}
         primary_selected = state.get('selected')
         # A Canon EDSDK identifier is not an OpenCV index; it may coexist with a webcam angle.
