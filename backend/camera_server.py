@@ -38,6 +38,7 @@ latest_frame = None
 secondary_cap = None
 secondary_selected_index = None
 latest_secondary_frame = None
+secondary_last_frame_time = None
 secondary_thread = None
 stop_secondary_reader = threading.Event()
 secondary_lock = threading.RLock()
@@ -3701,7 +3702,7 @@ def open_camera(index):
 
 
 def secondary_reader():
-    global latest_secondary_frame, shot_video_frame_count, secondary_frame_id
+    global latest_secondary_frame, shot_video_frame_count, secondary_frame_id, secondary_last_frame_time
     while not stop_secondary_reader.is_set():
         with secondary_lock: current=secondary_cap
         if current is None: time.sleep(.05); continue
@@ -3709,7 +3710,7 @@ def secondary_reader():
         except Exception: ok,frame=False,None
         if not ok or frame is None or not getattr(frame,'size',0):
             time.sleep(.02); continue
-        with secondary_lock: latest_secondary_frame=frame.copy(); secondary_frame_id += 1
+        with secondary_lock: latest_secondary_frame=frame.copy(); secondary_frame_id += 1; secondary_last_frame_time=time.time()
         write_booth_video_frame(frame, 1)
         now_mono=time.monotonic()
         with video_lock:
@@ -3724,7 +3725,7 @@ def secondary_reader():
 
 def close_secondary_canon_camera():
     """Stop an EDSDK worker used as MultiCam angle 2."""
-    global canon_secondary_controller, latest_secondary_frame, secondary_selected_index
+    global canon_secondary_controller, latest_secondary_frame, secondary_selected_index, secondary_last_frame_time
     with canon_secondary_lock:
         controller = canon_secondary_controller
         if controller is not None:
@@ -3742,12 +3743,13 @@ def close_secondary_canon_camera():
             if controller is not None:
                 latest_secondary_frame = None
                 secondary_selected_index = None
+                secondary_last_frame_time = None
         return True
 
 
 def open_secondary_canon_camera(camera_id='canon_edsdk_0'):
     """Open Canon EDSDK as MultiCam angle 2 without replacing the primary webcam."""
-    global canon_secondary_controller, latest_secondary_frame, secondary_selected_index
+    global canon_secondary_controller, latest_secondary_frame, secondary_selected_index, secondary_last_frame_time
     match = re.fullmatch(r'canon_edsdk_(\d+)', str(camera_id))
     if not match:
         return {'ok': False, 'error': 'ID Canon untuk kamera kedua tidak valid.'}
@@ -3759,7 +3761,7 @@ def open_secondary_canon_camera(camera_id='canon_edsdk_0'):
         existing = canon_secondary_controller
         if existing is not None and str(secondary_selected_index) == str(camera_id):
             with secondary_lock:
-                frame_ready = latest_secondary_frame is not None
+                frame_ready = latest_secondary_frame is not None and secondary_last_frame_time is not None and time.time()-secondary_last_frame_time < 5
                 frame_size = (int(latest_secondary_frame.shape[1]), int(latest_secondary_frame.shape[0])) if frame_ready else (0, 0)
             if frame_ready:
                 return {'ok': True, 'id': str(camera_id), 'angle': 2, 'backend': 'Canon EDSDK Live View', 'width': frame_size[0], 'height': frame_size[1], 'reused': True}
@@ -3768,7 +3770,7 @@ def open_secondary_canon_camera(camera_id='canon_edsdk_0'):
     try:
         from canon_edsdk_live import CanonLiveView
         def receive_secondary_jpeg(payload):
-            global latest_secondary_frame, secondary_frame_id
+            global latest_secondary_frame, secondary_frame_id, secondary_last_frame_time
             import numpy as np
             encoded = np.frombuffer(payload, dtype=np.uint8)
             frame = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
@@ -3777,6 +3779,7 @@ def open_secondary_canon_camera(camera_id='canon_edsdk_0'):
             with secondary_lock:
                 latest_secondary_frame = frame.copy()
                 secondary_frame_id += 1
+                secondary_last_frame_time = time.time()
                 globals()['secondary_selected_index'] = str(camera_id)
             write_booth_video_frame(frame, 1)
             with video_lock:
@@ -3808,11 +3811,12 @@ def open_secondary_canon_camera(camera_id='canon_edsdk_0'):
         with secondary_lock:
             latest_secondary_frame = None
             secondary_selected_index = None
+            secondary_last_frame_time = None
         return {'ok': False, 'error': str(exc), 'cleanup_pending': bool(controller is not None and not stopped)}
 
 
 def open_secondary_camera(index):
-    global secondary_cap, latest_secondary_frame, secondary_thread, secondary_selected_index
+    global secondary_cap, latest_secondary_frame, secondary_thread, secondary_selected_index, secondary_last_frame_time
     try:
         # Reuse the same OpenCV secondary device instead of releasing and reopening it.
         # DirectShow device reopen can stall for several seconds on Windows.
@@ -3820,7 +3824,8 @@ def open_secondary_camera(index):
             existing_cap = secondary_cap
             existing_index = secondary_selected_index
             existing_frame = latest_secondary_frame
-        if existing_cap is not None and existing_cap.isOpened() and str(existing_index) == str(index) and existing_frame is not None:
+            existing_frame_fresh = secondary_last_frame_time is not None and time.time()-secondary_last_frame_time < 5
+        if existing_cap is not None and existing_cap.isOpened() and str(existing_index) == str(index) and existing_frame is not None and existing_frame_fresh:
             return {'ok': True, 'index': int(index), 'backend': 'OpenCV (reuse)', 'width': int(existing_frame.shape[1]), 'height': int(existing_frame.shape[0]), 'reused': True}
         primary_selected = state.get('selected')
         # A Canon EDSDK identifier is not an OpenCV index; it may coexist with a webcam angle.
@@ -3829,7 +3834,8 @@ def open_secondary_camera(index):
         int(index)
     except (TypeError, ValueError):
         return {'ok':False,'error':'Indeks kamera kedua tidak valid.'}
-    close_secondary_camera()
+    if not close_secondary_camera():
+        return {'ok':False,'error':'Kamera kedua sebelumnya masih sibuk; menunggu reader lama berhenti sebelum membuka ulang.'}
     last=None
     for backend_name,backend_id in camera_backends():
         candidate=None
@@ -3851,14 +3857,18 @@ def open_secondary_camera(index):
 
 
 def close_secondary_camera():
-    global secondary_cap,latest_secondary_frame,secondary_selected_index,preview_jpeg_secondary,preview_jpeg_secondary_id,preview_encoded_secondary_source_id
+    global secondary_cap,latest_secondary_frame,secondary_selected_index,preview_jpeg_secondary,preview_jpeg_secondary_id,preview_encoded_secondary_source_id,secondary_last_frame_time
     if not close_secondary_canon_camera():
         return False
     stop_secondary_reader.set()
     th=secondary_thread
-    if th and th.is_alive() and th is not threading.current_thread(): th.join(timeout=1.0)
+    if th and th.is_alive() and th is not threading.current_thread():
+        th.join(timeout=1.0)
+        if th.is_alive():
+            print('[CAMERA_SECONDARY_CLOSE_DEFERRED] Native reader still busy; preserving handle.',flush=True)
+            return False
     with secondary_lock:
-        old=secondary_cap; secondary_cap=None; latest_secondary_frame=None; secondary_selected_index=None
+        old=secondary_cap; secondary_cap=None; latest_secondary_frame=None; secondary_selected_index=None; secondary_last_frame_time=None
     if old is not None:
         try: old.release()
         except Exception: pass
@@ -4319,6 +4329,8 @@ class Handler(BaseHTTPRequestHandler):
                 # a native driver stall can block the entire HTTP worker.
                 result['secondary_camera_open'] = secondary_cap is not None or canon_secondary_controller is not None
                 result['secondary_selected'] = secondary_selected_index
+                result['secondary_reader_alive'] = bool((secondary_thread and secondary_thread.is_alive()) or canon_secondary_controller is not None)
+                result['secondary_last_frame_age_ms'] = round((time.time()-secondary_last_frame_time)*1000) if secondary_last_frame_time else None
                 result['active_camera_angle'] = active_camera_angle
                 last_time = state.get('last_frame_time')
                 result['last_frame_age_ms'] = round((time.time() - last_time) * 1000) if last_time else None
