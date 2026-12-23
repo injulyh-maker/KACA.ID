@@ -281,7 +281,7 @@ async function initDashboardPreview(){
    }finally{restoring=false;}
  };
  const timer=setInterval(()=>{void update();},7000);
- const resumeCheck=()=>{void update();};
+ const resumeCheck=()=>{streamAttached=false;void update();};
  window.kacaDashboardResumeCheck=resumeCheck;
  window.kacaCameraWatchStop=()=>{
    stopped=true;clearInterval(timer);
