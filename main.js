@@ -137,6 +137,22 @@ function startSelfHealWatchdog(){
   selfHealTimer.unref?.();
 }
 
+// Notify the renderer after Windows wakes or unlocks. The renderer owns the
+// saved camera IDs and performs a session-safe reopen; no backend restart here.
+let lastCameraResumeNotification=0;
+function notifyCameraSystemResume(reason){
+  if(appClosing||!mainWindow||mainWindow.isDestroyed())return;
+  const now=Date.now();
+  if(now-lastCameraResumeNotification<2500)return;
+  lastCameraResumeNotification=now;
+  writeAppLog('info',`[CAMERA_SYSTEM_RESUME] reason=${reason}`);
+  try{mainWindow.webContents.send('camera:system-resume',{reason,at:now});}catch(err){
+    writeAppLog('warn','[CAMERA_SYSTEM_RESUME] Renderer notification failed: '+(err?.message||err));
+  }
+}
+powerMonitor.on('resume',()=>notifyCameraSystemResume('windows-resume'));
+powerMonitor.on('unlock-screen',()=>notifyCameraSystemResume('screen-unlock'));
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 else app.on('second-instance', () => { if (mainWindow && !mainWindow.isDestroyed()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
