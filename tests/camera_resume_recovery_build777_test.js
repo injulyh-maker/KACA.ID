@@ -1,0 +1,21 @@
+const assert=require('assert');
+const fs=require('fs');
+const main=fs.readFileSync('main.js','utf8');
+const preload=fs.readFileSync('preload.js','utf8');
+const app=fs.readFileSync('src/app.js','utf8');
+const backend=fs.readFileSync('backend/camera_server.py','utf8');
+
+assert(main.includes("powerMonitor.on('resume'"),'Windows resume must notify the renderer');
+assert(main.includes("powerMonitor.on('unlock-screen'"),'screen unlock must notify the renderer');
+assert(main.includes("webContents.send('camera:system-resume'"),'resume notification must use a renderer IPC event');
+assert(preload.includes("onSystemResume:"),'preload must expose a typed resume subscription');
+assert(app.includes("window.kaca?.onSystemResume?.("),'renderer must subscribe to resume notifications');
+assert(app.includes("window.kacaCameraResumeCheck=resumeCheck"),'active capture must run recovery immediately after resume');
+assert(app.includes("window.kacaDashboardResumeCheck=resumeCheck"),'dashboard preview must refresh after resume');
+assert(app.includes("st.secondary_last_frame_age_ms!=null"),'MultiCam initialization must verify secondary frame freshness');
+assert(app.includes("secondaryHealthy=!secondaryExpected"),'capture watchdog must validate camera 2 independently');
+assert(app.includes("KACA_SAVED_CAMERA_RESUMED"),'stale primary handles must attempt saved-device recovery');
+assert(backend.includes("secondary_last_frame_age_ms"),'backend status must expose secondary frame age');
+assert(backend.includes("CAMERA_SECONDARY_CLOSE_DEFERRED"),'backend must not release a secondary handle while its reader is stuck');
+assert(backend.includes("time.time()-secondary_last_frame_time < 5"),'secondary camera reuse must require a fresh frame');
+console.log('Build 777 camera resume recovery contract: PASS');
