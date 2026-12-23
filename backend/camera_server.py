@@ -3845,7 +3845,7 @@ def open_secondary_camera(index):
                 candidate.set(cv2.CAP_PROP_BUFFERSIZE,1); candidate.set(cv2.CAP_PROP_FRAME_WIDTH,1280); candidate.set(cv2.CAP_PROP_FRAME_HEIGHT,720)
                 ok,frame=candidate.read()
                 if ok and frame is not None and frame.size:
-                    with secondary_lock: secondary_cap=candidate; latest_secondary_frame=frame.copy(); secondary_selected_index=int(index)
+                    with secondary_lock: secondary_cap=candidate; latest_secondary_frame=frame.copy(); secondary_selected_index=int(index); secondary_last_frame_time=time.time()
                     stop_secondary_reader.clear(); secondary_thread=threading.Thread(target=secondary_reader,daemon=True,name='KACA-Secondary-Camera'); secondary_thread.start()
                     return {'ok':True,'index':int(index),'backend':backend_name,'width':int(frame.shape[1]),'height':int(frame.shape[0])}
                 last=f'{backend_name}: tidak ada frame'
