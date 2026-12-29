@@ -1831,11 +1831,12 @@ const photoExitButton=$('#flowExit');
  // Per-logical-photo-slot transforms. Duplicate visual cells share the photo
  // and its transform; untouched slots keep the established 100% crop.
  const slotTransforms={};
- const transformForSlot=index=>slotTransforms[index]||{zoom:1,offsetX:0,offsetY:0};
+ const transformForSlot=index=>slotTransforms[index]||{zoom:1,offsetX:0,offsetY:0,rotation:0};
  const clampSlotTransform=value=>({
   zoom:Math.max(1,Math.min(3,Number(value?.zoom)||1)),
   offsetX:Math.max(-1,Math.min(1,Number(value?.offsetX)||0)),
-  offsetY:Math.max(-1,Math.min(1,Number(value?.offsetY)||0))
+  offsetY:Math.max(-1,Math.min(1,Number(value?.offsetY)||0)),
+  rotation:Math.max(-180,Math.min(180,Number(value?.rotation)||0))
  });
  const storeSlotTransform=(index,next)=>{
   slotTransforms[index]=clampSlotTransform({...transformForSlot(index),...next});
@@ -1849,6 +1850,10 @@ const photoExitButton=$('#flowExit');
   const value=slotZoomControls.querySelector('[data-slot-zoom-value]');
   if(title)title.textContent='Perbesar Foto · Slot '+(activeSlotIndex+1);
   if(value)value.textContent=Math.round(item.zoom*100)+'%';
+  const rotation=slotZoomControls.querySelector('[data-zoom-rotation]');
+  const rotationValue=slotZoomControls.querySelector('[data-zoom-rotation-value]');
+  if(rotation)rotation.value=String(Math.round(item.rotation));
+  if(rotationValue)rotationValue.textContent=Math.round(item.rotation)+'°';
  };
  const renderSlotZoom=()=>{
   if(settings.kacaUiTheme!=='modern'||!selectionMode)return;
@@ -1857,13 +1862,15 @@ const photoExitButton=$('#flowExit');
    slotZoomControls=document.createElement('div');
    slotZoomControls.className='kaca-slot-zoom-popup';
    slotZoomControls.hidden=true;
-   slotZoomControls.innerHTML='<div class="kaca-zoom-head"><strong data-slot-zoom-title>Perbesar Foto</strong><button type="button" data-zoom-close aria-label="Tutup zoom">×</button></div><div class="kaca-zoom-actions"><button type="button" data-zoom-out>−</button><span data-slot-zoom-value>100%</span><button type="button" data-zoom-in>+</button><button type="button" data-zoom-reset>Normal</button></div><small>Gunakan + / − atau roda mouse di foto. Geser foto untuk mengatur posisi.</small>';
+   slotZoomControls.innerHTML='<div class="kaca-zoom-head"><strong data-slot-zoom-title>Atur Foto Slot</strong><button type="button" data-zoom-close aria-label="Tutup zoom">×</button></div><div class="kaca-zoom-actions"><button type="button" data-zoom-out>−</button><span data-slot-zoom-value>100%</span><button type="button" data-zoom-in>+</button><button type="button" data-zoom-reset>Normal</button></div><div class="kaca-zoom-rotation"><label for="kacaSlotRotation">Rotasi <strong data-zoom-rotation-value>0°</strong></label><input id="kacaSlotRotation" data-zoom-rotation type="range" min="-180" max="180" step="1" value="0"><div class="kaca-rotation-scale"><span>−180°</span><span>0°</span><span>+180°</span></div></div><small>Gunakan pinch dua jari untuk zoom, putar dua jari untuk rotasi, atau atur slider. Geser satu jari untuk mengubah posisi.</small>';
    host.appendChild(slotZoomControls);
    slotZoomControls.querySelector('[data-zoom-close]').onclick=()=>slotZoomControls.hidden=true;
    const changeZoom=delta=>{const t=transformForSlot(activeSlotIndex);storeSlotTransform(activeSlotIndex,{zoom:t.zoom+delta});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
    slotZoomControls.querySelector('[data-zoom-in]').onclick=()=>changeZoom(.1);
    slotZoomControls.querySelector('[data-zoom-out]').onclick=()=>changeZoom(-.1);
-   slotZoomControls.querySelector('[data-zoom-reset]').onclick=()=>{storeSlotTransform(activeSlotIndex,{zoom:1,offsetX:0,offsetY:0});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
+   slotZoomControls.querySelector('[data-zoom-reset]').onclick=()=>{storeSlotTransform(activeSlotIndex,{zoom:1,offsetX:0,offsetY:0,rotation:0});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
+   const rotationSlider=slotZoomControls.querySelector('[data-zoom-rotation]');
+   rotationSlider.oninput=()=>{storeSlotTransform(activeSlotIndex,{rotation:Number(rotationSlider.value)});updateSlotZoomControls();void drawFilterReview();scheduleBackgroundRender();};
   }
   updateSlotZoomControls();
  };
@@ -2107,6 +2114,7 @@ const photoExitButton=$('#flowExit');
   const touchSlotGestures=new Map();
   const gestureDistance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
   const gestureMidpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const gestureAngle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
   const beginSlotGesture=(slot,event,cell)=>{
     if(event.pointerType!=='touch'&&event.button!==0)return;
     if(event.cancelable)event.preventDefault();
@@ -2122,7 +2130,7 @@ const photoExitButton=$('#flowExit');
       g.start={mode:'pan',x:pointers[0].x,y:pointers[0].y,offsetX:tr.offsetX,offsetY:tr.offsetY};
     }else if(pointers.length===2){
       g.start={mode:'pinch',distance:Math.max(1,gestureDistance(pointers[0],pointers[1])),
-        center:gestureMidpoint(pointers[0],pointers[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
+        angle:gestureAngle(pointers[0],pointers[1]),rotation:tr.rotation,center:gestureMidpoint(pointers[0],pointers[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
       showSlotZoom();
     }
   };
@@ -2136,7 +2144,10 @@ const photoExitButton=$('#flowExit');
       let delta={};
       if(p.length>=2&&start.mode==='pinch'){
         const mid=gestureMidpoint(p[0],p[1]);
+        let angleDelta=gestureAngle(p[0],p[1])-start.angle;
+        if(angleDelta>180)angleDelta-=360;if(angleDelta< -180)angleDelta+=360;
         delta={zoom:start.zoom*gestureDistance(p[0],p[1])/start.distance,
+          rotation:start.rotation+angleDelta,
           offsetX:start.offsetX+(mid.x-start.center.x)/g.width,
           offsetY:start.offsetY+(mid.y-start.center.y)/g.height};
       }else if(p.length===1&&start.mode==='pan'){
@@ -2164,7 +2175,7 @@ const photoExitButton=$('#flowExit');
       }else{
         const p=[...g.pointers.values()],tr=transformForSlot(slot);
         g.start={mode:'pinch',distance:Math.max(1,gestureDistance(p[0],p[1])),
-          center:gestureMidpoint(p[0],p[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
+          angle:gestureAngle(p[0],p[1]),rotation:tr.rotation,center:gestureMidpoint(p[0],p[1]),zoom:tr.zoom,offsetX:tr.offsetX,offsetY:tr.offsetY};
       }
       return;
     }
@@ -2440,7 +2451,9 @@ const photoExitButton=$('#flowExit');
    ctx.filter=(['pencil','cartoon','wedding-cold-wind'].includes(selectedFilter))?'none':activeFilter().css;
    const transform=transformForSlot(v.photoIndex);
    const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight)*transform.zoom,dw=im.naturalWidth*scale,dh=im.naturalHeight*scale;
-   ctx.drawImage(im,x+(w-dw)/2+transform.offsetX*w,y+(h-dh)/2+transform.offsetY*h,dw,dh);ctx.restore();
+   ctx.translate(x+w/2+transform.offsetX*w,y+h/2+transform.offsetY*h);
+   ctx.rotate((Number(transform.rotation)||0)*Math.PI/180);
+   ctx.drawImage(im,-dw/2,-dh/2,dw,dh);ctx.restore();
   }
   // The frame is locked and the hot areas behind it are transparent.
   // Draw only a small inset selection affordance inside the active PHOTO,
