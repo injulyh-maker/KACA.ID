@@ -4,6 +4,10 @@ const main=fs.readFileSync('main.js','utf8');
 const preload=fs.readFileSync('preload.js','utf8');
 const app=fs.readFileSync('src/app.js','utf8');
 const backend=fs.readFileSync('backend/camera_server.py','utf8');
+const guide=fs.readFileSync('src/interactive-guide.js','utf8');
+const guideCss=fs.readFileSync('src/interactive-guide.css','utf8');
+const style=fs.readFileSync('src/style.css','utf8');
+const neoStyle=fs.readFileSync('src/neo-blue.css','utf8');
 
 assert(main.includes("powerMonitor.on('resume'"),'Windows resume must notify the renderer');
 assert(main.includes("powerMonitor.on('unlock-screen'"),'screen unlock must notify the renderer');
@@ -18,4 +22,19 @@ assert(app.includes("KACA_SAVED_CAMERA_RESUMED"),'stale primary handles must att
 assert(backend.includes("secondary_last_frame_age_ms"),'backend status must expose secondary frame age');
 assert(backend.includes("CAMERA_SECONDARY_CLOSE_DEFERRED"),'backend must not release a secondary handle while its reader is stuck');
 assert(backend.includes("time.time()-secondary_last_frame_time < 5"),'secondary camera reuse must require a fresh frame');
+
+assert(app.includes("rotation:Math.max(-180,Math.min(180,Number(value?.rotation)||0))"),'slot transform must clamp rotation to a safe range');
+assert(app.includes("data-zoom-rotation"),'slot editor must expose a rotation slider');
+assert(app.includes("gestureAngle(p[0],p[1])"),'two-finger gesture must measure rotation angle');
+assert(app.includes("rotation:start.rotation+angleDelta"),'two-finger gesture must rotate photo while pinching');
+assert(app.includes("ctx.rotate((Number(transform.rotation)||0)*Math.PI/180)"),'filter preview must render slot rotation');
+assert(app.includes("slot_transforms:Object.fromEntries"),'slot rotation must be included in the final render payload');
+assert(backend.includes("float(transform.get('rotation',0.))"),'backend must read per-slot rotation');
+assert(backend.includes("cv2.getRotationMatrix2D"),'backend must apply rotation to final output before print');
+assert(guide.includes("kaca-guide-illustration"),'interactive guide must include gesture illustration area');
+assert(guide.includes("point-slot-to-list"),'slot click guide must point from selected slot to photo list');
+assert(guide.includes("🤏")&&guide.includes("👆"),'guide must display pinch and pointing hand illustrations');
+assert(guideCss.includes("@keyframes kacaGuidePinchLeft")&&guideCss.includes("@keyframes kacaGuidePointTravel"),'hand illustrations must be animated');
+assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
+assert(neoStyle.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the modern theme');
 console.log('Build 777 camera resume recovery contract: PASS');
