@@ -1856,7 +1856,7 @@ const photoExitButton=$('#flowExit');
   if(rotationValue)rotationValue.textContent=Math.round(item.rotation)+'°';
  };
  const renderSlotZoom=()=>{
-  if(settings.kacaUiTheme!=='modern'||!selectionMode)return;
+  if(!selectionMode)return;
   const host=$('#flowFilterPanel .filter-preview-column');if(!host)return;
   if(!slotZoomControls){
    slotZoomControls=document.createElement('div');
@@ -2316,8 +2316,8 @@ const photoExitButton=$('#flowExit');
          // Multiple decorative frame cells can point to one photo_index.
          // Select the underlying logical photo slot, not its visual cell index.
          activeSlotIndex=Math.max(0,Math.min(target()-1,Number.isInteger(previewSlotRects[index].photoIndex)?previewSlotRects[index].photoIndex:index));
-         drawFilterReview();
-         const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(activeSlotIndex+1)+' dipilih. Sekarang sentuh foto untuk mengisi atau menggantinya.';
+         showSlotZoom();drawFilterReview();
+         const note=$('#flowFilterNote');if(note)note.textContent='Slot '+(activeSlotIndex+1)+' dipilih. Atur zoom/rotasi atau sentuh foto untuk mengisi dan menggantinya.';
        }
      }
    });
