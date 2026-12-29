@@ -2030,3 +2030,9 @@ body.kaca-neo-blue #kacaFontImportStatus{display:block;margin-top:6px;line-heigh
 
 
 
+
+
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation{margin-top:11px;padding-top:9px;border-top:1px solid #dce7f7}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation label{display:flex;justify-content:space-between;align-items:center;color:#24436f;font-size:11px;font-weight:700}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation input{display:block;width:100%;margin:9px 0 2px;accent-color:#2463b5;touch-action:pan-y}
+body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-rotation-scale{display:flex;justify-content:space-between;color:#7285a3;font-size:9px}
