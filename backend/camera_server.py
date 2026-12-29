@@ -1941,6 +1941,17 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         except (TypeError,ValueError,OverflowError): shift_x=0.
         try: shift_y=max(-1.,min(1.,float(transform.get('offsetY',0.))))
         except (TypeError,ValueError,OverflowError): shift_y=0.
+        try: rotation=max(-180.,min(180.,float(transform.get('rotation',0.))))
+        except (TypeError,ValueError,OverflowError): rotation=0.
+        if abs(rotation)>0.001:
+            ih,iw=image.shape[:2]
+            matrix=cv2.getRotationMatrix2D((iw/2.,ih/2.),rotation,1.0)
+            radians=math.radians(rotation)
+            bound_w=max(1,int(abs(ih*math.sin(radians))+abs(iw*math.cos(radians))))
+            bound_h=max(1,int(abs(ih*math.cos(radians))+abs(iw*math.sin(radians))))
+            matrix[0,2]+=(bound_w/2.)-(iw/2.)
+            matrix[1,2]+=(bound_h/2.)-(ih/2.)
+            image=cv2.warpAffine(image,matrix,(bound_w,bound_h),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
         scale=max(cw/image.shape[1],ch/image.shape[0])*zoom
         rw,rh=max(cw,int(image.shape[1]*scale)),max(ch,int(image.shape[0]*scale))
         resized=cv2.resize(image,(rw,rh),interpolation=cv2.INTER_AREA)
