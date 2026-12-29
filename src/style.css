@@ -2423,3 +2423,20 @@ body.photo-session-mode #content.photo-session-content[data-flow-step="5"] #fini
     grid-template-columns: minmax(0, 1.15fr) minmax(250px, .9fr) !important;
   }
 }
+
+
+/* Slot photo zoom + rotation editor, shared by Default and Modern themes. */
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .filter-preview-column{position:relative}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup{position:relative;z-index:80;width:min(100%,420px);margin:12px auto 0;padding:12px 14px;border:1px solid #52617a;border-radius:12px;background:rgba(20,27,39,.96);color:#f4f7fb;box-shadow:0 12px 35px #0005}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup[hidden]{display:none!important}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head,
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head{margin-bottom:9px}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions button,
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-head button{min-height:35px;padding:5px 12px;border:1px solid #526b91;border-radius:8px;background:#263b5a;color:#fff;cursor:pointer;font-weight:750;font-size:16px}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-actions span{min-width:48px;text-align:center;font-weight:700}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation{margin-top:11px;padding-top:9px;border-top:1px solid #52617a}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation label{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation input{display:block;width:100%;margin:9px 0 2px;accent-color:#4b9bff;touch-action:pan-y}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-rotation-scale{display:flex;justify-content:space-between;color:#a9b6c9;font-size:9px}
+body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-slot-zoom-popup small{display:block;margin-top:7px;color:#a9b6c9;font-size:10px;line-height:1.4}
