@@ -35,3 +35,8 @@
 @keyframes kacaGuidePinchIn{0%,100%{transform:translateX(8px) scale(1)}50%{transform:translateX(25px) scale(.86)}}
 @keyframes kacaGuidePinchOut{0%,100%{transform:translateX(-8px) rotate(180deg) scale(1)}50%{transform:translateX(-25px) rotate(180deg) scale(.86)}}
 @media(prefers-reduced-motion:reduce){.kaca-guide-stage-gesture *{animation:none!important}}
+
+/* Slot guidance: point to the frame slot, then demonstrate two-finger zoom. */
+.kaca-guide-stage-gesture[data-gesture="tap-slot"] .kaca-guide-stage-hand-tap{position:absolute;left:50%;top:18%;font-size:clamp(30px,4vw,52px);filter:drop-shadow(0 5px 5px #0008);animation:kacaGuideTapSlot 1.25s ease-in-out infinite;}
+.kaca-guide-stage-gesture[data-gesture="tap-slot"] .kaca-guide-stage-caption{position:absolute;left:50%;top:68%;transform:translateX(-50%);white-space:nowrap;}
+@keyframes kacaGuideTapSlot{0%,100%{transform:translate(-50%,-12px) scale(1.08)}45%,60%{transform:translate(-50%,18px) scale(.82)}}
