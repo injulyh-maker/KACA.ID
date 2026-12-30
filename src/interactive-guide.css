@@ -54,7 +54,7 @@
 
 
 /* Angled zoom cue: the complete two-finger + arrow graphic leans 30 degrees. Arrows extend from the center outward. */
-.kaca-guide-zoom-graphic{display:flex;flex-direction:column;align-items:center;gap:7px;transform:rotate(30deg);transform-origin:center center}
+.kaca-guide-zoom-graphic{display:flex;flex-direction:column;align-items:center;gap:7px;transform:rotate(-30deg);transform-origin:center center}
 .kaca-guide-zoom-arrows path{transform-box:fill-box;transform-origin:center;animation:kacaGuideArrowExtend 1.5s cubic-bezier(.22,.7,.25,1) 4!important}
 @keyframes kacaGuideArrowExtend{0%,100%{transform:scaleX(.16);stroke-dashoffset:180;opacity:.45}58%,82%{transform:scaleX(1);stroke-dashoffset:0;opacity:1}}
 @media(prefers-reduced-motion:reduce){.kaca-guide-zoom-arrows path{animation:none!important;transform:scaleX(1)}}
