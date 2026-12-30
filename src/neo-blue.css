@@ -2037,10 +2037,3 @@ body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-s
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-zoom-rotation input{display:block;width:100%;margin:9px 0 2px;accent-color:#2463b5;touch-action:pan-y}
 body.kaca-neo-blue.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flowFilterPanel .kaca-rotation-scale{display:flex;justify-content:space-between;color:#7285a3;font-size:9px}
 
-/* Session background customizer also applies in the Modern theme. */
-body.kaca-neo-blue .photo-session-content{background-color:var(--kaca-session-white-bg,#f7f9fc);background-image:var(--kaca-session-white-image,none);background-size:cover;background-position:center;background-repeat:no-repeat}
-body.kaca-neo-blue .photo-flow-head,body.kaca-neo-blue .filter-review-panel,body.kaca-neo-blue .result-card{background-color:var(--kaca-session-blue-bg,#173f78);background-image:var(--kaca-session-blue-image,none);background-size:cover;background-position:center;background-repeat:no-repeat}
-
-/* Explicit session background controls override Modern theme gradients/cards. */
-body.kaca-neo-blue.photo-session-mode #content.photo-session-content{background-color:var(--kaca-session-white-bg,#f7f9fc)!important;background-image:var(--kaca-session-white-image,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;}
-body.kaca-neo-blue.photo-session-mode #content.photo-session-content :is(.photo-flow-head,.filter-review-panel,.result-card,.result-card-final,.flow-frame-panel){background-color:var(--kaca-session-blue-bg,#173f78)!important;background-image:var(--kaca-session-blue-image,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;}
