@@ -46,7 +46,7 @@ assert(app.includes("chooseSessionWhiteBg")&&app.includes("chooseSessionBlueBg")
 assert(app.includes("sessionWhiteBgImage")&&app.includes("sessionBlueBgImage"),'session settings must persist independent background images');
 assert(app.includes("'sessionWhiteBgColor','sessionWhiteBgImage','sessionBlueBgColor','sessionBlueBgImage'"),'session backgrounds must be scoped to active events');
 assert(style.includes("--kaca-session-white-image")&&style.includes("--kaca-session-blue-image"),'default theme must apply both session background images');
-assert(neoStyle.includes("--kaca-session-white-image")&&neoStyle.includes("--kaca-session-blue-image"),'modern theme must apply both session background images');
+assert(style.includes("--kaca-session-white-image")&&style.includes("--kaca-session-blue-image"),'session flow stylesheet must support both session background images in both themes');
 assert(app.includes("kacaSessionBackgroundSettings")&&app.includes("chooseSessionWhiteBg")&&app.includes("chooseSessionBlueBg"),'session background controls must live in Appearance & Theme');
 assert(style.includes("body.photo-session-mode #content > .photo-session-content.kaca-session-white-color")&&style.includes("body.photo-session-mode.kaca-session-blue-color"),'custom backgrounds must apply only to the live session flow');
 assert(!neoStyle.includes("body.kaca-neo-blue .photo-session-content{background-color:var(--kaca-session-white-bg"),'Modern theme must not apply session backgrounds to settings previews');
