@@ -1945,7 +1945,7 @@ def compose_output(session, selected_numbers=None, mark_finished=True):
         except (TypeError,ValueError,OverflowError): rotation=0.
         if abs(rotation)>0.001:
             ih,iw=image.shape[:2]
-            matrix=cv2.getRotationMatrix2D((iw/2.,ih/2.),rotation,1.0)
+            matrix=cv2.getRotationMatrix2D((iw/2.,ih/2.),-rotation,1.0)
             radians=math.radians(rotation)
             bound_w=max(1,int(abs(ih*math.sin(radians))+abs(iw*math.cos(radians))))
             bound_h=max(1,int(abs(ih*math.cos(radians))+abs(iw*math.sin(radians))))
