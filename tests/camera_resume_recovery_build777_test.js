@@ -37,4 +37,10 @@ assert(guide.includes("stageGesture(z.gesture)")&&guide.includes("kaca-guide-sta
 assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideListToSlot"),'workspace hand gestures must be animated');
 assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
 assert(neoStyle.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the modern theme');
+assert(app.includes("sessionWhiteBgColor")&&app.includes("sessionBlueBgColor"),'session settings must store separate white and blue background colors');
+assert(app.includes("chooseSessionWhiteBg")&&app.includes("chooseSessionBlueBg"),'session settings must provide independent image upload controls');
+assert(app.includes("sessionWhiteBgImage")&&app.includes("sessionBlueBgImage"),'session settings must persist independent background images');
+assert(app.includes("'sessionWhiteBgColor','sessionWhiteBgImage','sessionBlueBgColor','sessionBlueBgImage'"),'session backgrounds must be scoped to active events');
+assert(style.includes("--kaca-session-white-image")&&style.includes("--kaca-session-blue-image"),'default theme must apply both session background images');
+assert(neoStyle.includes("--kaca-session-white-image")&&neoStyle.includes("--kaca-session-blue-image"),'modern theme must apply both session background images');
 console.log('Build 777 camera resume recovery contract: PASS');
