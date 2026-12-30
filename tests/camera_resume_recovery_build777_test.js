@@ -31,6 +31,7 @@ assert(app.includes("ctx.rotate((Number(transform.rotation)||0)*Math.PI/180)"),'
 assert(app.includes("slot_transforms:Object.fromEntries"),'slot rotation must be included in the final render payload');
 assert(backend.includes("float(transform.get('rotation',0.))"),'backend must read per-slot rotation');
 assert(backend.includes("cv2.getRotationMatrix2D"),'backend must apply rotation to final output before print');
+assert(backend.includes("cv2.getRotationMatrix2D((iw/2.,ih/2.),-rotation,1.0)"),'final slot rotation direction must match the canvas filter preview');
 assert(guide.includes("kaca-guide-illustration"),'interactive guide must include gesture illustration area');
 assert(guide.includes("gesture:'tap-slot'")&&guide.includes("gesture:'pinch'"),'slot guide must point to a slot and then demonstrate pinch zoom');
 assert(!guide.includes('Dari daftar foto menuju slot yang dipilih'),'old list-to-slot hand animation must be removed');
