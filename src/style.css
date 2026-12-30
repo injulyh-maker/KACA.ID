@@ -2447,3 +2447,7 @@ body.photo-session-mode #content.photo-session-content[data-flow-step="4"] #flow
 .kaca-session-background-settings .form-grid{align-items:stretch}
 .kaca-session-bg-card{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--kaca-ui-border,#d8dce2);border-radius:12px;background:var(--kaca-ui-panel,#fff)}
 .kaca-session-bg-card h4{margin:0 0 4px}.kaca-session-bg-card input[type=color]{width:100%;height:42px;padding:3px;border-radius:8px}.kaca-session-bg-card .actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Session background settings override theme defaults in the photo flow. */
+body.photo-session-mode #content.photo-session-content{background-color:var(--kaca-session-white-bg,#f7f9fc)!important;background-image:var(--kaca-session-white-image,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;}
+body.photo-session-mode #content.photo-session-content :is(.photo-flow-head,.filter-review-panel,.result-card,.result-card-final,.flow-frame-panel){background-color:var(--kaca-session-blue-bg,#173f78)!important;background-image:var(--kaca-session-blue-image,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;}
