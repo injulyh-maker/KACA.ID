@@ -2285,7 +2285,7 @@ def _apply_camera_orientation(frame, rotation=0, flip_horizontal=False, flip_ver
     return out
 
 
-def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, mirror=False, source=0, quality='high', rotation=0, flip_horizontal=False, flip_vertical=False):
+def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, mirror=False, source=0, quality='high', rotation=0, flip_horizontal=False, flip_vertical=False, requested_fps=24):
     """Start full-resolution camera recording directly to MP4; keep only small preview samples in RAM."""
     global shot_video_writer, shot_video_path, shot_video_session_id, shot_video_number
     global shot_video_started_at, shot_video_last_write, shot_video_frame_count, shot_video_codec, shot_video_last_result
@@ -2309,7 +2309,10 @@ def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, m
     # Read the cadence from the camera that is actually being recorded.
     # In MultiCam angle 2, querying the primary DSLR reports the wrong FPS
     # (and may be unavailable for a secondary-only source such as a UVC webcam).
-    fps = 10.0
+    try:
+        fps = max(15.0, min(30.0, float(requested_fps or 24)))
+    except (TypeError, ValueError, OverflowError):
+        fps = 24.0
     try:
         if int(source or 0) == 1:
             with secondary_lock:
@@ -2323,7 +2326,7 @@ def start_shot_live_photo(session_id, photo_number, frame, duration_seconds=5, m
                 source_cap = cap
                 reported = float(source_cap.get(cv2.CAP_PROP_FPS) or 0) if source_cap is not None and source_cap.isOpened() else 0.0
         if 5.0 <= reported <= 60.0:
-            fps = min(10.0, reported)
+            fps = min(fps, reported)
     except Exception as exc:
         print(f'[LIVE_PHOTO_FPS_WARNING] source={int(source or 0)} error={exc!r}; using {fps:.2f}fps', flush=True)
     writer = None
@@ -5998,7 +6001,7 @@ Write-Output ('PRINT_OK|'+$payload.printer+'|'+$payload.width+'x'+$payload.heigh
                 next_number=max([int(p.get('number',0)) for p in active_session.get('photos',[])] or [0])+1
                 duration_seconds=max(5,min(30,int(data.get('duration_seconds',active_session.get('live_photo_duration_seconds',5)) or 5)))
                 active_session['live_photo_duration_seconds']=duration_seconds
-                ok=start_shot_live_photo(active_session['id'],next_number,first_frame,duration_seconds,active_session.get('mirror',False),source,(active_session.get('settings',{}) or {}).get('video_quality','high'),*_session_camera_orientation(active_session,source))
+                ok=start_shot_live_photo(active_session['id'],next_number,first_frame,duration_seconds,active_session.get('mirror',False),source,(active_session.get('settings',{}) or {}).get('video_quality','high'),*_session_camera_orientation(active_session,source),requested_fps=(active_session.get('settings',{}) or {}).get('live_photo_fps',24))
                 active_session['live_recording']=bool(ok)
                 write_manifest(active_session)
                 return self.send_json({'ok':True,'recording':bool(ok),'photo_number':next_number,'frames_written':0,'codec':'buffered-camera-frames' if ok else None,'warning':None if ok else 'Encoder MP4 tidak tersedia. Foto tetap dapat diambil; hanya Live Photo untuk foto ini yang tidak tersimpan.'})
