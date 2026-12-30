@@ -32,7 +32,8 @@ assert(app.includes("slot_transforms:Object.fromEntries"),'slot rotation must be
 assert(backend.includes("float(transform.get('rotation',0.))"),'backend must read per-slot rotation');
 assert(backend.includes("cv2.getRotationMatrix2D"),'backend must apply rotation to final output before print');
 assert(guide.includes("kaca-guide-illustration"),'interactive guide must include gesture illustration area');
-assert(guide.includes("point-slot-to-list"),'slot click guide must point from selected slot to photo list');
+assert(guide.includes("gesture:'tap-slot'")&&guide.includes("gesture:'pinch'"),'slot guide must point to a slot and then demonstrate pinch zoom');
+assert(!guide.includes('Dari daftar foto menuju slot yang dipilih'),'old list-to-slot hand animation must be removed');
 assert(guide.includes("stageGesture(z.gesture)")&&guide.includes("kaca-guide-stage-hand"),'gesture hands must render directly over the session photo workspace');
 assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideListToSlot"),'workspace hand gestures must be animated');
 assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
@@ -43,4 +44,9 @@ assert(app.includes("sessionWhiteBgImage")&&app.includes("sessionBlueBgImage"),'
 assert(app.includes("'sessionWhiteBgColor','sessionWhiteBgImage','sessionBlueBgColor','sessionBlueBgImage'"),'session backgrounds must be scoped to active events');
 assert(style.includes("--kaca-session-white-image")&&style.includes("--kaca-session-blue-image"),'default theme must apply both session background images');
 assert(neoStyle.includes("--kaca-session-white-image")&&neoStyle.includes("--kaca-session-blue-image"),'modern theme must apply both session background images');
+assert(app.includes("kacaSessionBackgroundSettings")&&app.includes("chooseSessionWhiteBg")&&app.includes("chooseSessionBlueBg"),'session background controls must live in Appearance & Theme');
+assert(style.includes("body.photo-session-mode #content.photo-session-content")&&neoStyle.includes("body.kaca-neo-blue.photo-session-mode #content.photo-session-content"),'session background overrides must beat theme backgrounds');
+assert(app.includes("generalLivePhotoFps")&&app.includes("live_photo_fps:Number(settings.livePhotoFps??24)"),'camera settings must expose and pass saved Live Photo FPS');
+assert(backend.includes("requested_fps=24")&&backend.includes("fps = min(fps, reported)")&&!backend.includes("fps = min(10.0, reported)"),'Live Photo encoder must honor configured FPS up to camera capability');
+assert(app.includes("return (await loadImage(endpoint))||cached"),'filter preview must prefer the saved oriented photo used by final rendering');
 console.log('Build 777 camera resume recovery contract: PASS');
