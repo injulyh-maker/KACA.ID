@@ -35,7 +35,7 @@ assert(guide.includes("kaca-guide-illustration"),'interactive guide must include
 assert(guide.includes("gesture:'tap-slot'")&&guide.includes("gesture:'pinch'"),'slot guide must point to a slot and then demonstrate pinch zoom');
 assert(!guide.includes('Dari daftar foto menuju slot yang dipilih'),'old list-to-slot hand animation must be removed');
 assert(guide.includes("stageGesture(z.gesture)")&&guide.includes("kaca-guide-stage-hand"),'gesture hands must render directly over the session photo workspace');
-assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideListToSlot"),'workspace hand gestures must be animated');
+assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideTapSlot")&&!guideCss.includes("@keyframes kacaGuideListToSlot"),'tap-slot and pinch hand gestures must be animated without the old list-to-slot animation');
 assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
 assert(neoStyle.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the modern theme');
 assert(app.includes("sessionWhiteBgColor")&&app.includes("sessionBlueBgColor"),'session settings must store separate white and blue background colors');
