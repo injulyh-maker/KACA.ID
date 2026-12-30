@@ -33,8 +33,8 @@ assert(backend.includes("float(transform.get('rotation',0.))"),'backend must rea
 assert(backend.includes("cv2.getRotationMatrix2D"),'backend must apply rotation to final output before print');
 assert(guide.includes("kaca-guide-illustration"),'interactive guide must include gesture illustration area');
 assert(guide.includes("point-slot-to-list"),'slot click guide must point from selected slot to photo list');
-assert(guide.includes("🤏")&&guide.includes("👆"),'guide must display pinch and pointing hand illustrations');
-assert(guideCss.includes("@keyframes kacaGuidePinchLeft")&&guideCss.includes("@keyframes kacaGuidePointTravel"),'hand illustrations must be animated');
+assert(guide.includes("stageGesture(z.gesture)")&&guide.includes("kaca-guide-stage-hand"),'gesture hands must render directly over the session photo workspace');
+assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideListToSlot"),'workspace hand gestures must be animated');
 assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
 assert(neoStyle.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the modern theme');
 console.log('Build 777 camera resume recovery contract: PASS');
