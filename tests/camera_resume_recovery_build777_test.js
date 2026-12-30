@@ -36,7 +36,9 @@ assert(guide.includes("kaca-guide-illustration"),'interactive guide must include
 assert(guide.includes("gesture:'tap-slot'")&&guide.includes("gesture:'pinch'"),'slot guide must point to a slot and then demonstrate pinch zoom');
 assert(!guide.includes('Dari daftar foto menuju slot yang dipilih'),'old list-to-slot hand animation must be removed');
 assert(guide.includes("stageGesture(z.gesture)")&&guide.includes("kaca-guide-stage-hand"),'gesture hands must render directly over the session photo workspace');
-assert(guideCss.includes("@keyframes kacaGuidePinchIn")&&guideCss.includes("@keyframes kacaGuideTapSlot")&&!guideCss.includes("@keyframes kacaGuideListToSlot"),'tap-slot and pinch hand gestures must be animated without the old list-to-slot animation');
+assert(guideCss.includes("@keyframes kacaGuideSinglePinch")&&guideCss.includes("@keyframes kacaGuideTapSlot")&&!guideCss.includes("@keyframes kacaGuideListToSlot"),'single-hand tap and pinch gestures must be animated without the old list-to-slot animation');
+assert(guide.includes('kaca-guide-stage-hand-pinch">🤏')&&!guide.includes('kaca-guide-stage-hand kaca-guide-stage-hand-a'),'pinch guidance must use one thumb-and-index hand, not two hands');
+assert(guide.includes('targetRect.left-layoutRect.left')&&guide.includes('targetRect.width'),'gesture illustration must be aligned to the actual slot preview area');
 assert(style.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the default theme');
 assert(neoStyle.includes(".kaca-zoom-rotation input"),'rotation slider must be styled in the modern theme');
 assert(app.includes("sessionWhiteBgColor")&&app.includes("sessionBlueBgColor"),'session settings must store separate white and blue background colors');
@@ -46,7 +48,11 @@ assert(app.includes("'sessionWhiteBgColor','sessionWhiteBgImage','sessionBlueBgC
 assert(style.includes("--kaca-session-white-image")&&style.includes("--kaca-session-blue-image"),'default theme must apply both session background images');
 assert(neoStyle.includes("--kaca-session-white-image")&&neoStyle.includes("--kaca-session-blue-image"),'modern theme must apply both session background images');
 assert(app.includes("kacaSessionBackgroundSettings")&&app.includes("chooseSessionWhiteBg")&&app.includes("chooseSessionBlueBg"),'session background controls must live in Appearance & Theme');
-assert(style.includes("body.photo-session-mode #content.photo-session-content")&&neoStyle.includes("body.kaca-neo-blue.photo-session-mode #content.photo-session-content"),'session background overrides must beat theme backgrounds');
+assert(style.includes("body.photo-session-mode #content > .photo-session-content.kaca-session-white-color")&&style.includes("body.photo-session-mode.kaca-session-blue-color"),'custom backgrounds must apply only to the live session flow');
+assert(!neoStyle.includes("body.kaca-neo-blue .photo-session-content{background-color:var(--kaca-session-white-bg"),'Modern theme must not apply session backgrounds to settings previews');
+assert(app.includes("root.removeProperty")&&app.includes("kaca-session-white-color")&&app.includes("kaca-session-blue-image"),'resetting backgrounds must remove custom theme variables and classes');
+assert(app.includes("restoreSessionBg")&&app.includes("Latar bawaan dipulihkan"),'background controls must restore the original theme background');
+assert(app.includes("dataset.customized==='1'"),'default color picker values must not be saved as custom colors unless edited');
 assert(app.includes("generalLivePhotoFps")&&app.includes("live_photo_fps:Number(settings.livePhotoFps??24)"),'camera settings must expose and pass saved Live Photo FPS');
 assert(backend.includes("requested_fps=24")&&backend.includes("fps = min(fps, reported)")&&!backend.includes("fps = min(10.0, reported)"),'Live Photo encoder must honor configured FPS up to camera capability');
 assert(app.includes("return (await loadImage(endpoint))||cached"),'filter preview must prefer the saved oriented photo used by final rendering');
