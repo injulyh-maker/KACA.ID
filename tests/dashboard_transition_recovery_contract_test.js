@@ -15,4 +15,14 @@ assert(backend.includes('def recover_failed_local_renders_once('), 'Missing loca
 assert(backend.includes('render_recovery_attempts'), 'Missing persisted recovery budget');
 assert(backend.includes("manifest.get('print_still_ready')"), 'Rendered still must never be recovered twice');
 assert(backend.includes('render_recovery_stop.set()'), 'Render recovery watcher must stop with backend');
-console.log('PASS: dashboard preparation transition and bounded local JPG recovery contracts');
+
+const sessionSettings=app.slice(app.indexOf('async function renderSessionSettings'),app.indexOf('async function renderPriceSettings'));
+assert(sessionSettings.includes("settings.sessionMode=$('input[name=\"sessionMode\"]:checked") , 'Session mode must be read from the selected radio before saving');
+assert(!sessionSettings.includes("$('#sessionWhiteBgColor').value"), 'Session settings must not dereference appearance-only controls');
+assert(!sessionSettings.includes("$('#sessionBlueBgColor').value"), 'Session settings must not dereference appearance-only controls');
+assert(sessionSettings.includes('await saveScopedSettings()'), 'Session settings must persist through the scoped settings writer');
+const appearanceSettings=app.slice(app.indexOf('async function renderAppearance'),app.indexOf('async function renderGeneralSettings'));
+assert(appearanceSettings.includes("backDashboardButton.onclick=async(event)=>"), 'Appearance Back to Dashboard button must have a navigation handler');
+assert(appearanceSettings.includes("await go('dashboard')"), 'Appearance Back to Dashboard must use the shared dashboard navigation');
+
+console.log('PASS: dashboard transition, session mode persistence, appearance navigation and bounded local JPG recovery contracts');
