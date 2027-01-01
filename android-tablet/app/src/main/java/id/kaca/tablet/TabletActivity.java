@@ -224,7 +224,32 @@ public final class TabletActivity extends MainActivity {
         return slots;
     }
 
-    private void composePhotoSession(String rawLayout){
+    private android.graphics.ColorFilter createSessionColorFilter(String id){
+        if(id==null||"original".equals(id))return null;
+        android.graphics.ColorMatrix matrix=new android.graphics.ColorMatrix();
+        if("mono".equals(id)){matrix.setSaturation(0f);return new android.graphics.ColorMatrixColorFilter(matrix);}
+        if("sepia".equals(id)){
+            matrix.set(new float[]{0.393f,0.769f,0.189f,0,0,0.349f,0.686f,0.168f,0,0,0.272f,0.534f,0.131f,0,0,0,0,0,1,0});
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        if("vintage".equals(id)){
+            matrix.set(new float[]{0.393f,0.769f,0.189f,0,12,0.349f,0.686f,0.168f,0,8,0.272f,0.534f,0.131f,0,0,0,0,0,1,0});
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        if("chrome".equals(id)){
+            matrix.setSaturation(1.45f);
+            android.graphics.ColorMatrix contrast=new android.graphics.ColorMatrix(new float[]{1.15f,0,0,0,-18,0,1.15f,0,0,-18,0,0,1.15f,0,-18,0,0,0,1,0});
+            matrix.postConcat(contrast);
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        if("cool".equals(id)){
+            matrix.set(new float[]{1.03f,0,0,0,0,0,1.01f,0,0,0,0,0,1.08f,0,8,0,0,0,1,0});
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        return null;
+    }
+
+    private void composePhotoSession(String rawLayout,String filterId){
         worker.execute(()->{
             ArrayList<Uri> sources;
             ArrayList<Uri> oldResults;
@@ -252,7 +277,9 @@ public final class TabletActivity extends MainActivity {
                     RectF target=new RectF(x*width,y*height,Math.min(width,(x+w)*width),Math.min(height,(y+h)*height));
                     if(target.width()<1||target.height()<1)continue;
                     Bitmap photo=decoded.get(photoIndex);Rect crop=centerCropRect(photo,target.width()/target.height());
+                    paint.setColorFilter(createSessionColorFilter(filterId));
                     canvas.drawBitmap(photo,crop,target,paint);
+                    paint.setColorFilter(null);
                 }
                 if(frame!=null)canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint);
                 ContentValues values=new ContentValues();
@@ -551,9 +578,10 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void beginPhotoSession(){
             synchronized(sessionSources){sessionSources.clear();sessionIntermediateResults.clear();}
         }
-        @JavascriptInterface public void composeSession(String layoutJson){
+        @JavascriptInterface public void composeSession(String layoutJson,String filterId){
             if(layoutJson==null||layoutJson.length()>20000){notice("Layout sesi tidak valid.");return;}
-            composePhotoSession(layoutJson);
+            String safeFilter=("sepia".equals(filterId)||"chrome".equals(filterId)||"vintage".equals(filterId)||"mono".equals(filterId)||"cool".equals(filterId))?filterId:"original";
+            composePhotoSession(layoutJson,safeFilter);
         }
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
