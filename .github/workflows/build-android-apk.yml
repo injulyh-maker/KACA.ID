@@ -32,7 +32,9 @@ jobs:
         run: python3 android-tablet/tools/prepare_windows_ui.py
       - name: Verify WebView UI assets
         run: |
+          node --check android-tablet/ui/android-platform-adapter.js
           node --check android-tablet/ui/android-ui.js
+          test -s android-tablet/app/src/main/assets/www/android-platform-adapter.js
           test -s android-tablet/app/src/main/assets/www/index.html
           test -s android-tablet/app/src/main/assets/www/style.css
           test -s android-tablet/app/src/main/assets/www/neo-blue.css
@@ -97,7 +99,13 @@ jobs:
               assert required in java, 'Missing or unsafe native gallery behavior: '+required
           for required in ("function archive(){", "native.listGallery(filter)", "load('originals')", "load('results')", "native.shareGalleryItem(button.dataset.uri||'')"):
               assert required in ui_source, 'Missing Android operator gallery UI: '+required
+          adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
+          for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
+              assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
+          packaged=Path('android-tablet/app/src/main/assets/www/index.html').read_text()
+          assert packaged.index('android-platform-adapter.js') < packaged.index('android-ui.js'), 'Android adapter must load before Android UI'
           print('Android operator gallery filtering, thumbnail loading and scoped sharing verified')
+          print('Explicit Android platform facade and adapter load order verified')
           print('UI settings migration and SharedPreferences persistence verified')
           print('Session PHOTO/VIDEO enablement guards verified')
           print('Camera preview recovery after Activity resume and WebView visibility verified')
