@@ -49,6 +49,21 @@ These are platform adapters, not UI replacements. Keep them and connect them to 
 
 The Android Gradle file on the build 777 branch reports `0.9.93-beta` / versionCode 93. The older Android parity branch separately reported `0.9.115-beta`. The active Android source must be audited and versioned from the selected build 777 baseline; do not assume the older branch is newer or more complete.
 
+### 5. Shared Windows runtime API versus Android bridge API
+
+A source scan of Windows `src/app.js` found 42 calls on `window.kaca`:
+
+`activateCloudLicense`, `assertCloudLicense`, `chooseDashboardAssets`, `chooseStorageFolder`, `clearAppLogs`, `closeQrisCheckout`, `cloudGalleryPreferences`, `cloudSaveGalleryPreferences`, `cloudShareThumbnails`, `cloudStatus`, `importCloudFrames`, `isFullscreen`, `listCloudFrames`, `listPrintFonts`, `onCloudDashboard`, `onCloudSettingsUpdated`, `onFullscreenChange`, `onSelfHealed`, `onSystemResume`, `openAppLogs`, `openCloudActivation`, `openExternal`, `openPrinterProperties`, `openQrisCheckout`, `readAppLogs`, `readAutoRun`, `readEvents`, `readExtraPrintRecords`, `readSettings`, `recordExtraPrint`, `recoverCameraBackend`, `reportRendererError`, `reserveCloudGallerySession`, `selfHealCheck`, `setAutoRun`, `stopCloudRemote`, `syncCloudNow`, `toggleFullscreen`, `uploadCloudGalleryNow`, `version`, `writeEvents`, and `writeSettings`.
+
+The current Android `TabletActivity.Bridge` exposes a much smaller surface: `configure`, `status`, `activate`, `scanDevices`, `printerServices`, `openPrintSettings`, `printLastPhoto`, `probeUsbPtp`, `captureUsbPtp`, `capture`, `recordVideo`, `sync`, `setFrame`, `shareLastPhoto`, `openGallery`, `openUrl`, and `toggleFullscreen`.
+
+Consequences:
+
+- The Android bridge is missing most of the methods the Windows app calls, including shared settings/events persistence, dashboard asset selection, Cloud gallery/frames, license operations, logging and lifecycle callbacks.
+- Some browser-standard features can remain web APIs; other methods need Android-native implementations or an explicit unsupported-capability result.
+- Do not create no-op stubs that silently pretend to save settings, print, sync, or control a camera. Each method must either work, return a documented capability result, or reject with a clear message.
+- The first safe integration slice should cover app startup, settings/events read/write, version/capability reporting, file/asset selection, and navigation. Camera, Cloud and print actions should be migrated in separate tested slices.
+
 ## Recommended implementation architecture
 
 1. **Shared web application:** Windows `src/index.html`, CSS, `app.js`, and its imported frontend modules become the single source of truth for navigation, settings, session state, frames, filters, result and operator flow.
