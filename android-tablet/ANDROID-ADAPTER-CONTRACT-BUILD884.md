@@ -58,3 +58,12 @@ These methods are not drop-in equivalents for the Windows preload API. In partic
 ## Current CI evidence
 
 Android workflow run [#53092306559](https://github.com/injulyh-maker/KACA.ID/actions/runs/53092306559) completed successfully on 2027-01-01. Asset checks, Android static checks, Gradle debug build and artifact upload all passed. This is a compile/package result only, not feature parity certification.
+
+
+## Implementation update — Android facade foundation
+
+The current branch now contains `android-tablet/ui/android-platform-adapter.js`. It exposes a promise-based `window.kaca` facade only for native operations that are already implemented: durable settings/events storage, app version, fullscreen toggle, external navigation, and a capability declaration. The facade deliberately does not fabricate desktop camera, Live Photo, Windows printer, Cloud gallery, or remote-control behavior.
+
+The Android packager now places this adapter before `android-ui.js` in the bundled HTML, and CI checks JavaScript syntax, bundle presence, and load order.
+
+Important: this does **not** activate Windows `src/app.js`. The remaining Windows preload API surface and end-to-end session transitions still require implementation and device tests before switching renderers.
