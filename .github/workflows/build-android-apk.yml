@@ -104,12 +104,16 @@ jobs:
           for required in ('function retakeSessionPhoto()', "native.discardLastPhoto()", 'id="retakeCurrentPhoto"', 'id="retakeLast"'):
               assert required in ui_source, 'Missing Android per-shot retake UI: '+required
           # Session photos are composed into a single final frame using Windows-compatible normalized slot geometry.
-          for required in ('sessionSources.add(source)', 'composePhotoSession(String rawLayout)', 'defaultSessionLayout(int count)', 'centerCropRect(Bitmap bitmap,float targetRatio)', 'canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint)', 'onSessionComposed(', 'onSessionComposeFailed('):
+          for required in ('sessionSources.add(source)', 'composePhotoSession(String rawLayout,String filterId)', 'defaultSessionLayout(int count)', 'centerCropRect(Bitmap bitmap,float targetRatio)', 'canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint)', 'onSessionComposed(', 'onSessionComposeFailed('):
               assert required in java, 'Missing native multi-slot composition: '+required
-          for required in ('beginPhotoSession()', 'composeSession(String layoutJson)', 'function androidSessionLayout()', 'function showPhotoSessionResult(completedComposition=false)', 'native.beginPhotoSession?.()', 'native.composeSession(JSON.stringify(androidSessionLayout()))', 'onSessionComposed:(base64)=>', 'onSessionComposeFailed:(message)=>'):
+          for required in ('beginPhotoSession()', 'composeSession(String layoutJson,String filterId)', 'function androidSessionLayout()', 'function showPhotoSessionResult(completedComposition=false)', 'native.beginPhotoSession?.()', 'native.composeSession(JSON.stringify(androidSessionLayout()),photoSession?.filter||\'original\')', 'onSessionComposed:(base64)=>', 'onSessionComposeFailed:(message)=>'):
               assert required in java+ui_source, 'Missing Android multi-slot session wiring: '+required
           for required in ('sessionSources.remove(sessionSources.size()-1)', 'sessionIntermediateResults.remove(sessionIntermediateResults.size()-1)', 'Foto asli tetap ada di arsip.'):
               assert required in java, 'Missing source-aware session retake: '+required
+          for required in ('createSessionColorFilter(String id)', 'paint.setColorFilter(createSessionColorFilter(filterId))', 'new android.graphics.ColorMatrixColorFilter(matrix)'):
+              assert required in java, 'Missing native session filter processing: '+required
+          for required in ('function androidSessionPhotoSources()', 'photoSession.filterConfirmed=false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
+              assert required in ui_source, 'Missing Android session filter selection: '+required
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
           for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
               assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
