@@ -167,6 +167,10 @@ public final class TabletActivity extends MainActivity {
         Bitmap previous=lastResult;
         super.combine(source);
         if(lastResult==null||lastResult==previous)return;
+        // The WebView receives a compressed copy in onPhotoReady(); it does not
+        // retain the previous native bitmap. Release it after a successful new
+        // result to avoid one full-resolution bitmap accumulating per session.
+        if(previous!=null&&!previous.isRecycled())previous.recycle();
         Bitmap bitmap=lastResult;
         int width=bitmap.getWidth();
         if(width<=0)return;
