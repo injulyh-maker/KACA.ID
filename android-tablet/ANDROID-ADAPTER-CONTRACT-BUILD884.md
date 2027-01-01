@@ -31,7 +31,7 @@ The renderer uses these preload methods:
 
 - License and status: `configure`, `status`, `activate`
 - Hardware: `scanDevices`, `printerServices`, `openPrintSettings`, `printLastPhoto`, `probeUsbPtp`, `captureUsbPtp`
-- Session: `capture`, `recordVideo`, `sync`, `setFrame`
+- Session: `capture`, `recordVideo`, `sync`, `setFrame`, `getFramePreview` (returns the locally persisted PNG as a data URL, or an empty string when no valid frame exists)
 - Output and navigation: `shareLastPhoto`, `openGallery`, `openUrl`, `toggleFullscreen`
 
 These methods are not drop-in equivalents for the Windows preload API. In particular, current Android `recordVideo` and camera capture are not equivalent to Windows multi-camera session/Live Photo processing; Android printing is mediated by Android Print Framework.
