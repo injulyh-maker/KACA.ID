@@ -259,9 +259,17 @@ public final class TabletActivity extends MainActivity {
                 if(sources.isEmpty())throw new IOException("Belum ada foto pada sesi.");
                 JSONArray slots=new JSONArray(rawLayout==null||rawLayout.isEmpty()?"[]":rawLayout);
                 if(slots.length()==0)slots=defaultSessionLayout(sources.size());
-                int maxIndex=0;
-                for(int i=0;i<slots.length();i++)maxIndex=Math.max(maxIndex,slots.getJSONObject(i).optInt("photo_index",i));
-                if(maxIndex>=sources.size())throw new IOException("Layout meminta foto yang belum diambil.");
+                if(slots.length()>32)throw new IOException("Jumlah slot frame melebihi batas aman.");
+                for(int i=0;i<slots.length();i++){
+                    JSONObject slot=slots.optJSONObject(i);
+                    if(slot==null)throw new IOException("Data slot frame ke-"+(i+1)+" tidak valid.");
+                    int photoIndex=slot.optInt("photo_index",-1);
+                    if(photoIndex<0||photoIndex>=sources.size())throw new IOException("Slot "+(i+1)+" memilih foto yang belum tersedia.");
+                    double x=slot.optDouble("x",Double.NaN),y=slot.optDouble("y",Double.NaN);
+                    double w=slot.optDouble("w",Double.NaN),h=slot.optDouble("h",Double.NaN);
+                    if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(w)||!Double.isFinite(h)||w<=0||h<=0)
+                        throw new IOException("Ukuran atau posisi slot "+(i+1)+" tidak valid.");
+                }
                 if(frameUri!=null){try(java.io.InputStream in=getContentResolver().openInputStream(frameUri)){frame=BitmapFactory.decodeStream(in);}}
                 for(Uri source:sources)decoded.add(decodeSessionPhoto(source));
                 int width=frame!=null?frame.getWidth():decoded.get(0).getWidth();
