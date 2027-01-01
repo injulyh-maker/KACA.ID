@@ -348,6 +348,22 @@ public final class TabletActivity extends MainActivity {
 
     /** Interface exposed ONLY to bundled appassets UI, never third party sites. */
     public final class Bridge {
+        @JavascriptInterface public String readUiSettings(){
+            try{return prefs.getString("ui_settings_json","{}");}
+            catch(Exception e){return "{}";}
+        }
+        @JavascriptInterface public boolean saveUiSettings(String raw){
+            try{
+                if(raw==null||raw.length()>1000000)throw new Exception("Ukuran pengaturan terlalu besar");
+                Object parsed=new org.json.JSONTokener(raw).nextValue();
+                if(!(parsed instanceof JSONObject))throw new Exception("Format pengaturan tidak valid");
+                prefs.edit().putString("ui_settings_json",raw).apply();
+                return true;
+            }catch(Exception e){
+                notice("Pengaturan tidak dapat disimpan: "+e.getMessage());
+                return false;
+            }
+        }
         @JavascriptInterface public void configure(String raw){
             try{
                 if(raw==null||raw.length()>300)throw new Exception("Input pengaturan tidak valid");
