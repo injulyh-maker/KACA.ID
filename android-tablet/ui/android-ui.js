@@ -4,14 +4,27 @@
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const native=window.AndroidBooth;
 const settingsKey='kaca_android_ui_settings_v1';
-let settings={dashboardTitle:'KACA Studio',dashboardAccent:'#d23a2b',dashboardSurface:'#ffffff',dashboardInk:'#171717',enablePhotoMode:true,enableVideoMode:true,countdown:3,jpegQuality:95,videoDuration:30,cameraFacing:'user',mirrorPreview:false,showGallery:true};
-try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')};}catch{}
+const defaultSettings={dashboardTitle:'KACA Studio',dashboardAccent:'#d23a2b',dashboardSurface:'#ffffff',dashboardInk:'#171717',enablePhotoMode:true,enableVideoMode:true,countdown:3,jpegQuality:95,videoDuration:30,cameraFacing:'user',mirrorPreview:false,showGallery:true};
+let storedSettings={};
+try{
+ const raw=typeof native?.readUiSettings==='function'?native.readUiSettings():'{}';
+ const parsed=JSON.parse(raw||'{}');
+ if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))storedSettings=parsed;
+}catch{}
+if(!Object.keys(storedSettings).length){
+ try{const legacy=JSON.parse(localStorage.getItem(settingsKey)||'{}');if(legacy&&typeof legacy==='object'&&!Array.isArray(legacy))storedSettings=legacy;}catch{}
+}
+let settings={...defaultSettings,...storedSettings};
 let page='dashboard',stream=null,lastPhoto='',framePreview='',drawer=false,galleryTimer=null,previewId='',previewPlaceholder='',previewRequest=0;
 settings.jpegQuality=Math.min(100,Math.max(65,Number(settings.jpegQuality)||95));
 settings.videoDuration=Math.min(180,Math.max(5,Number(settings.videoDuration)||30));
 settings.cameraFacing=['user','environment'].includes(settings.cameraFacing)?settings.cameraFacing:'user';
 settings.printPaper=['4R','2R','2R_STRIP'].includes(settings.printPaper)?settings.printPaper:'4R';settings.printFit=settings.printFit==='fill'?'fill':'fit';
-const save=()=>localStorage.setItem(settingsKey,JSON.stringify(settings));
+const save=()=>{
+ const raw=JSON.stringify(settings);
+ if(typeof native?.saveUiSettings==='function'&&native.saveUiSettings(raw)===false)throw new Error('Pengaturan Android gagal disimpan.');
+ try{localStorage.setItem(settingsKey,raw);}catch(e){console.warn('Cache WebView tidak tersedia; pengaturan tersimpan di Android.',e);}
+};
 const titles={dashboard:'Dashboard',setup:'Setup Wizard',capture:'Capture Studio',videoCapture:'Video Studio',events:'Manajemen Event',sessionSettings:'Pengaturan Sesi',generalSettings:'Pengaturan Umum',frames:'Frame & Layout',filters:'Filter Foto',output:'Output & Cetak',archive:'Arsip Sesi',voucher:'Voucher',payment:'Pembayaran',devices:'Pengaturan Perangkat',printers:'Printer & Kertas',appearance:'Tampilan & Tema',license:'Lisensi KACA.ID',cloudControl:'Cloud Control'};
 function status(){try{return JSON.parse(native.status());}catch(e){return {active:false,message:'Android Bridge belum siap'}}}
 function badge(){const b=$('.sidebar-bottom');if(!b)return;let s=status();b.innerHTML=`<span class="status-dot"></span> ${s.active?'Lisensi lokal aktif':'Lisensi belum aktif'}<small>${esc(s.boothName||'KACA.ID Android')}</small>`;}
