@@ -243,3 +243,14 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-slot-choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}
 .android-slot-choice{display:grid;gap:6px;font-size:13px;color:var(--text-color,#172033)}
 .android-slot-choice select{width:100%;min-width:0;padding:10px;border:1px solid var(--border-color,#cbd5e1);border-radius:9px;background:var(--input-bg,#fff);color:inherit}
+
+/* Windows Build 884 photo-session stage indicator */
+.android-photo-flow-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 18px;padding:12px;border:1px solid var(--border-color,#d7e0eb);border-radius:16px;background:var(--panel-bg,rgba(255,255,255,.82))}
+.android-photo-flow-step{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:10px 6px;border:1px solid var(--border-color,#d7e0eb);border-radius:11px;color:var(--muted,#718096);background:rgba(120,140,165,.06);font-size:12px;font-weight:700}
+.android-photo-flow-step b{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:8px;background:rgba(120,140,165,.14);font-size:11px}
+.android-photo-flow-step span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.android-photo-flow-step.is-active{color:#123c70;border-color:#347fc8;background:rgba(48,130,210,.12);box-shadow:0 4px 14px rgba(25,91,160,.10)}
+.android-photo-flow-step.is-active b{color:#fff;background:#185b9d}
+.android-photo-flow-step.is-done{color:#176044;border-color:rgba(38,145,102,.35);background:rgba(38,145,102,.08)}
+.android-photo-flow-step.is-done b{color:#fff;background:#25835e}
+@media(max-width:560px){.android-photo-flow-steps{gap:4px;padding:7px}.android-photo-flow-step{flex-direction:column;gap:4px;padding:7px 2px;font-size:10px}.android-photo-flow-step b{width:22px;height:22px;flex-basis:22px}.android-photo-flow-step span{max-width:100%}}
