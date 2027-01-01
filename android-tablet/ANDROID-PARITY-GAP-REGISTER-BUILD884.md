@@ -88,3 +88,10 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Text settings are sent with the frame-slot layout to the native Android composer. Android Canvas renders the text into the final JPEG after the saved frame PNG, so it is part of the exported and printed image.
 - This is a functional subset of Windows Build 884 text tools; drag-to-position, imported/custom font catalogue and exact canvas preview parity are still missing. Physical-device font metrics and print-size validation remain pending.
 - Changes are isolated on `feature/android-parity-build884`; no APK build or device test is claimed.
+
+
+### Text editor positioning refinement
+
+- Added direct touch/mouse drag positioning on the text preview, with keyboard arrow-key adjustment for accessibility.
+- Horizontal placement is preserved as a normalized canvas coordinate and passed to native composition; vertical placement maps to top/center/bottom anchors supported by the current Android compositor.
+- Exact free-form vertical baseline dragging and pixel-identical preview-to-print typography are still follow-up work.
