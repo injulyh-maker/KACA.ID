@@ -1,0 +1,53 @@
+# Android parity gap register — Windows Build 884
+
+Branch: `feature/android-parity-build884`
+
+## Verified architecture
+
+- The Android build copies the Windows `src/index.html`, shared stylesheets, linked scripts, and eligible bundled assets into the WebView asset directory.
+- `android-tablet/tools/prepare_windows_ui.py` deliberately replaces the Windows `app.js` entry with `android-platform-adapter.js` and `android-ui.js`.
+- Therefore the Android APK currently shares much of the visual shell and assets, but **does not execute the Windows application flow**. Visual resemblance is not functional parity.
+- The Android platform facade currently exposes settings/events persistence, fullscreen, external navigation, and a limited capability declaration. It does not yet implement the complete `window.kaca` contract consumed by Windows `src/app.js`.
+
+## Session-flow comparison
+
+| Stage / behavior | Windows Build 884 | Android branch | Parity |
+|---|---|---|---|
+| Transaction selection (Voucher / QRIS) | Part of the customer session flow | Capture starts directly | Missing |
+| Frame selection and preview | Dedicated slide with frame list, preview and continue action | Admin Frame & Layout editor; no matching customer selection slide | Missing |
+| Capture workspace | Shared capture page with session flow header, five-step progress, shot gallery, controls and selection | Separate Android capture page; photo-by-photo confirmation screens | Partial / different flow |
+| Photo selection / slot mapping | Customer can select shots to fill frame slots | Uses configured slot source indexes; no equivalent customer picker | Missing |
+| Filter review | Framed canvas preview, photo picker, filter choices and text tools | Six basic filters on last-photo preview; no framed canvas/photo picker/text tools | Missing |
+| Final result | Result countdown, QR/share/output pipeline and session controls | Local composed image, share and Android print actions | Partial |
+| Retake | Integrated capture and result flow | Native last-photo discard and recapture | Partial |
+| Camera resume | Windows camera recovery and multi-camera support | WebView visibility + Activity resume recovery; tablet camera/PTP only | Platform-specific / partial |
+
+## Known Android-native boundaries
+
+The following Windows functions cannot be declared complete by copying the Windows UI. Each requires a real Android implementation and device test:
+
+- DSLR/mirrorless live view and vendor-specific capture SDK support.
+- Windows Live Photo / WebM pipeline parity.
+- Cloud gallery upload, QR publishing, and remote booth control.
+- Windows printer-driver behavior; Android Print Framework / USB printing is a separate backend.
+- Windows camera multi-device switching and DSLR live preview.
+
+## APK size investigation
+
+The Android Gradle module is a small native WebView shell with two AndroidX dependencies. The web bundle is generated from `src/` plus Android UI files and selected assets. A small APK is not, by itself, proof of missing assets; verify the actual APK file size, generated WebView asset directory size, and asset exclusions in `prepare_windows_ui.py`. The current packaging script intentionally excludes MP4, WebM, JPG, JPEG and GIF files from `src/assets`, and it does not package the Windows Python camera backend.
+
+## Safe implementation order
+
+1. Keep the Android native adapter and Android UI isolated; do not load Windows `app.js` until the full API contract is implemented and checked.
+2. Port the customer flow state machine in the same order as Windows: transaction → frame → capture → filter/review → result.
+3. Implement a frame catalog and customer frame-selection slide using Android-local frame assets and the same frame metadata format as Windows.
+4. Match capture gallery, selection controls, duplicate slot mapping, retake and filter-review behavior.
+5. Connect Android-native composition, share, QR/cloud and printing only where real implementations exist; show an explicit unavailable state otherwise.
+6. Add automated parity checks for required stage IDs, transitions and capability gates, then build and test on a physical tablet.
+
+## Guardrails
+
+- Do not claim Windows parity based only on a successful APK build.
+- Do not replace the Windows `app.js` entry with an incomplete adapter.
+- Do not fake unsupported camera, Live Photo, cloud or printer functions.
+- Keep all work on `feature/android-parity-build884`; do not merge to `main` or deploy to production as part of this work.
