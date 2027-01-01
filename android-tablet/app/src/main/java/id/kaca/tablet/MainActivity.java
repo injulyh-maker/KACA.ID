@@ -103,16 +103,22 @@ public class MainActivity extends Activity {
   }catch(Exception ex){message("Aktivasi gagal: "+ex.getMessage());}});
  }
  void capture(){try{verifiedLicense();}catch(Exception e){message("Sesi terkunci: "+e.getMessage());updateStatus();return;}
+  if(pendingCameraUri!=null){message("Kamera sedang digunakan. Selesaikan atau batalkan pemotretan yang sedang terbuka.");return;}
   try{
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RAW-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Originals");
    pendingCameraUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
    if(pendingCameraUri==null)throw new IOException("Tidak dapat menyiapkan file kamera");
    Intent take=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);take.putExtra(MediaStore.EXTRA_OUTPUT,pendingCameraUri);take.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(take,TAKE_PHOTO);
-  }catch(Exception ex){message("Kamera gagal dibuka: "+ex.getMessage());}
+  }catch(Exception ex){discardPendingCameraPhoto();message("Kamera gagal dibuka: "+ex.getMessage());}
  }
+ void discardPendingCameraPhoto(){Uri abandoned=pendingCameraUri;pendingCameraUri=null;if(abandoned!=null)try{getContentResolver().delete(abandoned,null,null);}catch(Exception ignored){}}
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);
   if(requestCode==PICK_FRAME&&resultCode==RESULT_OK&&data!=null){frameUri=data.getData();try{getContentResolver().takePersistableUriPermission(frameUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);prefs.edit().putString("frame_uri",frameUri.toString()).apply();message("Frame PNG disimpan sebagai pilihan sesi berikutnya.");}catch(Exception e){message("Frame tidak dapat dibaca: "+e.getMessage());}return;}
-  if(requestCode==TAKE_PHOTO&&resultCode==RESULT_OK&&pendingCameraUri!=null){final Uri source=pendingCameraUri;worker.execute(()->combine(source));}
+  if(requestCode==TAKE_PHOTO){
+   Uri source=pendingCameraUri;pendingCameraUri=null;
+   if(resultCode==RESULT_OK&&source!=null){worker.execute(()->combine(source));}
+   else if(source!=null){try{getContentResolver().delete(source,null,null);}catch(Exception ignored){}message("Pemotretan dibatalkan. File sementara dibersihkan.");}
+  }
  }
  void combine(Uri source){try{
    // Decode a bounded bitmap to avoid OOM on 50MP cameras.
