@@ -22,6 +22,12 @@ Branch: `feature/android-parity-build884`
 | Retake | Integrated capture and result flow | Native last-photo discard and recapture | Partial |
 | Camera resume | Windows camera recovery and multi-camera support | WebView visibility + Activity resume recovery; tablet camera/PTP only | Platform-specific / partial |
 
+### Latest implementation note — slot mapping validation
+
+- Customer slot-to-photo mapping is now bounded on both sides: the WebView clamps each selected photo index to the captured-photo range, and the native composer independently rejects missing, negative, or out-of-range indexes before decoding bitmaps.
+- Native composition also rejects malformed slot objects, more than 32 slots, and non-finite or non-positive slot geometry. This prevents an invalid customer mapping from reaching bitmap array access and crashing the composition worker.
+- This is input validation only; it does not add the missing Windows canvas/text editor or prove runtime parity. Physical-device validation is still required.
+
 ### Latest implementation note — customer frame confirmation
 
 - Android now reads the persisted booth PNG through `AndroidBooth.getFramePreview()` and reloads it in the admin Frame & Layout editor after app restart.
