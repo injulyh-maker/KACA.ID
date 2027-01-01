@@ -18,6 +18,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.content.ContentValues;
+import android.content.ContentUris;
+import android.database.Cursor;
+import android.graphics.BitmapFactory;
+import android.util.Size;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
@@ -429,6 +433,60 @@ public final class TabletActivity extends MainActivity {
             Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_STREAM,lastResultUri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(i,"Bagikan hasil KACA.ID"));
         });}
+        @JavascriptInterface public String listGallery(String filter){
+            JSONObject result=new JSONObject();
+            org.json.JSONArray items=new org.json.JSONArray();
+            String mode=("originals".equals(filter)||"results".equals(filter))?filter:"all";
+            String selection=MediaStore.Images.Media.RELATIVE_PATH+" LIKE ?";
+            String[] args=new String[]{"Pictures/KACA-ID/%"};
+            if("originals".equals(mode)){selection+=" AND "+MediaStore.Images.Media.RELATIVE_PATH+"=?";args=new String[]{"Pictures/KACA-ID/%","Pictures/KACA-ID/Originals/"};}
+            if("results".equals(mode)){selection+=" AND "+MediaStore.Images.Media.RELATIVE_PATH+"=?";args=new String[]{"Pictures/KACA-ID/%","Pictures/KACA-ID/Results/"};}
+            try(Cursor cursor=getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    new String[]{MediaStore.Images.Media._ID,MediaStore.Images.Media.DISPLAY_NAME,MediaStore.Images.Media.RELATIVE_PATH,MediaStore.Images.Media.DATE_ADDED,MediaStore.Images.Media.SIZE},
+                    selection,args,MediaStore.Images.Media.DATE_ADDED+" DESC")){
+                if(cursor!=null){
+                    int idCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID);
+                    int nameCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME);
+                    int pathCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH);
+                    int dateCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED);
+                    int sizeCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE);
+                    while(cursor.moveToNext()&&items.length()<60){
+                        long id=cursor.getLong(idCol);
+                        Uri uri=ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,id);
+                        JSONObject item=new JSONObject().put("uri",uri.toString()).put("name",cursor.getString(nameCol))
+                                .put("folder",cursor.getString(pathCol)).put("date",cursor.getLong(dateCol))
+                                .put("bytes",cursor.getLong(sizeCol));
+                        try{
+                            Bitmap thumb=getContentResolver().loadThumbnail(uri,new Size(360,360),null);
+                            ByteArrayOutputStream out=new ByteArrayOutputStream();
+                            thumb.compress(Bitmap.CompressFormat.JPEG,68,out);
+                            item.put("thumbnail","data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP));
+                            thumb.recycle();
+                        }catch(Exception ignored){}
+                        items.put(item);
+                    }
+                }
+                result.put("ok",true).put("filter",mode).put("items",items).put("count",items.length());
+            }catch(Exception e){try{result.put("ok",false).put("error",e.getMessage()).put("items",items);}catch(Exception ignored){}}
+            return result.toString();
+        }
+        @JavascriptInterface public void shareGalleryItem(String rawUri){
+            runOnUiThread(()->{
+                try{
+                    Uri uri=Uri.parse(rawUri);
+                    if(!"content".equals(uri.getScheme())||!MediaStore.Images.Media.EXTERNAL_CONTENT_URI.getAuthority().equals(uri.getAuthority()))
+                        throw new IllegalArgumentException("Foto galeri tidak valid.");
+                    String folder=null;
+                    try(Cursor c=getContentResolver().query(uri,new String[]{MediaStore.Images.Media.RELATIVE_PATH},null,null,null)){
+                        if(c!=null&&c.moveToFirst())folder=c.getString(0);
+                    }
+                    if(folder==null||!folder.startsWith("Pictures/KACA-ID/"))throw new IllegalArgumentException("Foto bukan bagian dari arsip KACA.ID.");
+                    Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("image/jpeg");intent.putExtra(Intent.EXTRA_STREAM,uri);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(intent,"Bagikan foto KACA.ID"));
+                }catch(Exception e){notice("Foto tidak dapat dibagikan: "+e.getMessage());}
+            });
+        }
         @JavascriptInterface public void openGallery(){runOnUiThread(()->{
             Intent i=new Intent(Intent.ACTION_VIEW);i.setType("image/*");
             try{startActivity(i);}catch(Exception e){notice("Galeri Android tidak tersedia.");}
