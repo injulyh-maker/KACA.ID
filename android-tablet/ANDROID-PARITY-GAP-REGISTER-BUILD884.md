@@ -95,3 +95,11 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Added direct touch/mouse drag positioning on the text preview, with keyboard arrow-key adjustment for accessibility.
 - Horizontal placement is preserved as a normalized canvas coordinate and passed to native composition; vertical placement maps to top/center/bottom anchors supported by the current Android compositor.
 - Exact free-form vertical baseline dragging and pixel-identical preview-to-print typography are still follow-up work.
+
+
+### Preview-to-JPEG text calibration
+
+- Matched preview text scaling to the native compositor's `fontSize × outputWidth / 1000` rule, using the preview canvas width as the corresponding display scale.
+- Native text baseline is now vertically centered around the selected preview anchor using Android font metrics, rather than treating the anchor as a raw baseline.
+- Text is constrained horizontally and vertically to the final image bounds to reduce clipping near edges.
+- This improves coordinate/scale consistency; device-specific font rasterization and print validation are still required.
