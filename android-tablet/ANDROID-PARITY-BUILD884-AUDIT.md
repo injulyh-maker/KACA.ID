@@ -102,3 +102,10 @@ Implement Phase 2 first: inventory every desktop API consumed by Windows `src/ap
 - Artifact: `KACA-ID-Android-Tablet-0.9.93-beta-APK` (1,261,913 bytes; temporary test artifact, 30-day retention).
 - This validates packaging and compilation only. It does **not** establish Windows UI/feature parity or physical camera/printer compatibility.
 - The APK still loads `android-ui.js`, not Windows `src/app.js`. Shared app logic must remain blocked until the Android adapter implements the required platform contract.
+
+
+## Implementation update — 2027-01-01
+
+The native `TabletActivity.Bridge` already includes durable `readSettings/writeSettings/readEvents/writeEvents` methods backed by Android SharedPreferences. The earlier audit's "missing" label for those four methods was too broad: the methods exist, but the Android UI still consumes its legacy settings path and does not yet run the shared Windows renderer.
+
+A new `android-platform-adapter.js` now provides a promise-based `window.kaca` facade for the subset that is genuinely supported. It is packaged ahead of `android-ui.js`; CI verifies syntax and load order. This is adapter groundwork, not a claim of Windows UI or session parity. Full renderer activation remains blocked pending the rest of the preload API and device-level flow verification.
