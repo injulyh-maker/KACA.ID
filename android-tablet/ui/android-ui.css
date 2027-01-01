@@ -210,3 +210,14 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-filter-photo img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
 .android-filter-photo span{font-size:12px;font-weight:700;text-align:center}
 .android-filter-photo.is-selected{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb33}
+
+/* Build 884 parity: clear per-photo progress during multi-shot capture. */
+.android-session-progress{margin:12px 0 18px;padding:12px 14px;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;background:var(--panel-bg,#fff)}
+.android-session-progress-label{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;color:var(--text-color,#172033)}
+.android-session-progress-label span{font-size:12px;opacity:.7}
+.android-session-progress-track{height:7px;margin-top:9px;border-radius:99px;background:#dce5f1;overflow:hidden}
+.android-session-progress-track span{display:block;height:100%;border-radius:inherit;background:#2563eb;transition:width .2s ease}
+.android-session-progress-dots{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.android-session-progress-dots span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;border:1px solid #b8c5d6;color:#536174;font-size:11px;font-weight:700}
+.android-session-progress-dots span.is-done{background:#2563eb;border-color:#2563eb;color:#fff}
+.android-session-progress-dots span.is-current{border:2px solid #2563eb;color:#1d4ed8}
