@@ -74,7 +74,7 @@ jobs:
               assert required in ui_source, 'Missing camera resume recovery: '+required
           for required in ('protected void onResume()', 'window.kacaAndroid?.onHostResume?.()'):
               assert required in java, 'Missing Activity resume bridge: '+required
-          for required in ("function capture(video=false){if(video&&!settings.enableVideoMode)", "if(!video&&!settings.enablePhotoMode)"):
+          for required in ("function capture(video=false,preserveSession=false){if(video&&!settings.enableVideoMode)", "if(!video&&!settings.enablePhotoMode)"):
               assert required in ui_source, 'Capture flow does not enforce disabled session modes: '+required
           for required in ('readUiSettings(){', 'saveUiSettings(String raw){', 'ui_settings_json'):
               assert required in java, 'Missing native settings persistence: '+required
