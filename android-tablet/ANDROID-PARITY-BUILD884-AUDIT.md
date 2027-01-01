@@ -109,3 +109,12 @@ Implement Phase 2 first: inventory every desktop API consumed by Windows `src/ap
 The native `TabletActivity.Bridge` already includes durable `readSettings/writeSettings/readEvents/writeEvents` methods backed by Android SharedPreferences. The earlier audit's "missing" label for those four methods was too broad: the methods exist, but the Android UI still consumes its legacy settings path and does not yet run the shared Windows renderer.
 
 A new `android-platform-adapter.js` now provides a promise-based `window.kaca` facade for the subset that is genuinely supported. It is packaged ahead of `android-ui.js`; CI verifies syntax and load order. This is adapter groundwork, not a claim of Windows UI or session parity. Full renderer activation remains blocked pending the rest of the preload API and device-level flow verification.
+
+
+## Android session-flow implementation update — 2027-01-01
+
+- Added a configurable photo count (1, 2, 3, 4, 5, 6, or 8) to Android Session Settings.
+- PHOTO capture now continues through sequential shots, shows progress after each saved image, and allows the operator to end the session early.
+- The final result screen displays the images captured in the current WebView session and exposes Android share/print actions for the latest native result.
+- Each shot is still a separately saved native photo with the currently selected full-image PNG overlay. This is **not yet** equivalent to Windows frame-slot composition, per-slot retake, filter/text editing, or multi-photo print layout. Those remain explicit parity gaps.
+- android-ui.js was parsed with the JavaScript engine after the changes; syntax validation passed. Physical-device camera flow and a new APK build are still pending.
