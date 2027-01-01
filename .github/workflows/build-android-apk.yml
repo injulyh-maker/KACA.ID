@@ -112,7 +112,7 @@ jobs:
               assert required in java, 'Missing source-aware session retake: '+required
           for required in ('createSessionColorFilter(String id)', 'paint.setColorFilter(createSessionColorFilter(filterId))', 'new android.graphics.ColorMatrixColorFilter(matrix)'):
               assert required in java, 'Missing native session filter processing: '+required
-          for required in ('function androidSessionPhotoSources()', 'photoSession.filterConfirmed=false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
+          for required in ('function androidSessionPhotoSources()', 'filterConfirmed:false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
               assert required in ui_source, 'Missing Android session filter selection: '+required
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
           for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
