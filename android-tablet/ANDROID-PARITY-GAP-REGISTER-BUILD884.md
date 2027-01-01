@@ -22,6 +22,13 @@ Branch: `feature/android-parity-build884`
 | Retake | Integrated capture and result flow | Native last-photo discard and recapture | Partial |
 | Camera resume | Windows camera recovery and multi-camera support | WebView visibility + Activity resume recovery; tablet camera/PTP only | Platform-specific / partial |
 
+### Latest implementation note — payment bypass prevention
+
+- Android does not yet implement the Windows Voucher validation or QRIS checkout/status-verification contract.
+- The customer frame confirmation step now blocks entry into photo capture whenever Voucher or QRIS is enabled in booth settings. It explains that Android checkout is unavailable instead of silently starting a paid session without payment verification.
+- A genuinely free/no-payment booth can still start a session when both payment methods are explicitly disabled in settings.
+- This is a safety guard, not payment parity. The next required implementation is a real Android transaction adapter backed by the same voucher and QRIS server endpoints and verified payment callbacks used by Windows.
+
 ### Latest implementation note — slot mapping validation
 
 - Customer slot-to-photo mapping is now bounded on both sides: the WebView clamps each selected photo index to the captured-photo range, and the native composer independently rejects missing, negative, or out-of-range indexes before decoding bitmaps.
