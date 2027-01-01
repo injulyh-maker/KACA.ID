@@ -95,6 +95,20 @@ Consequences:
 Implement Phase 2 first: inventory every desktop API consumed by Windows `src/app.js` and its imported modules, then map each call to either a platform-neutral web API or a Windows/Android adapter method. This compatibility inventory is required before enabling the shared `app.js` on Android; blindly copying it would produce runtime errors or misleading controls.
 
 
+## Android multi-slot composition slice — 2027-01-01
+
+The Android beta now has an initial native multi-slot composition path on `feature/android-parity-build884`:
+
+- Each successful Android capture registers its original MediaStore URI with the active photo session.
+- The session layout uses the Windows-compatible normalized slot fields `x`, `y`, `w`, `h`, and `photo_index`; duplicate slot references can reuse the same source photo.
+- If no custom layout is available, Android generates a simple two-column layout from the session photo count.
+- Native composition center-crops each selected source into its slot, overlays the uploaded transparent PNG frame over the complete canvas, and saves one final JPEG under `Pictures/KACA-ID/Results`.
+- The session result UI receives the composed output; sharing and Android Print Framework actions use that final result.
+- Retake removes the last source from the active composition list and deletes its latest composed output, while preserving the original RAW photo in the archive.
+- CI now checks the JavaScript/native bridge and composition helpers before Gradle builds the APK.
+
+**Limitations / validation still required:** this is an initial Android composition implementation, not full Build 884 parity. The current Android frame import is still a single local PNG, layout editing and per-slot arbitrary photo reassignment are not yet ported, and composition must be exercised on physical tablets with varied frame aspect ratios, 1–8 source photos, duplicate `photo_index` layouts, retake, share and print. Android still uses `android-ui.js`; the shared Windows `src/app.js` session flow has not yet replaced it. Do not describe the APK as parity-complete until device tests and the shared-flow migration are complete.
+
 ## CI verification — 2027-01-01
 
 - Android workflow run: [#53092306559](https://github.com/injulyh-maker/KACA.ID/actions/runs/53092306559)
