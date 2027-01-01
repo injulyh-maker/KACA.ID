@@ -121,29 +121,37 @@ public class MainActivity extends Activity {
   }
  }
  void combine(Uri source){
-  Uri dest=null;boolean saved=false;
+  Uri dest=null;boolean saved=false;Bitmap photo=null,frame=null,result=null;
   try{
-   // Decode a bounded bitmap to avoid OOM on 50MP cameras.
+   // Decode a bounded bitmap to avoid OOM on high-resolution cameras.
    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
    try(InputStream is=getContentResolver().openInputStream(source)){BitmapFactory.decodeStream(is,null,o);}
+   if(o.outWidth<=0||o.outHeight<=0)throw new IOException("Dimensi foto tidak valid");
    int sample=1;while(o.outWidth/sample>2400||o.outHeight/sample>2400)sample*=2;
    o.inJustDecodeBounds=false;o.inSampleSize=sample;
-   Bitmap photo;try(InputStream is=getContentResolver().openInputStream(source)){photo=BitmapFactory.decodeStream(is,null,o);}
+   try(InputStream is=getContentResolver().openInputStream(source)){photo=BitmapFactory.decodeStream(is,null,o);}
    if(photo==null)throw new IOException("Foto kosong");
-   // Result orientation follows the captured JPEG metadata; do not stretch aspect ratio.
-   int width=photo.getWidth(),height=photo.getHeight();Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
+   // Preserve the decoded aspect ratio; overlay the frame across the full photo.
+   int width=photo.getWidth(),height=photo.getHeight();
+   result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
    canvas.drawBitmap(photo,0,0,null);
-   if(frameUri!=null){try(InputStream f=getContentResolver().openInputStream(frameUri)){Bitmap frame=BitmapFactory.decodeStream(f);if(frame!=null){canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));frame.recycle();}}}
-   photo.recycle();
+   if(frameUri!=null){
+    try(InputStream f=getContentResolver().openInputStream(frameUri)){frame=BitmapFactory.decodeStream(f);}
+    if(frame!=null)canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));
+   }
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RESULT-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
    dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
    try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("JPEG gagal disimpan");}
-   saved=true;lastResultUri=dest;
-   lastResult=result;JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name","").put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1);
+   saved=true;lastResultUri=dest;lastResult=result;result=null;
+   JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name","").put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1);
    queue.add(item);persistQueue();runOnUiThread(()->{preview.setImageBitmap(lastResult);updateStatus();message("Foto dan frame tersimpan di galeri. Sesi dapat disinkronkan nanti.");});
   }catch(Exception e){
    if(dest!=null&&!saved)try{getContentResolver().delete(dest,null,null);}catch(Exception ignored){}
    message("Gagal memproses foto: "+e.getMessage());
+  }finally{
+   if(photo!=null&&!photo.isRecycled())photo.recycle();
+   if(frame!=null&&!frame.isRecycled())frame.recycle();
+   if(result!=null&&!result.isRecycled())result.recycle();
   }
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
