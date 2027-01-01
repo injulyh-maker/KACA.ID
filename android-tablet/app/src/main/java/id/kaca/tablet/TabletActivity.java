@@ -21,6 +21,11 @@ import android.content.ContentValues;
 import android.content.ContentUris;
 import android.database.Cursor;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.Size;
 import android.util.Base64;
 import android.view.View;
@@ -45,6 +50,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the exact Windows sidebar, palette and responsive HTML/CSS shell.
@@ -61,6 +68,8 @@ public final class TabletActivity extends MainActivity {
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest webCameraRequest;
     private Uri lastVideoUri;
+    private final ArrayList<Uri> sessionSources=new ArrayList<>();
+    private final ArrayList<Uri> sessionIntermediateResults=new ArrayList<>();
     private static final String PTP_PERMISSION_ACTION="id.kaca.tablet.USB_CAMERA_PERMISSION";
     private int pendingUsbId=-1;
     private boolean pendingUsbCapture=false;
@@ -167,9 +176,10 @@ public final class TabletActivity extends MainActivity {
         Bitmap previous=lastResult;
         super.combine(source);
         if(lastResult==null||lastResult==previous)return;
-        // The WebView receives a compressed copy in onPhotoReady(); it does not
-        // retain the previous native bitmap. Release it after a successful new
-        // result to avoid one full-resolution bitmap accumulating per session.
+        synchronized(sessionSources){
+            sessionSources.add(source);
+            if(lastResultUri!=null)sessionIntermediateResults.add(lastResultUri);
+        }
         if(previous!=null&&!previous.isRecycled())previous.recycle();
         Bitmap bitmap=lastResult;
         int width=bitmap.getWidth();
@@ -183,6 +193,103 @@ public final class TabletActivity extends MainActivity {
         }
         if(scaled!=bitmap)scaled.recycle();
     }
+
+    private Bitmap decodeSessionPhoto(Uri uri)throws Exception{
+        BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
+        if(bounds.outWidth<=0||bounds.outHeight<=0)throw new IOException("Foto sumber tidak valid.");
+        int sample=1;while(bounds.outWidth/sample>2400||bounds.outHeight/sample>2400)sample*=2;
+        BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;
+        Bitmap decoded;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){decoded=BitmapFactory.decodeStream(in,null,opts);}
+        if(decoded==null)throw new IOException("Foto sumber tidak dapat dibaca.");
+        return orientFromExif(uri,decoded);
+    }
+
+    private static Rect centerCropRect(Bitmap bitmap,float targetRatio){
+        int w=bitmap.getWidth(),h=bitmap.getHeight();float ratio=(float)w/h;
+        if(ratio>targetRatio){int crop=Math.max(1,Math.round(h*targetRatio));int left=(w-crop)/2;return new Rect(left,0,left+crop,h);}
+        int crop=Math.max(1,Math.round(w/targetRatio));int top=(h-crop)/2;return new Rect(0,top,w,top+crop);
+    }
+
+    private JSONArray defaultSessionLayout(int count){
+        JSONArray slots=new JSONArray();int cols=count==1?1:2,rows=(int)Math.ceil(count/(double)cols);
+        float gap=.025f,margin=.05f,w=(1f-margin*2-gap*(cols-1))/cols,h=(1f-margin*2-gap*(rows-1))/rows;
+        for(int i=0;i<count;i++){
+            int row=i/cols,col=i%cols;
+            JSONObject slot=new JSONObject();
+            try{slot.put("x",margin+col*(w+gap)).put("y",margin+row*(h+gap)).put("w",w).put("h",h).put("photo_index",i);slots.put(slot);}catch(Exception ignored){}
+        }
+        return slots;
+    }
+
+    private void composePhotoSession(String rawLayout){
+        worker.execute(()->{
+            ArrayList<Uri> sources;
+            ArrayList<Uri> oldResults;
+            synchronized(sessionSources){sources=new ArrayList<>(sessionSources);oldResults=new ArrayList<>(sessionIntermediateResults);}
+            Uri dest=null;boolean saved=false;Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();
+            try{
+                if(sources.isEmpty())throw new IOException("Belum ada foto pada sesi.");
+                JSONArray slots=new JSONArray(rawLayout==null||rawLayout.isEmpty()?"[]":rawLayout);
+                if(slots.length()==0)slots=defaultSessionLayout(sources.size());
+                int maxIndex=0;
+                for(int i=0;i<slots.length();i++)maxIndex=Math.max(maxIndex,slots.getJSONObject(i).optInt("photo_index",i));
+                if(maxIndex>=sources.size())throw new IOException("Layout meminta foto yang belum diambil.");
+                if(frameUri!=null){try(java.io.InputStream in=getContentResolver().openInputStream(frameUri)){frame=BitmapFactory.decodeStream(in);}}
+                for(Uri source:sources)decoded.add(decodeSessionPhoto(source));
+                int width=frame!=null?frame.getWidth():decoded.get(0).getWidth();
+                int height=frame!=null?frame.getHeight():decoded.get(0).getHeight();
+                float scale=Math.min(1f,2400f/Math.max(width,height));width=Math.max(1,Math.round(width*scale));height=Math.max(1,Math.round(height*scale));
+                result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(result);canvas.drawColor(Color.WHITE);
+                Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
+                for(int i=0;i<slots.length();i++){
+                    JSONObject slot=slots.getJSONObject(i);int photoIndex=slot.optInt("photo_index",i);
+                    float x=clamp01(slot.optDouble("x",0)),y=clamp01(slot.optDouble("y",0));
+                    float w=clampSize(slot.optDouble("w",1)),h=clampSize(slot.optDouble("h",1));
+                    RectF target=new RectF(x*width,y*height,Math.min(width,(x+w)*width),Math.min(height,(y+h)*height));
+                    if(target.width()<1||target.height()<1)continue;
+                    Bitmap photo=decoded.get(photoIndex);Rect crop=centerCropRect(photo,target.width()/target.height());
+                    canvas.drawBitmap(photo,crop,target,paint);
+                }
+                if(frame!=null)canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint);
+                ContentValues values=new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
+                values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
+                dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+                if(dest==null)throw new IOException("Tidak dapat membuat file hasil komposisi.");
+                try(OutputStream out=getContentResolver().openOutputStream(dest)){
+                    if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("Hasil komposisi gagal disimpan.");
+                }
+                saved=true;
+                Uri finalUri=dest;
+                Bitmap previous=lastResult;lastResult=result;result=null;lastResultUri=finalUri;
+                if(previous!=null&&!previous.isRecycled())previous.recycle();
+                for(Uri old:oldResults)if(!old.equals(finalUri))try{getContentResolver().delete(old,null,null);}catch(Exception ignored){}
+                synchronized(sessionSources){sessionIntermediateResults.clear();sessionIntermediateResults.add(finalUri);}
+                Bitmap output=lastResult;int maxWidth=960;
+                Bitmap scaled=output.getWidth()>maxWidth?Bitmap.createScaledBitmap(output,maxWidth,Math.max(1,(int)((double)output.getHeight()*maxWidth/output.getWidth())),true):output;
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                if(scaled.compress(Bitmap.CompressFormat.JPEG,78,bytes)){
+                    String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+                    js("window.kacaAndroid?.onSessionComposed("+JSONObject.quote(encoded)+")");
+                }else throw new IOException("Preview komposisi gagal dibuat.");
+                if(scaled!=output)scaled.recycle();
+            }catch(Exception e){
+                if(dest!=null&&!saved)try{getContentResolver().delete(dest,null,null);}catch(Exception ignored){}
+                notice("Komposisi multi-slot gagal: "+e.getMessage());
+                js("window.kacaAndroid?.onSessionComposeFailed("+JSONObject.quote(e.getMessage()==null?"Kesalahan komposisi":e.getMessage())+")");
+            }finally{
+                for(Bitmap bitmap:decoded)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
+                if(frame!=null&&!frame.isRecycled())frame.recycle();
+                if(result!=null&&!result.isRecycled())result.recycle();
+            }
+        });
+    }
+    private static float clamp01(double v){return (float)Math.max(0d,Math.min(.98d,v));}
+    private static float clampSize(double v){return (float)Math.max(.02d,Math.min(1d,v));}
 
     private void recordVideo(){
         try{
@@ -440,6 +547,13 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void probeUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,false));}
         @JavascriptInterface public void captureUsbPtp(int id){runOnUiThread(()->requestPtpOperation(id,true));}
         @JavascriptInterface public void capture(){runOnUiThread(()->TabletActivity.this.capture());}
+        @JavascriptInterface public void beginPhotoSession(){
+            synchronized(sessionSources){sessionSources.clear();sessionIntermediateResults.clear();}
+        }
+        @JavascriptInterface public void composeSession(String layoutJson){
+            if(layoutJson==null||layoutJson.length()>20000){notice("Layout sesi tidak valid.");return;}
+            composePhotoSession(layoutJson);
+        }
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
         @JavascriptInterface public void setFrame(String dataUrl){
@@ -458,16 +572,17 @@ public final class TabletActivity extends MainActivity {
         }
         @JavascriptInterface public void discardLastPhoto(){runOnUiThread(()->{
             Uri result=lastResultUri;
-            if(result==null){notice("Tidak ada hasil terakhir yang dapat dihapus.");return;}
             try{
-                int deleted=getContentResolver().delete(result,null,null);
-                if(deleted>0){
-                    lastResultUri=null;
-                    if(lastResult!=null&&!lastResult.isRecycled())lastResult.recycle();
-                    lastResult=null;
-                    notice("Hasil terakhir dihapus. Silakan ambil ulang foto.");
-                }else notice("Hasil terakhir tidak dapat dihapus dari galeri.");
-            }catch(Exception e){notice("Gagal menghapus hasil terakhir: "+e.getMessage());}
+                if(result!=null)getContentResolver().delete(result,null,null);
+                synchronized(sessionSources){
+                    if(!sessionSources.isEmpty())sessionSources.remove(sessionSources.size()-1);
+                    if(!sessionIntermediateResults.isEmpty())sessionIntermediateResults.remove(sessionIntermediateResults.size()-1);
+                }
+                lastResultUri=null;
+                if(lastResult!=null&&!lastResult.isRecycled())lastResult.recycle();
+                lastResult=null;
+                notice("Hasil slot terakhir dihapus. Foto asli tetap ada di arsip.");
+            }catch(Exception e){notice("Gagal menyiapkan retake: "+e.getMessage());}
         });}
         @JavascriptInterface public void shareLastPhoto(){runOnUiThread(()->{
             if(lastResultUri==null){notice("Belum ada foto untuk dibagikan.");return;}
