@@ -269,7 +269,7 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 
 
 /* Touch-friendly direct positioning for the frame text overlay. */
-.android-text-canvas{position:relative;display:block;min-height:190px;margin-top:14px;overflow:hidden;border:1px dashed #7890ad;border-radius:12px;background:linear-gradient(135deg,#17243a,#263c5b);touch-action:pan-y}
+.android-text-canvas{position:relative;display:block;min-height:190px;margin-top:14px;overflow:hidden;border:1px dashed #7890ad;border-radius:12px;background:linear-gradient(135deg,#17243a,#263c5b);touch-action:none}
 .android-text-canvas .android-text-preview{position:absolute;left:50%;top:88%;display:block;width:max-content;max-width:90%;min-height:0;margin:0;padding:7px 12px;border:1px solid rgba(255,255,255,.55);border-radius:8px;background:rgba(9,20,38,.35);font-weight:700;text-align:center;overflow-wrap:anywhere;text-shadow:0 1px 3px #000;transform:translate(-50%,-50%);touch-action:none;cursor:grab;user-select:none}
 .android-text-canvas .android-text-preview:active{cursor:grabbing}
 .android-text-hint{margin:8px 0 0;font-size:12px;color:var(--muted-color,#64748b)}
