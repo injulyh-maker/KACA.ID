@@ -76,6 +76,8 @@ jobs:
               assert required in ui_source, 'Capture flow does not enforce disabled session modes: '+required
           for required in ('readUiSettings(){', 'saveUiSettings(String raw){', 'ui_settings_json'):
               assert required in java, 'Missing native settings persistence: '+required
+          for required in ('readSettings(){return readUiSettings();}', 'writeSettings(String raw){return saveUiSettings(raw);}', 'readEvents(){', 'writeEvents(String raw){', 'event_store_json', '2000000', 'data.opt("events")'):
+              assert required in java, 'Missing Windows-compatible settings/events bridge: '+required
           for required in ("typeof native?.readUiSettings==='function'?native.readUiSettings():'{}'", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
               assert required in ui_source, 'Missing WebView/native settings integration: '+required
           # Native camera cancellation must not leave orphaned pending MediaStore rows.
