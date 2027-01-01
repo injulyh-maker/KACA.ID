@@ -9,4 +9,5 @@ android {
 // Loads Windows operator HTML/CSS safely into Android WebView.
 dependencies {
     implementation "androidx.webkit:webkit:1.12.1"
+    implementation "androidx.exifinterface:exifinterface:1.3.7"
 }
