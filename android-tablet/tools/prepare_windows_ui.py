@@ -68,7 +68,8 @@ for rel in linked:
     shutil.copy2(source, target)
     copied.append(rel)
 
-shutil.copy2(repo / "android-tablet/ui/android-platform-adapter.js", out / "android-platform-adapter.js")\nshutil.copy2(repo / "android-tablet/ui/android-ui.js", out / "android-ui.js")
+shutil.copy2(repo / "android-tablet/ui/android-platform-adapter.js", out / "android-platform-adapter.js")
+shutil.copy2(repo / "android-tablet/ui/android-ui.js", out / "android-ui.js")
 shutil.copy2(repo / "android-tablet/ui/android-ui.css", out / "android-ui.css")
 
 # Keep bundled brand/icons and fonts, but never ship operator recordings,
