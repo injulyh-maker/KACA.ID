@@ -22,6 +22,13 @@ Branch: `feature/android-parity-build884`
 | Retake | Integrated capture and result flow | Native last-photo discard and recapture | Partial |
 | Camera resume | Windows camera recovery and multi-camera support | WebView visibility + Activity resume recovery; tablet camera/PTP only | Platform-specific / partial |
 
+### Latest implementation note — customer session stage indicator
+
+- Added the five-stage customer photo-session indicator matching the Windows Build 884 labels and order: Transaksi, Pilih Frame, Foto, Filter, Hasil.
+- The active stage is highlighted and completed stages are marked separately. The indicator appears on the customer frame confirmation, capture, filter review, composition progress, and final result screens.
+- On Android, the transaction stage is only considered passed when both payment methods are explicitly disabled for a free booth. This visual indicator does not implement Voucher/QRIS and must not be interpreted as payment parity.
+- The indicator is responsive for narrow phone/tablet widths. Physical-device layout validation remains pending.
+
 ### Latest implementation note — payment bypass prevention
 
 - Android does not yet implement the Windows Voucher validation or QRIS checkout/status-verification contract.
