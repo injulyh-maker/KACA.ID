@@ -456,6 +456,19 @@ public final class TabletActivity extends MainActivity {
                 }catch(Exception e){notice("Gagal menyimpan frame: "+e.getMessage());}
             });
         }
+        @JavascriptInterface public void discardLastPhoto(){runOnUiThread(()->{
+            Uri result=lastResultUri;
+            if(result==null){notice("Tidak ada hasil terakhir yang dapat dihapus.");return;}
+            try{
+                int deleted=getContentResolver().delete(result,null,null);
+                if(deleted>0){
+                    lastResultUri=null;
+                    if(lastResult!=null&&!lastResult.isRecycled())lastResult.recycle();
+                    lastResult=null;
+                    notice("Hasil terakhir dihapus. Silakan ambil ulang foto.");
+                }else notice("Hasil terakhir tidak dapat dihapus dari galeri.");
+            }catch(Exception e){notice("Gagal menghapus hasil terakhir: "+e.getMessage());}
+        });}
         @JavascriptInterface public void shareLastPhoto(){runOnUiThread(()->{
             if(lastResultUri==null){notice("Belum ada foto untuk dibagikan.");return;}
             Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_STREAM,lastResultUri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
