@@ -198,3 +198,5 @@ body.android-tablet-ui #androidCaptureVideo[hidden]{display:none!important}
 body.android-tablet-ui #capturePreview .preview-start-button,
 body.android-tablet-ui #capturePreview .preview-bottom-controls{z-index:5}
 body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
+
+.android-session-thumbnails{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin:16px 0}.android-session-thumbnails figure{margin:0;min-width:0;padding:8px;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;background:var(--panel-bg,#fff)}.android-session-thumbnails img{display:block;width:100%;height:180px;object-fit:contain;background:#101b2d;border-radius:8px}.android-session-thumbnails figcaption{font-size:12px;text-align:center;margin-top:7px;font-weight:600}
