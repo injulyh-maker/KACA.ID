@@ -395,7 +395,7 @@ public final class TabletActivity extends MainActivity {
                 return false;
             }
         }
-        @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
+        @JavascriptInterface public String version(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "0.9.93-beta";}}
         @JavascriptInterface public void configure(String raw){
             try{
                 if(raw==null||raw.length()>300)throw new Exception("Input pengaturan tidak valid");
