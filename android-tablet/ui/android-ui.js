@@ -395,7 +395,7 @@ function androidSessionLayout(){
  if(configured.length&&sourceIndexes.length<=count){
   return configured.map((slot,i)=>{
    const source=Number.isInteger(Number(slot.photo_index))&&Number(slot.photo_index)>=0?Number(slot.photo_index):i;
-   return {x:Number(slot.x)||0,y:Number(slot.y)||0,w:Number(slot.w)||1,h:Number(slot.h)||1,photo_index:Math.max(0,sourceIndexes.indexOf(source))};
+   return {x:Number(slot.x)||0,y:Number(slot.y)||0,w:Number(slot.w)||1,h:Number(slot.h)||1,photo_index:Math.max(0,Number(photoSession?.slotSources?.[i]??sourceIndexes.indexOf(source)))};
   });
  }
  const cols=count===1?1:2,rows=Math.ceil(count/cols),gap=.025,margin=.05,w=(1-margin*2-gap*(cols-1))/cols,h=(1-margin*2-gap*(rows-1))/rows;
@@ -408,8 +408,19 @@ function showPhotoSessionResult(completedComposition=false){
   if(!filters.some(f=>f.id===photoSession.filter))photoSession.filter='original';
   if(!Number.isInteger(photoSession.previewIndex)||photoSession.previewIndex<0||photoSession.previewIndex>=photos.length)photoSession.previewIndex=photos.length-1;
   const previewIndex=photoSession.previewIndex;
-  display('output',panel('Pilih Filter Foto',`<p class="muted">Periksa setiap foto, pilih foto untuk pratinjau, lalu tentukan filter yang akan diterapkan ke seluruh hasil sesi.</p><div class="android-result"><img id="androidFilterPreview" src="${photos[previewIndex]}" alt="Pratinjau foto ${previewIndex+1}" style="max-width:100%;max-height:300px;object-fit:contain;filter:${filters.find(f=>f.id===photoSession.filter).css}"></div><div class="android-session-thumbnails" id="androidFilterPhotoPicker">${photos.map((src,i)=>`<button type="button" class="android-filter-photo ${i===previewIndex?'is-selected':''}" data-android-photo-index="${i}" aria-pressed="${i===previewIndex}"><img src="${src}" alt="Pilih foto ${i+1}"><span>Foto ${i+1}</span></button>`).join('')}</div><div class="android-filter-grid">${filters.map(f=>`<button type="button" class="btn ${photoSession.filter===f.id?'':'secondary'}" data-android-filter="${f.id}">${f.name}</button>`).join('')}</div><div class="android-action-row"><button class="btn" id="applyAndroidFilter">Terapkan Filter & Susun Hasil</button><button class="btn secondary" id="skipAndroidFilter">Lanjut tanpa Filter</button></div>`));
+  const configuredSlots=Array.isArray(settings.layoutSlots)?settings.layoutSlots:[];
+  const slotCount=configuredSlots.length||count;
+  const sourceIndexes=androidSessionPhotoSources();
+  if(!Array.isArray(photoSession.slotSources)||photoSession.slotSources.length!==slotCount){
+   photoSession.slotSources=Array.from({length:slotCount},(_,i)=>{
+    if(configuredSlots.length){const source=Number.isInteger(Number(configuredSlots[i]?.photo_index))?Number(configuredSlots[i].photo_index):i;const mapped=sourceIndexes.indexOf(source);return mapped>=0?Math.min(mapped,count-1):Math.min(i,count-1);}
+    return Math.min(i,count-1);
+   });
+  }
+  const slotPickerHtml=Array.from({length:slotCount},(_,i)=>`<label class="android-slot-choice"><b>Slot ${i+1}</b><select data-android-slot-source="${i}">${photos.map((src,n)=>`<option value="${n}" ${Number(photoSession.slotSources[i])===n?'selected':''}>Gunakan Foto ${n+1}</option>`).join('')}</select></label>`).join('');
+  display('output',panel('Pilih Filter Foto',`<p class="muted">Periksa setiap foto, pilih foto untuk pratinjau, lalu tentukan filter yang akan diterapkan ke seluruh hasil sesi.</p><div class="android-result"><img id="androidFilterPreview" src="${photos[previewIndex]}" alt="Pratinjau foto ${previewIndex+1}" style="max-width:100%;max-height:300px;object-fit:contain;filter:${filters.find(f=>f.id===photoSession.filter).css}"></div><div class="android-session-thumbnails" id="androidFilterPhotoPicker">${photos.map((src,i)=>`<button type="button" class="android-filter-photo ${i===previewIndex?'is-selected':''}" data-android-photo-index="${i}" aria-pressed="${i===previewIndex}"><img src="${src}" alt="Pilih foto ${i+1}"><span>Foto ${i+1}</span></button>`).join('')}</div><div class="android-slot-picker"><h4>Pilih Foto untuk Setiap Slot Frame</h4><p class="muted">Pilih foto yang mengisi tiap slot. Foto yang sama boleh digunakan lebih dari sekali.</p><div class="android-slot-choice-grid">${slotPickerHtml}</div></div><div class="android-filter-grid">${filters.map(f=>`<button type="button" class="btn ${photoSession.filter===f.id?'':'secondary'}" data-android-filter="${f.id}">${f.name}</button>`).join('')}</div><div class="android-action-row"><button class="btn" id="applyAndroidFilter">Terapkan Filter & Susun Hasil</button><button class="btn secondary" id="skipAndroidFilter">Lanjut tanpa Filter</button></div>`));
   document.querySelectorAll('[data-android-photo-index]').forEach(button=>button.onclick=()=>{photoSession.previewIndex=Number(button.dataset.androidPhotoIndex);const img=$('#androidFilterPreview');if(img){img.src=photos[photoSession.previewIndex];img.alt='Pratinjau foto '+(photoSession.previewIndex+1);}document.querySelectorAll('[data-android-photo-index]').forEach(b=>{const active=b===button;b.classList.toggle('is-selected',active);b.setAttribute('aria-pressed',String(active));});});
+  document.querySelectorAll('[data-android-slot-source]').forEach(select=>select.onchange=()=>{photoSession.slotSources[Number(select.dataset.androidSlotSource)]=Number(select.value);});
   document.querySelectorAll('[data-android-filter]').forEach(button=>button.onclick=()=>{photoSession.filter=button.dataset.androidFilter;const f=filters.find(x=>x.id===photoSession.filter);const img=$('#androidFilterPreview');if(img)img.style.filter=f?.css||'none';document.querySelectorAll('[data-android-filter]').forEach(b=>b.classList.toggle('secondary',b!==button));});
   const apply=()=>{photoSession.filterConfirmed=true;showPhotoSessionResult(false);};
   $('#applyAndroidFilter').onclick=apply;$('#skipAndroidFilter').onclick=()=>{photoSession.filter='original';apply();};
