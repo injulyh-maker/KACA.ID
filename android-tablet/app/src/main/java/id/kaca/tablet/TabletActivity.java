@@ -257,8 +257,22 @@ public final class TabletActivity extends MainActivity {
             Uri dest=null;boolean saved=false;Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();
             try{
                 if(sources.isEmpty())throw new IOException("Belum ada foto pada sesi.");
-                JSONArray slots=new JSONArray(rawLayout==null||rawLayout.isEmpty()?"[]":rawLayout);
+                JSONObject request=new JSONObject(rawLayout==null||rawLayout.isEmpty()?"{}":rawLayout);
+                JSONArray slots=request.optJSONArray("slots");
+                if(slots==null)slots=new JSONArray(rawLayout==null||rawLayout.isEmpty()?"[]":rawLayout);
                 if(slots.length()==0)slots=defaultSessionLayout(sources.size());
+                JSONObject textOverlay=request.optJSONObject("text");
+                String overlayText=textOverlay==null?"":textOverlay.optString("value","").trim();
+                if(overlayText.length()>100)throw new IOException("Teks frame maksimal 100 karakter.");
+                float textX=(float)Math.max(.05,Math.min(.95,textOverlay==null?.5:textOverlay.optDouble("x",.5)));
+                float textY=(float)Math.max(.05,Math.min(.95,textOverlay==null?.88:textOverlay.optDouble("y",.88)));
+                float textSize=(float)Math.max(15,Math.min(150,textOverlay==null?50:textOverlay.optDouble("size",50)));
+                int textColor;
+                try{textColor=Color.parseColor(textOverlay==null?"#ffffff":textOverlay.optString("color","#ffffff"));}
+                catch(IllegalArgumentException badColor){throw new IOException("Warna teks tidak valid.");}
+                String textFont=textOverlay==null?"sans":textOverlay.optString("font","sans");
+                if(!"sans".equals(textFont)&&!"serif".equals(textFont)&&!"mono".equals(textFont)&&!"script".equals(textFont))
+                    throw new IOException("Font teks tidak didukung.");
                 if(slots.length()>32)throw new IOException("Jumlah slot frame melebihi batas aman.");
                 for(int i=0;i<slots.length();i++){
                     JSONObject slot=slots.optJSONObject(i);
@@ -290,6 +304,17 @@ public final class TabletActivity extends MainActivity {
                     paint.setColorFilter(null);
                 }
                 if(frame!=null)canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint);
+                if(!overlayText.isEmpty()){
+                    Paint textPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+                    textPaint.setColor(textColor);
+                    textPaint.setTextSize(textSize*width/1000f);
+                    int typefaceStyle="script".equals(textFont)?Typeface.ITALIC:Typeface.NORMAL;
+                    Typeface typeface="serif".equals(textFont)?Typeface.SERIF:"mono".equals(textFont)?Typeface.MONOSPACE:Typeface.SANS_SERIF;
+                    textPaint.setTypeface(Typeface.create(typeface,typefaceStyle));
+                    textPaint.setTextAlign(Paint.Align.CENTER);
+                    textPaint.setShadowLayer(Math.max(1f,width/900f),0,Math.max(1f,width/900f),Color.argb(150,0,0,0));
+                    canvas.drawText(overlayText,textX*width,textY*height,textPaint);
+                }
                 ContentValues values=new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
