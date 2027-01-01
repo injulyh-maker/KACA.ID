@@ -395,7 +395,9 @@ function androidSessionLayout(){
  if(configured.length&&sourceIndexes.length<=count){
   return configured.map((slot,i)=>{
    const source=Number.isInteger(Number(slot.photo_index))&&Number(slot.photo_index)>=0?Number(slot.photo_index):i;
-   return {x:Number(slot.x)||0,y:Number(slot.y)||0,w:Number(slot.w)||1,h:Number(slot.h)||1,photo_index:Math.max(0,Number(photoSession?.slotSources?.[i]??sourceIndexes.indexOf(source)))};
+   const selected=Number(photoSession?.slotSources?.[i]??sourceIndexes.indexOf(source));
+   const photoIndex=Number.isInteger(selected)?Math.max(0,Math.min(Math.max(0,count-1),selected)):0;
+   return {x:Number(slot.x)||0,y:Number(slot.y)||0,w:Number(slot.w)||1,h:Number(slot.h)||1,photo_index:photoIndex};
   });
  }
  const cols=count===1?1:2,rows=Math.ceil(count/cols),gap=.025,margin=.05,w=(1-margin*2-gap*(cols-1))/cols,h=(1-margin*2-gap*(rows-1))/rows;
