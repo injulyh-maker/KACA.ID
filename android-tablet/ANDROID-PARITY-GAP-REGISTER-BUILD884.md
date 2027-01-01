@@ -80,3 +80,11 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Do not replace the Windows `app.js` entry with an incomplete adapter.
 - Do not fake unsupported camera, Live Photo, cloud or printer functions.
 - Keep all work on `feature/android-parity-build884`; do not merge to `main` or deploy to production as part of this work.
+
+
+### Latest implementation note — Android frame text overlay
+
+- Added customer text controls to Android filter review: up to 100 characters, sans/serif/mono/italic font, color, size and top/center/bottom placement.
+- Text settings are sent with the frame-slot layout to the native Android composer. Android Canvas renders the text into the final JPEG after the saved frame PNG, so it is part of the exported and printed image.
+- This is a functional subset of Windows Build 884 text tools; drag-to-position, imported/custom font catalogue and exact canvas preview parity are still missing. Physical-device font metrics and print-size validation remain pending.
+- Changes are isolated on `feature/android-parity-build884`; no APK build or device test is claimed.
