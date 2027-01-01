@@ -35,6 +35,11 @@ jobs:
           node --check android-tablet/ui/android-ui.js
           test -s android-tablet/app/src/main/assets/www/index.html
           test -s android-tablet/app/src/main/assets/www/style.css
+          test -s android-tablet/app/src/main/assets/www/neo-blue.css
+          test -s android-tablet/app/src/main/assets/www/interactive-guide.css
+          test -s android-tablet/app/src/main/assets/www/modern-ui-motion.js
+          test -s android-tablet/app/src/main/assets/www/interactive-guide.js
+          test -s android-tablet/app/src/main/assets/www/operator_gallery.js
       - name: Check Android responsive layout and settings
         run: |
           python3 - <<'PY'
