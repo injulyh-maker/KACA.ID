@@ -27,6 +27,7 @@ Branch: `feature/android-parity-build884`
 - Android now reads the persisted booth PNG through `AndroidBooth.getFramePreview()` and reloads it in the admin Frame & Layout editor after app restart.
 - Starting PHOTO from the dashboard now opens a customer-facing **Pilih Frame Foto** confirmation page before capture. It displays the actual active booth frame, or explicitly shows **Tanpa Frame** when no valid PNG is saved.
 - This is a single active-frame confirmation, **not** a multi-frame customer catalog or selectable frame list. Those remain unimplemented until Android has a real frame catalog and metadata contract.
+- During filter review, customers can now assign any captured photo to each configured frame slot, including reusing the same photo in multiple slots. The selected mapping is passed to the native composition call. This covers slot-to-photo assignment, but does not yet implement Windows' full framed canvas/text tools.
 - The next capture step begins the Android photo session only after the customer presses **LANJUT KE FOTO**. Transaction/Voucher/QRIS is still not implemented in the Android photo flow; no simulated payment option was added.
 - Changes are committed on `feature/android-parity-build884`; no production deployment or AR branch changes.
 
