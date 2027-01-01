@@ -28,7 +28,7 @@ html = html.replace(
     'name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"',
 )
 html = html.replace('<script src="sounds.js"></script>', "")
-html = html.replace('<script src="app.js"></script>', '<script src="android-ui.js"></script>')
+html = html.replace('<script src="app.js"></script>', '<script src="android-platform-adapter.js"></script><script src="android-ui.js"></script>')
 if '<script src="android-ui.js"></script>' not in html:
     raise SystemExit("Unexpected Windows HTML: no app.js script entry")
 
@@ -56,7 +56,7 @@ copied = []
 for rel in linked:
     if "://" in rel or rel.startswith(("data:", "blob:", "#")):
         continue
-    if rel in ("app.js", "sounds.js", "android-ui.js", "android-ui.css"):
+    if rel in ("app.js", "sounds.js", "android-platform-adapter.js", "android-ui.js", "android-ui.css"):
         continue
     source = (web / rel).resolve()
     if not source.is_relative_to(web.resolve()):
@@ -68,7 +68,7 @@ for rel in linked:
     shutil.copy2(source, target)
     copied.append(rel)
 
-shutil.copy2(repo / "android-tablet/ui/android-ui.js", out / "android-ui.js")
+shutil.copy2(repo / "android-tablet/ui/android-platform-adapter.js", out / "android-platform-adapter.js")\nshutil.copy2(repo / "android-tablet/ui/android-ui.js", out / "android-ui.js")
 shutil.copy2(repo / "android-tablet/ui/android-ui.css", out / "android-ui.css")
 
 # Keep bundled brand/icons and fonts, but never ship operator recordings,
