@@ -66,6 +66,13 @@ jobs:
           for required in ('ptpCameraSelect', 'native.captureUsbPtp', 'native.probeUsbPtp', 'onPtpReport'):
               assert required in js, 'Missing DSLR capture UI: '+required
           assert 'usbPrinters' in printer, 'Missing attached USB printer discovery'
+          # Camera preview recovery must be wired from both WebView visibility and Activity resume.
+          ui_source=Path('android-tablet/ui/android-ui.js').read_text()
+          for required in ('function resumeAndroidPreview()', 'onHostResume:()=>{setTimeout(resumeAndroidPreview,180);}', "document.addEventListener('visibilitychange'"):
+              assert required in ui_source, 'Missing camera resume recovery: '+required
+          for required in ('protected void onResume()', 'window.kacaAndroid?.onHostResume?.()'):
+              assert required in java, 'Missing Activity resume bridge: '+required
+          print('Camera preview recovery after Activity resume and WebView visibility verified')
           print('Responsive settings, PTP capture, USB printer discovery, 4R/2R printing and audio verified')
           PY
       - name: Build APK for device testing
