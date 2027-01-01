@@ -199,7 +199,7 @@ public final class TabletActivity extends MainActivity {
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
         try(java.io.InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
         if(bounds.outWidth<=0||bounds.outHeight<=0)throw new IOException("Foto sumber tidak valid.");
-        int sample=1;while(bounds.outWidth/sample>2400||bounds.outHeight/sample>2400)sample*=2;
+        int sample=1;while(bounds.outWidth/sample>1600||bounds.outHeight/sample>1600)sample*=2;
         BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;
         Bitmap decoded;
         try(java.io.InputStream in=getContentResolver().openInputStream(uri)){decoded=BitmapFactory.decodeStream(in,null,opts);}
