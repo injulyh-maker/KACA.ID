@@ -120,3 +120,5 @@ A new `android-platform-adapter.js` now provides a promise-based `window.kaca` f
 - android-ui.js was parsed with the JavaScript engine after the changes; syntax validation passed. Physical-device camera flow and a new APK build are still pending.
 
 - CI guard updated to recognize the new `preserveSession` capture signature and assert the sequential multi-photo flow before building the APK.
+
+- Added per-shot and final-shot retake controls. The native bridge removes only the latest composed result MediaStore item before a replacement capture; original camera files remain intact. CI now asserts the native cleanup and retake controls. JavaScript syntax validation passed; physical tablet validation remains required.
