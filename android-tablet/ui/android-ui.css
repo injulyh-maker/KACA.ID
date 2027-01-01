@@ -204,3 +204,9 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .android-filter-grid .btn{min-height:44px;white-space:normal}
 @media(min-width:760px){.android-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Build 884 parity: selectable source-photo preview in session filter review. */
+.android-filter-photo{display:flex;flex-direction:column;gap:6px;min-width:88px;max-width:112px;padding:6px;border:2px solid var(--border-color,#cbd5e1);border-radius:10px;background:var(--panel-bg,#fff);color:inherit;cursor:pointer}
+.android-filter-photo img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
+.android-filter-photo span{font-size:12px;font-weight:700;text-align:center}
+.android-filter-photo.is-selected{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb33}
