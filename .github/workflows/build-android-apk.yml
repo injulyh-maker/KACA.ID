@@ -78,6 +78,9 @@ jobs:
               assert required in java, 'Missing native settings persistence: '+required
           for required in ("typeof native?.readUiSettings==='function'?native.readUiSettings():'{}'", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
               assert required in ui_source, 'Missing WebView/native settings integration: '+required
+          # Native camera cancellation must not leave orphaned pending MediaStore rows.
+          for required in ('if(pendingCameraUri!=null)', 'void discardPendingCameraPhoto()', 'pendingCameraUri=null;', 'Pemotretan dibatalkan. File sementara dibersihkan.', 'getContentResolver().delete(source,null,null)'):
+              assert required in java, 'Missing camera cancellation cleanup: '+required
           # Native operator gallery: only app-owned KACA.ID MediaStore folders are listed/shared.
           for required in ('String listGallery(String filter)', 'Pictures/KACA-ID/%', 'Pictures/KACA-ID/Originals/', 'Pictures/KACA-ID/Results/', 'items.length()<60', 'loadThumbnail(uri', 'shareGalleryItem(String rawUri)', 'folder.startsWith("Pictures/KACA-ID/")'):
               assert required in java, 'Missing or unsafe native gallery behavior: '+required
