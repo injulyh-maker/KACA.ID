@@ -107,6 +107,12 @@ display(video?'videoCapture':'capture',`<div class="capture-grid"><div class="pa
 }else void livePreview('androidCaptureVideo');
 let busy=false;const start=async()=>{if(busy)return;busy=true;const n=Number($('#shotCountdown').value)||0;settings.countdown=n;save();const action=()=>{if(video)native.recordVideo();else{const src=document.getElementById('ptpCameraSelect')?.value||'tablet';if(src.startsWith('usb:')){const status=document.getElementById('captureStatus');if(status)status.textContent='Memotret DSLR USB/PTP dan mengunduh JPEG...';native.captureUsbPtp(Number(src.slice(4)));}else native.capture();}};for(let i=n;i>0;i--){if(page!==(video?'videoCapture':'capture')){busy=false;return;}const overlay=$('#countOverlay');if(!overlay)break;overlay.hidden=false;overlay.textContent=i;androidPlayAudio('countdown',i);await new Promise(res=>setTimeout(res,1000));}if(page!==(video?'videoCapture':'capture')){busy=false;return;}if($('#countOverlay'))$('#countOverlay').hidden=true;if(!video)androidPlayAudio('shutter',0);action();busy=false;};$('#flowStart').onclick=start;$('#takePhoto').onclick=start;}
 function frames(){
+ try{
+  if(typeof native?.getFramePreview==='function'){
+   const saved=String(native.getFramePreview()||'');
+   if(saved.startsWith('data:image/png;base64,'))framePreview=saved;
+  }
+ }catch(e){console.warn('Tidak dapat memuat preview frame tersimpan',e);}
  let slots=Array.isArray(settings.layoutSlots)&&settings.layoutSlots.length
   ?settings.layoutSlots.map((s,i)=>({x:Number(s.x)||0,y:Number(s.y)||0,w:Number(s.w)||.45,h:Number(s.h)||.42,photo_index:Number.isInteger(Number(s.photo_index))?Number(s.photo_index):i}))
   :Array.from({length:Math.min(8,Math.max(1,Number(settings.photoCount)||3))},(_,i)=>{const n=Math.min(8,Math.max(1,Number(settings.photoCount)||3)),cols=n===1?1:2,rows=Math.ceil(n/cols),gap=.025,margin=.05,w=(1-margin*2-gap*(cols-1))/cols,h=(1-margin*2-gap*(rows-1))/rows;return{x:margin+(i%cols)*(w+gap),y:margin+Math.floor(i/cols)*(h+gap),w,h,photo_index:i};});
