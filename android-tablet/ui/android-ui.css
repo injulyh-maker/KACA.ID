@@ -254,3 +254,15 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-photo-flow-step.is-done{color:#176044;border-color:rgba(38,145,102,.35);background:rgba(38,145,102,.08)}
 .android-photo-flow-step.is-done b{color:#fff;background:#25835e}
 @media(max-width:560px){.android-photo-flow-steps{gap:4px;padding:7px}.android-photo-flow-step{flex-direction:column;gap:4px;padding:7px 2px;font-size:10px}.android-photo-flow-step b{width:22px;height:22px;flex-basis:22px}.android-photo-flow-step span{max-width:100%}}
+
+
+/* Build 884 Android: text overlay editor for final native composition. */
+.android-text-editor{margin:18px 0;padding:16px;border:1px solid var(--border-color,#dbe3ef);border-radius:14px;background:var(--panel-bg,#fff);color:var(--text-color,#172033)}
+.android-text-editor h4{margin:0 0 6px}
+.android-text-field{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:650}
+.android-text-field input,.android-text-field select{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid var(--border-color,#cbd5e1);border-radius:9px;background:var(--input-bg,#fff);color:inherit}
+.android-text-field input[type=color]{min-height:42px;padding:4px}
+.android-text-field input[type=range]{padding:0;accent-color:#185b9d}
+.android-text-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.android-text-preview{display:grid;place-items:center;min-height:76px;margin-top:14px;padding:12px;border-radius:10px;background:linear-gradient(135deg,#17243a,#263c5b);font-weight:700;text-align:center;overflow-wrap:anywhere;text-shadow:0 1px 3px #000}
+@media(max-width:560px){.android-text-controls{grid-template-columns:1fr}}
