@@ -372,6 +372,30 @@ public final class TabletActivity extends MainActivity {
                 return false;
             }
         }
+
+        // Shared-renderer compatibility slice: keep settings/events in the same JSON
+        // shape as Windows while storing them in Android's durable private preferences.
+        @JavascriptInterface public String readSettings(){return readUiSettings();}
+        @JavascriptInterface public boolean writeSettings(String raw){return saveUiSettings(raw);}
+        @JavascriptInterface public String readEvents(){
+            try{return prefs.getString("event_store_json","{\"activeEventId\":null,\"events\":[]}");}
+            catch(Exception e){return "{\"activeEventId\":null,\"events\":[]}";}
+        }
+        @JavascriptInterface public boolean writeEvents(String raw){
+            try{
+                if(raw==null||raw.length()>2000000)throw new Exception("Ukuran data event terlalu besar");
+                Object parsed=new org.json.JSONTokener(raw).nextValue();
+                if(!(parsed instanceof JSONObject))throw new Exception("Format data event tidak valid");
+                JSONObject data=(JSONObject)parsed;
+                if(!(data.opt("events") instanceof org.json.JSONArray))throw new Exception("Daftar event tidak valid");
+                if(!prefs.edit().putString("event_store_json",raw).commit())throw new Exception("Penyimpanan Android gagal");
+                return true;
+            }catch(Exception e){
+                notice("Data event tidak dapat disimpan: "+e.getMessage());
+                return false;
+            }
+        }
+        @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
         @JavascriptInterface public void configure(String raw){
             try{
                 if(raw==null||raw.length()>300)throw new Exception("Input pengaturan tidak valid");
