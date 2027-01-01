@@ -86,13 +86,13 @@ jobs:
           for required in ('if(pendingCameraUri!=null)', 'void discardPendingCameraPhoto()', 'pendingCameraUri=null;', 'Pemotretan dibatalkan. File sementara dibersihkan.', 'getContentResolver().delete(source,null,null)'):
               assert required in java, 'Missing camera cancellation cleanup: '+required
           # Photo composition must release temporary decoded bitmaps on both success and failure.
-          for required in ('Bitmap photo=null,frame=null,result=null;', 'if(photo!=null&&!photo.isRecycled())photo.recycle();', 'if(frame!=null&&!frame.isRecycled())frame.recycle();', 'if(result!=null&&!result.isRecycled())result.recycle();', 'saved=true;lastResultUri=dest;lastResult=result;result=null;'):
+          for required in ('Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();', 'for(Bitmap bitmap:decoded)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();', 'if(frame!=null&&!frame.isRecycled())frame.recycle();', 'if(result!=null&&!result.isRecycled())result.recycle();', 'saved=true;', 'Bitmap previous=lastResult;lastResult=result;result=null;lastResultUri=finalUri;'):
               assert required in java, 'Missing Android composition bitmap cleanup: '+required
           # Cloud sync is bounded to the server's 250-session limit and never drops unconfirmed rows.
           for required in ('Math.min(250,queue.size())', 'accepted!=count', 'queue.remove(0)', 'persistQueue();', 'Antrean lokal kosong.', 'Sisa "+queue.size()+" sesi tetap tersimpan.', '0.9.93-beta'):
               assert required in java, 'Missing safe batched Cloud sync behavior: '+required
           # Failed Android image composition must remove only its incomplete result row.
-          for required in ('Uri dest=null;boolean saved=false;', 'saved=true;lastResultUri=dest;', 'if(dest!=null&&!saved)', 'getContentResolver().delete(dest,null,null)'):
+          for required in ('Uri dest=null;boolean saved=false;', 'Uri finalUri=dest;', 'synchronized(sessionSources){sessionIntermediateResults.clear();sessionIntermediateResults.add(finalUri);}', 'if(dest!=null&&!saved)', 'getContentResolver().delete(dest,null,null)'):
               assert required in java, 'Missing incomplete result cleanup: '+required
           # Native operator gallery: only app-owned KACA.ID MediaStore folders are listed/shared.
           for required in ('String listGallery(String filter)', 'Pictures/KACA-ID/%', 'Pictures/KACA-ID/Originals/', 'Pictures/KACA-ID/Results/', 'items.length()<60', 'loadThumbnail(uri', 'shareGalleryItem(String rawUri)', 'folder.startsWith("Pictures/KACA-ID/")'):
@@ -106,12 +106,15 @@ jobs:
           # Session photos are composed into a single final frame using Windows-compatible normalized slot geometry.
           for required in ('sessionSources.add(source)', 'composePhotoSession(String rawLayout,String filterId)', 'defaultSessionLayout(int count)', 'centerCropRect(Bitmap bitmap,float targetRatio)', 'canvas.drawBitmap(frame,null,new Rect(0,0,width,height),paint)', 'onSessionComposed(', 'onSessionComposeFailed('):
               assert required in java, 'Missing native multi-slot composition: '+required
-          for required in ('beginPhotoSession()', 'composeSession(String layoutJson,String filterId)', 'function androidSessionLayout()', 'function showPhotoSessionResult(completedComposition=false)', 'native.beginPhotoSession?.()', 'native.composeSession(JSON.stringify(androidSessionLayout()),photoSession?.filter||\'original\')', 'onSessionComposed:(base64)=>', 'onSessionComposeFailed:(message)=>'):
+          for required in ('beginPhotoSession()', 'composeSession(String layoutJson,String filterId)', 'function androidSessionLayout()', 'function showPhotoSessionResult(completedComposition=false)', 'native.beginPhotoSession?.()', 'native.composeSession(JSON.stringify({slots:androidSessionLayout(),text:photoSession?.textOverlay', 'onSessionComposed:(base64)=>', 'onSessionComposeFailed:(message)=>'):
               assert required in java+ui_source, 'Missing Android multi-slot session wiring: '+required
           for required in ('sessionSources.remove(sessionSources.size()-1)', 'sessionIntermediateResults.remove(sessionIntermediateResults.size()-1)', 'Foto asli tetap ada di arsip.'):
               assert required in java, 'Missing source-aware session retake: '+required
           for required in ('createSessionColorFilter(String id)', 'paint.setColorFilter(createSessionColorFilter(filterId))', 'new android.graphics.ColorMatrixColorFilter(matrix)'):
               assert required in java, 'Missing native session filter processing: '+required
+          # Frame text editor must be included in the actual native JPEG.
+          for required in ('JSONObject textOverlay=request.optJSONObject("text");', 'canvas.drawText(overlayText,drawX,drawY,textPaint);', 'textPaint.setTextSize(textSize*width/1000f);', 'Paint.FontMetrics metrics=textPaint.getFontMetrics();', 'native.composeSession(JSON.stringify({slots:androidSessionLayout(),text:photoSession?.textOverlay'):
+              assert required in java+ui_source, 'Missing Android frame text composition: '+required
           for required in ('function androidSessionPhotoSources()', 'filterConfirmed:false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
               assert required in ui_source, 'Missing Android session filter selection: '+required
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
