@@ -365,7 +365,7 @@ public final class TabletActivity extends MainActivity {
                 if(raw==null||raw.length()>1000000)throw new Exception("Ukuran pengaturan terlalu besar");
                 Object parsed=new org.json.JSONTokener(raw).nextValue();
                 if(!(parsed instanceof JSONObject))throw new Exception("Format pengaturan tidak valid");
-                prefs.edit().putString("ui_settings_json",raw).apply();
+                if(!prefs.edit().putString("ui_settings_json",raw).commit())throw new Exception("Penyimpanan Android gagal");
                 return true;
             }catch(Exception e){
                 notice("Pengaturan tidak dapat disimpan: "+e.getMessage());
