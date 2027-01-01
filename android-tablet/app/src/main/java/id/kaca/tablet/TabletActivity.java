@@ -83,6 +83,15 @@ public final class TabletActivity extends MainActivity {
     }
 
 
+    @Override protected void onResume(){
+        super.onResume();
+        // WebView camera streams can be revoked while the tablet sleeps or the app is backgrounded.
+        // Ask the active Android UI to reacquire only its current preview after the Activity resumes.
+        if(web!=null)web.postDelayed(()->{
+            if(web!=null)web.evaluateJavascript("window.kacaAndroid?.onHostResume?.()",null);
+        },350);
+    }
+
     @Override void draw() {
         // MainActivity uses these for native session processing callbacks.
         state=new TextView(this);
