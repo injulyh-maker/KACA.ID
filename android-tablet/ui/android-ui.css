@@ -221,3 +221,19 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-session-progress-dots span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;border:1px solid #b8c5d6;color:#536174;font-size:11px;font-weight:700}
 .android-session-progress-dots span.is-done{background:#2563eb;border-color:#2563eb;color:#fff}
 .android-session-progress-dots span.is-current{border:2px solid #2563eb;color:#1d4ed8}
+
+/* Build 884 parity: customer-facing confirmation of the booth's persisted active frame. */
+.android-customer-frame-flow{max-width:1120px;margin:0 auto;padding:clamp(16px,3vw,30px);color:var(--text-color,#172033)}
+.android-customer-frame-flow h2{margin:8px 0;font-size:clamp(24px,3vw,34px)}
+.android-customer-frame-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);gap:22px;align-items:center;margin:22px 0;padding:clamp(14px,2.5vw,24px);border:1px solid var(--border-color,#dbe3ef);border-radius:18px;background:var(--panel-bg,#fff)}
+.android-customer-frame-preview{display:grid;place-items:center;min-height:260px;max-height:560px;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#17243a,#263c5b)}
+.android-customer-frame-preview img{display:block;max-width:100%;max-height:540px;object-fit:contain}
+.android-customer-no-frame{display:grid;gap:8px;justify-items:center;padding:28px;color:#fff;text-align:center}
+.android-customer-no-frame span{font-size:44px;opacity:.8}
+.android-customer-no-frame small{opacity:.75}
+.android-customer-frame-meta{display:grid;gap:10px;align-content:center}
+.android-customer-frame-meta b{font-size:20px}
+.android-customer-frame-meta span,.android-customer-frame-note{color:var(--muted-color,#64748b);line-height:1.6}
+.android-customer-frame-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.android-customer-frame-note{margin-top:18px;font-size:12px}
+@media(max-width:680px){.android-customer-frame-card{grid-template-columns:1fr}.android-customer-frame-preview{min-height:220px}.android-customer-frame-actions .btn{flex:1}}
