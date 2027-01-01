@@ -99,6 +99,10 @@ jobs:
               assert required in java, 'Missing or unsafe native gallery behavior: '+required
           for required in ("function archive(){", "native.listGallery(filter)", "load('originals')", "load('results')", "native.shareGalleryItem(button.dataset.uri||'')"):
               assert required in ui_source, 'Missing Android operator gallery UI: '+required
+          for required in ('discardLastPhoto(){runOnUiThread', 'lastResultUri=null;', 'lastResult=null;'):
+              assert required in java, 'Missing safe native retake cleanup: '+required
+          for required in ('function retakeSessionPhoto()', "native.discardLastPhoto()", 'id="retakeCurrentPhoto"', 'id="retakeLast"'):
+              assert required in ui_source, 'Missing Android per-shot retake UI: '+required
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
           for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
               assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
