@@ -1,11 +1,11 @@
-# KACA.ID Android parity audit — build 777 baseline
+# KACA.ID Android parity audit — Windows build 884 baseline
 
 Date: 2027-01-01
 
 ## Scope and safety
 
-- Windows baseline: `feature/camera-resume-recovery-build777`
-- Windows baseline commit: `2b6a66e5f32f0a7cfaab4373a8b69e58db3225b5`
+- Windows baseline: successful Windows installer workflow #884 on `feature/camera-resume-recovery-build884`
+- Windows build #884 commit: `2b6a66e5f32f0a7cfaab4373a8b69e58db3225b5`
 - Android baseline is the Android source currently present on that same branch. Do not substitute the older `android-parity-implementation` branch without reviewing its changes.
 - This work is isolated on `feature/android-parity-build777`.
 - Do not merge to `main`, deploy to the production VPS, or resume AR Beta.
@@ -47,7 +47,7 @@ These are platform adapters, not UI replacements. Keep them and connect them to 
 
 ### 4. Version metadata is inconsistent with the current Windows baseline
 
-The Android Gradle file on the build 777 branch reports `0.9.93-beta` / versionCode 93. The older Android parity branch separately reported `0.9.115-beta`. The active Android source must be audited and versioned from the selected build 777 baseline; do not assume the older branch is newer or more complete.
+The Android Gradle file on the build 884 baseline reports `0.9.93-beta` / versionCode 93. The older Android parity branch separately reported `0.9.115-beta`. The active Android source must be audited and versioned from the selected build 777 baseline; do not assume the older branch is newer or more complete.
 
 ### 5. Shared Windows runtime API versus Android bridge API
 
@@ -87,7 +87,7 @@ Consequences:
 - Android packages every local asset referenced by the shared Windows HTML.
 - The same settings fields and session state transitions are used on Windows and Android.
 - Android hardware actions call native adapters; unavailable capabilities are disclosed honestly.
-- Build 777 Windows branch, production and AR Beta remain unchanged.
+- Windows build 884 baseline, production and AR Beta remain unchanged.
 - APK artifact is only shared after successful workflow completion and artifact verification.
 
 ## Immediate next engineering task
