@@ -133,7 +133,35 @@ function sessionSettings(){
  display('sessionSettings',panel('Pengaturan Sesi',`<p class="muted">Atur alur booth Android. Live Photo dan cetak langsung Windows belum tersedia.</p><div class="android-settings-section"><h4>Mode yang Ditampilkan</h4><div class="form-grid"><div class="field"><label><input id="enablePhoto" type="checkbox" ${settings.enablePhotoMode?'checked':''}> Aktifkan PHOTO</label></div><div class="field"><label><input id="enableVideo" type="checkbox" ${settings.enableVideoMode?'checked':''}> Aktifkan VIDEO</label></div></div></div><div class="android-settings-section"><h4>Countdown & Hasil</h4><div class="form-grid"><div class="field"><label for="defaultCountdown">Countdown Foto / Video</label><select id="defaultCountdown">${[0,3,5,10].map(n=>`<option value="${n}" ${Number(settings.countdown)===n?'selected':''}>${n===0?'Tanpa countdown':n+' detik'}</option>`).join('')}</select></div>${qualityFields()}</div></div><div class="android-action-row"><button class="btn" id="saveSession">Simpan Pengaturan Sesi</button><button class="btn secondary" id="goGeneral">Pengaturan Umum</button></div>`));
  $('#saveSession').onclick=()=>{settings.enablePhotoMode=$('#enablePhoto').checked;settings.enableVideoMode=$('#enableVideo').checked;saveCaptureOptions();};$('#goGeneral').onclick=generalSettings;
 }
-function archive(){const s=status();const n=Number(s.pending||0);display('archive',panel('Arsip Sesi',`<p class="muted">Hasil foto asli dan hasil dalam frame disimpan di <b>Pictures/KACA-ID</b> pada tablet. Sesi yang belum disinkronkan: <b>${n}</b>.</p><div class="android-action-row"><button class="btn secondary" id="openGallery">Buka Galeri</button><button class="btn" id="syncSessions">Sinkronkan Cloud</button>${lastPhoto?'<button class="btn secondary" id="sharePhoto">Bagikan Foto</button>':''}</div>${lastPhoto?`<img style="max-height:350px;max-width:100%;object-fit:contain" src="${lastPhoto}" alt="Hasil terakhir">`:''}`));$('#openGallery').onclick=()=>native.openGallery();$('#syncSessions').onclick=()=>native.sync();$('#sharePhoto')?.addEventListener('click',()=>native.shareLastPhoto());}
+function archive(){
+ const pending=Number(status().pending||0);
+ display('archive',panel('Arsip Sesi',`<p class="muted">Katalog foto KACA.ID dari folder <b>Pictures/KACA-ID</b>. Foto asli dan hasil berbingkai tetap tersimpan di tablet. Sesi menunggu Cloud: <b>${pending}</b>.</p><div class="android-action-row"><button class="btn secondary" id="archiveAll">Semua Foto</button><button class="btn secondary" id="archiveOriginals">Foto Asli</button><button class="btn secondary" id="archiveResults">Hasil Frame</button><button class="btn secondary" id="archiveRefresh">Muat Ulang</button></div><div class="android-action-row"><button class="btn" id="syncSessions">Sinkronkan Cloud</button><button class="btn secondary" id="openGallery">Galeri Android</button>${lastPhoto?'<button class="btn secondary" id="sharePhoto">Bagikan Hasil Terakhir</button>':''}</div><div id="archiveStatus" class="notice">Memuat katalog foto…</div><div id="archiveItems" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:14px"></div>${lastPhoto?`<img style="max-height:260px;max-width:100%;object-fit:contain;margin-top:16px" src="${lastPhoto}" alt="Hasil terakhir">`:''}`));
+ let current='all';
+ const load=(filter)=>{
+  current=filter;
+  const statusEl=$('#archiveStatus'),grid=$('#archiveItems');
+  if(statusEl)statusEl.textContent='Membaca foto dari penyimpanan tablet…';
+  if(grid)grid.innerHTML='';
+  try{
+   if(typeof native.listGallery!=='function')throw Error('Bridge katalog belum tersedia. Perbarui APK.');
+   const response=JSON.parse(native.listGallery(filter)||'{}');
+   if(!response.ok)throw Error(response.error||'Penyimpanan tidak dapat dibaca.');
+   const items=Array.isArray(response.items)?response.items:[];
+   if(statusEl)statusEl.textContent=items.length?`Menampilkan ${items.length} foto terbaru (maksimal 60).`:'Belum ada foto pada kategori ini.';
+   if(!grid)return;
+   grid.innerHTML=items.map((item,i)=>`<article style="min-width:0;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;padding:8px;background:var(--panel-bg,#fff)"><img src="${item.thumbnail||''}" alt="Foto ${i+1}" style="width:100%;height:145px;object-fit:contain;background:#101b2d;border-radius:8px"><div style="font-size:12px;font-weight:600;overflow-wrap:anywhere;margin-top:7px">${esc(item.name||'Foto KACA.ID')}</div><small class="muted">${esc((item.folder||'').includes('/Originals/')?'Foto asli':'Hasil frame')} · ${item.date?esc(new Date(Number(item.date)*1000).toLocaleString('id-ID')):'Tanggal tidak tersedia'}</small><button type="button" class="btn secondary archive-share" data-uri="${esc(item.uri||'')}" style="width:100%;margin-top:8px">Bagikan</button></article>`).join('');
+   grid.querySelectorAll('.archive-share').forEach(button=>button.addEventListener('click',()=>native.shareGalleryItem(button.dataset.uri||'')));
+  }catch(error){if(statusEl)statusEl.textContent='Katalog gagal dimuat: '+error.message;}
+ };
+ $('#archiveAll').onclick=()=>load('all');
+ $('#archiveOriginals').onclick=()=>load('originals');
+ $('#archiveResults').onclick=()=>load('results');
+ $('#archiveRefresh').onclick=()=>load(current);
+ $('#syncSessions').onclick=()=>native.sync();
+ $('#openGallery').onclick=()=>native.openGallery();
+ $('#sharePhoto')?.addEventListener('click',()=>native.shareLastPhoto());
+ load('all');
+}
 function saveNativeOptions(){
  if(typeof native.configure==='function')native.configure(JSON.stringify({jpegQuality:settings.jpegQuality,videoDuration:settings.videoDuration}));
 }
