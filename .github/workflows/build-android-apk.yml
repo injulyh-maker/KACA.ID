@@ -50,7 +50,7 @@ jobs:
               assert required in js, 'Missing Android setting: '+required
           for required in ('dashboard-mode .studio-dashboard', 'max-height:620px', 'android-drawer-open', 'overflow:visible!important', 'overflow-y:auto!important', 'android-settings-tabs', 'android-settings-pane[hidden]'):
               assert required in css, 'Missing responsive override: '+required
-          java=Path('android-tablet/app/src/main/java/id/kaca/tablet/TabletActivity.java').read_text()
+          java=Path('android-tablet/app/src/main/java/id/kaca/tablet/TabletActivity.java').read_text() + '\\n' + Path('android-tablet/app/src/main/java/id/kaca/tablet/MainActivity.java').read_text()
           printer=Path('android-tablet/app/src/main/java/id/kaca/tablet/AndroidPhotoPrinter.java').read_text()
           for required in ('enhanceGeneralAndroid()', 'function androidPrinters()', 'function scanAndroidHardware()', 'native.printLastPhoto', 'androidPlayAudio', 'android-settings-tab'):
               assert required in js, 'Missing native Android UI: '+required
