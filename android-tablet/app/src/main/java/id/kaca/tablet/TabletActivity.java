@@ -315,9 +315,13 @@ public final class TabletActivity extends MainActivity {
                     textPaint.setTextAlign(Paint.Align.CENTER);
                     float measured=textPaint.measureText(overlayText);
                     float maxTextWidth=width*.9f;
-                    if(measured>maxTextWidth&&measured>0)textPaint.setTextSize(textPaint.getTextSize()*(maxTextWidth/measured));
+                    if(measured>maxTextWidth&&measured>0){textPaint.setTextSize(textPaint.getTextSize()*(maxTextWidth/measured));measured=textPaint.measureText(overlayText);}
+                    float drawX=Math.max(measured/2f,Math.min(width-measured/2f,textX*width));
+                    Paint.FontMetrics metrics=textPaint.getFontMetrics();
+                    float textHeight=metrics.descent-metrics.ascent;
+                    float drawY=Math.max(-metrics.ascent,Math.min(height-metrics.descent,textY*height-(metrics.ascent+metrics.descent)/2f));
                     textPaint.setShadowLayer(Math.max(1f,width/900f),0,Math.max(1f,width/900f),Color.argb(150,0,0,0));
-                    canvas.drawText(overlayText,textX*width,textY*height,textPaint);
+                    canvas.drawText(overlayText,drawX,drawY,textPaint);
                 }
                 ContentValues values=new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
