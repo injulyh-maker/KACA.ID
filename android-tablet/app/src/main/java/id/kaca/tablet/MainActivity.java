@@ -120,7 +120,9 @@ public class MainActivity extends Activity {
    else if(source!=null){try{getContentResolver().delete(source,null,null);}catch(Exception ignored){}message("Pemotretan dibatalkan. File sementara dibersihkan.");}
   }
  }
- void combine(Uri source){try{
+ void combine(Uri source){
+  Uri dest=null;boolean saved=false;
+  try{
    // Decode a bounded bitmap to avoid OOM on 50MP cameras.
    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
    try(InputStream is=getContentResolver().openInputStream(source)){BitmapFactory.decodeStream(is,null,o);}
@@ -132,13 +134,17 @@ public class MainActivity extends Activity {
    int width=photo.getWidth(),height=photo.getHeight();Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
    canvas.drawBitmap(photo,0,0,null);
    if(frameUri!=null){try(InputStream f=getContentResolver().openInputStream(frameUri)){Bitmap frame=BitmapFactory.decodeStream(f);if(frame!=null){canvas.drawBitmap(frame,null,new Rect(0,0,width,height),new Paint(Paint.FILTER_BITMAP_FLAG));frame.recycle();}}}
+   photo.recycle();
    android.content.ContentValues values=new android.content.ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-RESULT-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
-   Uri dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
+   dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);if(dest==null)throw new IOException("Tidak dapat menyimpan hasil");
    try(OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("JPEG gagal disimpan");}
-   lastResultUri=dest;
+   saved=true;lastResultUri=dest;
    lastResult=result;JSONObject item=new JSONObject().put("id",UUID.randomUUID().toString()).put("finished_at",new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.ROOT).format(new Date())).put("event_name","").put("mode","PHOTO").put("payment_method","").put("amount_idr",0).put("verified_paid",false).put("photo_count",1);
    queue.add(item);persistQueue();runOnUiThread(()->{preview.setImageBitmap(lastResult);updateStatus();message("Foto dan frame tersimpan di galeri. Sesi dapat disinkronkan nanti.");});
-  }catch(Exception e){message("Gagal memproses foto: "+e.getMessage());}
+  }catch(Exception e){
+   if(dest!=null&&!saved)try{getContentResolver().delete(dest,null,null);}catch(Exception ignored){}
+   message("Gagal memproses foto: "+e.getMessage());
+  }
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
  void sync(){try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
