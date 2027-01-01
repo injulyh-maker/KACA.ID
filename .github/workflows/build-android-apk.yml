@@ -78,6 +78,12 @@ jobs:
               assert required in java, 'Missing native settings persistence: '+required
           for required in ("typeof native?.readUiSettings==='function'?native.readUiSettings():'{}'", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
               assert required in ui_source, 'Missing WebView/native settings integration: '+required
+          # Native operator gallery: only app-owned KACA.ID MediaStore folders are listed/shared.
+          for required in ('String listGallery(String filter)', 'Pictures/KACA-ID/%', 'Pictures/KACA-ID/Originals/', 'Pictures/KACA-ID/Results/', 'items.length()<60', 'loadThumbnail(uri', 'shareGalleryItem(String rawUri)', 'folder.startsWith("Pictures/KACA-ID/")'):
+              assert required in java, 'Missing or unsafe native gallery behavior: '+required
+          for required in ("function archive(){", "native.listGallery(filter)", "load('originals')", "load('results')", "native.shareGalleryItem(button.dataset.uri||'')"):
+              assert required in ui_source, 'Missing Android operator gallery UI: '+required
+          print('Android operator gallery filtering, thumbnail loading and scoped sharing verified')
           print('UI settings migration and SharedPreferences persistence verified')
           print('Session PHOTO/VIDEO enablement guards verified')
           print('Camera preview recovery after Activity resume and WebView visibility verified')
