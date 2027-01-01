@@ -22,6 +22,14 @@ Branch: `feature/android-parity-build884`
 | Retake | Integrated capture and result flow | Native last-photo discard and recapture | Partial |
 | Camera resume | Windows camera recovery and multi-camera support | WebView visibility + Activity resume recovery; tablet camera/PTP only | Platform-specific / partial |
 
+### Latest implementation note — customer frame confirmation
+
+- Android now reads the persisted booth PNG through `AndroidBooth.getFramePreview()` and reloads it in the admin Frame & Layout editor after app restart.
+- Starting PHOTO from the dashboard now opens a customer-facing **Pilih Frame Foto** confirmation page before capture. It displays the actual active booth frame, or explicitly shows **Tanpa Frame** when no valid PNG is saved.
+- This is a single active-frame confirmation, **not** a multi-frame customer catalog or selectable frame list. Those remain unimplemented until Android has a real frame catalog and metadata contract.
+- The next capture step begins the Android photo session only after the customer presses **LANJUT KE FOTO**. Transaction/Voucher/QRIS is still not implemented in the Android photo flow; no simulated payment option was added.
+- Changes are committed on `feature/android-parity-build884`; no production deployment or AR branch changes.
+
 ## Known Android-native boundaries
 
 The following Windows functions cannot be declared complete by copying the Windows UI. Each requires a real Android implementation and device test:
