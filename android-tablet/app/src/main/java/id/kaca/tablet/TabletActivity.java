@@ -313,6 +313,9 @@ public final class TabletActivity extends MainActivity {
                     Typeface typeface="serif".equals(textFont)?Typeface.SERIF:"mono".equals(textFont)?Typeface.MONOSPACE:Typeface.SANS_SERIF;
                     textPaint.setTypeface(Typeface.create(typeface,typefaceStyle));
                     textPaint.setTextAlign(Paint.Align.CENTER);
+                    float measured=textPaint.measureText(overlayText);
+                    float maxTextWidth=width*.9f;
+                    if(measured>maxTextWidth&&measured>0)textPaint.setTextSize(textPaint.getTextSize()*(maxTextWidth/measured));
                     textPaint.setShadowLayer(Math.max(1f,width/900f),0,Math.max(1f,width/900f),Color.argb(150,0,0,0));
                     canvas.drawText(overlayText,textX*width,textY*height,textPaint);
                 }
