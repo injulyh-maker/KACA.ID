@@ -4,6 +4,7 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.graphics.*;
+import androidx.exifinterface.media.ExifInterface;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.view.*;
@@ -120,6 +121,27 @@ public class MainActivity extends Activity {
    else if(source!=null){try{getContentResolver().delete(source,null,null);}catch(Exception ignored){}message("Pemotretan dibatalkan. File sementara dibersihkan.");}
   }
  }
+ Bitmap orientFromExif(Uri source,Bitmap bitmap)throws Exception{
+  if(bitmap==null)return null;
+  int orientation=ExifInterface.ORIENTATION_NORMAL;
+  try(InputStream input=getContentResolver().openInputStream(source)){
+   if(input!=null)orientation=new ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);
+  }
+  Matrix matrix=new Matrix();
+  switch(orientation){
+   case ExifInterface.ORIENTATION_ROTATE_90:matrix.setRotate(90);break;
+   case ExifInterface.ORIENTATION_ROTATE_180:matrix.setRotate(180);break;
+   case ExifInterface.ORIENTATION_ROTATE_270:matrix.setRotate(270);break;
+   case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:matrix.setScale(-1,1);break;
+   case ExifInterface.ORIENTATION_FLIP_VERTICAL:matrix.setScale(1,-1);break;
+   case ExifInterface.ORIENTATION_TRANSPOSE:matrix.setRotate(90);matrix.postScale(-1,1);break;
+   case ExifInterface.ORIENTATION_TRANSVERSE:matrix.setRotate(270);matrix.postScale(-1,1);break;
+   default:return bitmap;
+  }
+  Bitmap oriented=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);
+  if(oriented!=bitmap&&!bitmap.isRecycled())bitmap.recycle();
+  return oriented;
+ }
  void combine(Uri source){
   Uri dest=null;boolean saved=false;Bitmap photo=null,frame=null,result=null;
   try{
@@ -131,6 +153,7 @@ public class MainActivity extends Activity {
    o.inJustDecodeBounds=false;o.inSampleSize=sample;
    try(InputStream is=getContentResolver().openInputStream(source)){photo=BitmapFactory.decodeStream(is,null,o);}
    if(photo==null)throw new IOException("Foto kosong");
+   photo=orientFromExif(source,photo);
    // Preserve the decoded aspect ratio; overlay the frame across the full photo.
    int width=photo.getWidth(),height=photo.getHeight();
    result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(result);
