@@ -200,3 +200,7 @@ body.android-tablet-ui #capturePreview .preview-bottom-controls{z-index:5}
 body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 
 .android-session-thumbnails{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin:16px 0}.android-session-thumbnails figure{margin:0;min-width:0;padding:8px;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;background:var(--panel-bg,#fff)}.android-session-thumbnails img{display:block;width:100%;height:180px;object-fit:contain;background:#101b2d;border-radius:8px}.android-session-thumbnails figcaption{font-size:12px;text-align:center;margin-top:7px;font-weight:600}
+
+.android-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.android-filter-grid .btn{min-height:44px;white-space:normal}
+@media(min-width:760px){.android-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
