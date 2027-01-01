@@ -156,10 +156,29 @@ public class MainActivity extends Activity {
  }
  void persistQueue(){JSONArray a=new JSONArray();for(JSONObject q:queue)a.put(q);prefs.edit().putString("pending",a.toString()).apply();}
  void sync(){try{verifiedLicense();}catch(Exception e){message(e.getMessage());return;}
-  worker.execute(()->{try{JSONObject request=new JSONObject().put("version","0.9.90-tablet").put("remote_until",0).put("sessions",new JSONArray(queue));
-   JSONObject response=request("/api/agent/sync",request,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
-   int synced=response.optInt("accepted_sessions",0);queue.clear();persistQueue();runOnUiThread(()->{updateStatus();message("Sinkronisasi berhasil: "+synced+" sesi.");});
-  }catch(Exception e){message("Sinkronisasi akan dicoba lagi: "+e.getMessage());}});
+  worker.execute(()->{
+   int total=0;
+   try{
+    // The Cloud API accepts at most 250 sessions per request. Remove only a
+    // confirmed batch; an interrupted retry is safe because the server upserts by session UUID.
+    while(!queue.isEmpty()){
+     int count=Math.min(250,queue.size());
+     JSONArray batch=new JSONArray();
+     for(int i=0;i<count;i++)batch.put(queue.get(i));
+     JSONObject payload=new JSONObject().put("version","0.9.93-beta").put("remote_until",0).put("sessions",batch);
+     JSONObject response=request("/api/agent/sync",payload,null,prefs.getString("booth_id",""),prefs.getString("booth_key",""));
+     if(!response.optBoolean("ok"))throw new Exception("Cloud tidak mengonfirmasi sync");
+     int accepted=response.optInt("accepted_sessions",-1);
+     if(accepted!=count)throw new Exception("Cloud menerima "+accepted+" dari "+count+" sesi. Data yang belum terkonfirmasi tetap disimpan.");
+     for(int i=0;i<count;i++)queue.remove(0);
+     persistQueue();
+     total+=accepted;
+    }
+    int synced=total;runOnUiThread(()->{updateStatus();message("Sinkronisasi berhasil: "+synced+" sesi. Antrean lokal kosong.");});
+   }catch(Exception e){
+    int synced=total;runOnUiThread(()->{updateStatus();message("Sinkronisasi parsial: "+synced+" sesi terkonfirmasi. Sisa "+queue.size()+" sesi tetap tersimpan. "+e.getMessage());});
+   }
+  });
  }
  @Override public void onDestroy(){worker.shutdown();super.onDestroy();}
 }
