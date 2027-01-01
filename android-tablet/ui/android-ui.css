@@ -237,3 +237,9 @@ body.android-tablet-ui #ptpCameraSelect{max-width:100%;min-width:0}
 .android-customer-frame-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .android-customer-frame-note{margin-top:18px;font-size:12px}
 @media(max-width:680px){.android-customer-frame-card{grid-template-columns:1fr}.android-customer-frame-preview{min-height:220px}.android-customer-frame-actions .btn{flex:1}}
+/* Build 884 parity: customer chooses the captured source for every frame slot. */
+.android-slot-picker{margin:18px 0;padding:14px;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;background:var(--panel-bg,#fff)}
+.android-slot-picker h4{margin:0 0 6px}
+.android-slot-choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}
+.android-slot-choice{display:grid;gap:6px;font-size:13px;color:var(--text-color,#172033)}
+.android-slot-choice select{width:100%;min-width:0;padding:10px;border:1px solid var(--border-color,#cbd5e1);border-radius:9px;background:var(--input-bg,#fff);color:inherit}
