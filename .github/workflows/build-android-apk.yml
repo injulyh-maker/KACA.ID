@@ -76,7 +76,7 @@ jobs:
               assert required in ui_source, 'Capture flow does not enforce disabled session modes: '+required
           for required in ('readUiSettings(){', 'saveUiSettings(String raw){', 'ui_settings_json'):
               assert required in java, 'Missing native settings persistence: '+required
-          for required in ("native?.readUiSettings()", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
+          for required in ("typeof native?.readUiSettings==='function'?native.readUiSettings():'{}'", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
               assert required in ui_source, 'Missing WebView/native settings integration: '+required
           print('UI settings migration and SharedPreferences persistence verified')
           print('Session PHOTO/VIDEO enablement guards verified')
