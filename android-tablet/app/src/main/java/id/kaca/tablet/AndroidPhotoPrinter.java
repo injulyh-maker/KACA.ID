@@ -105,7 +105,7 @@ final class AndroidPhotoPrinter {
                 if(cancel.isCanceled()){callback.onLayoutCancelled();return;}
                 PrintDocumentInfo info=new PrintDocumentInfo.Builder("KACA-ID-"+chosen.id+".pdf")
                         .setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO).setPageCount(1).build();
-                callback.onLayoutFinished(info,true);
+                callback.onLayoutFinished(info,!newAttributes.equals(oldAttributes));
             }
             @Override public void onWrite(android.print.PageRange[] pages,ParcelFileDescriptor destination,
                                           CancellationSignal cancel,WriteResultCallback callback){
@@ -113,6 +113,9 @@ final class AndroidPhotoPrinter {
                     PdfDocument doc=new PdfDocument();
                     try{
                         if(cancel.isCanceled()){callback.onWriteCancelled();return;}
+                        boolean pageRequested=false;
+                        if(pages!=null)for(android.print.PageRange range:pages)if(range.contains(0)){pageRequested=true;break;}
+                        if(!pageRequested){callback.onWriteFinished(new android.print.PageRange[0]);return;}
                         BitmapFactory.Options bounds=new BitmapFactory.Options();
                         bounds.inJustDecodeBounds=true;
                         try(InputStream in=activity.getContentResolver().openInputStream(image)){
@@ -147,7 +150,7 @@ final class AndroidPhotoPrinter {
                         }finally{photo.recycle();}
                         if(cancel.isCanceled()){callback.onWriteCancelled();return;}
                         try(FileOutputStream out=new FileOutputStream(destination.getFileDescriptor())){doc.writeTo(out);}
-                        callback.onWriteFinished(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES});
+                        callback.onWriteFinished(new android.print.PageRange[]{new android.print.PageRange(0,0)});
                     }catch(Exception error){callback.onWriteFailed("Gagal membuat halaman cetak: "+error.getMessage());}
                     finally{doc.close();}
                 },"KACA-Print-PDF").start();
