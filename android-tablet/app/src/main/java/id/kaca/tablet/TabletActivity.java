@@ -98,6 +98,12 @@ public final class TabletActivity extends MainActivity {
     }
 
 
+    @Override protected void onPause(){
+        // Release the WebView camera before Android suspends the Activity.
+        if(web!=null)web.evaluateJavascript("window.kacaAndroid?.onHostPause?.()",null);
+        super.onPause();
+    }
+
     @Override protected void onResume(){
         super.onResume();
         // WebView camera streams can be revoked while the tablet sleeps or the app is backgrounded.
