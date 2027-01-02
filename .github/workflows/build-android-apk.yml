@@ -118,7 +118,7 @@ jobs:
           for required in ('function androidSessionPhotoSources()', 'filterConfirmed:false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
               assert required in ui_source, 'Missing Android session filter selection: '+required
           # Artistic filter preview uses the same luminance/Sobel/quantization rules as native composition.
-          for required in ('function renderAndroidArtisticPreview(canvas,source,filterId,cssFilter=', "const gx=-tl+tr-2*ml+2*mr-bl+br", "const edge=Math.min(255,Math.sqrt(gx*gx+gy*gy)*.9)", "Math.round(input[p]/51)*51", "renderAndroidArtisticPreview($('#androidFilterPreview'),photos[previewIndex],photoSession.filter"):
+          for required in ('function renderAndroidArtisticPreview(canvas,source,filterId,cssFilter=', "const gx=-tl+tr-2*ml+2*mr-bl+br", "edge=Math.min(255,Math.sqrt(gx*gx+gy*gy)*.9)", "Math.round(input[p]/51)*51", "renderAndroidArtisticPreview($('#androidFilterPreview'),photos[previewIndex],photoSession.filter"):
               assert required in ui_source, 'Missing native-matched artistic filter preview: '+required
           assert '<canvas id="androidFilterPreview"' in ui_source, 'Artistic filter preview canvas missing'
           # Text preview must retain continuous vertical drag coordinates through native composition.
