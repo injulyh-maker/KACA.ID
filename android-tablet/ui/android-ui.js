@@ -414,7 +414,7 @@ function androidSessionLayout(){
 function showPhotoSessionResult(completedComposition=false){
  const photos=photoSession?.photos?.length?photoSession.photos:[lastPhoto],count=photos.length;
  if(!completedComposition&&photoSession?.photos?.length&&!photoSession.composed&&!photoSession.filterConfirmed){
-  const filters=[{id:'original',name:'Original',css:'none'},{id:'sepia',name:'Sepia',css:'sepia(100%)'},{id:'chrome',name:'Chrome / Vivid',css:'saturate(160%) contrast(120%)'},{id:'vintage',name:'Vintage',css:'sepia(40%) saturate(120%) contrast(90%)'},{id:'mono',name:'Hitam Putih',css:'grayscale(100%) contrast(120%)'},{id:'cool',name:'Cool / Cinematic',css:'hue-rotate(15deg) saturate(85%) contrast(105%)'}];
+  const filters=[{id:'original',name:'Original',css:'none'},{id:'sepia',name:'Sepia',css:'sepia(100%)'},{id:'chrome',name:'Chrome / Vivid',css:'saturate(160%) contrast(120%)'},{id:'vintage',name:'Vintage',css:'sepia(40%) saturate(120%) contrast(90%)'},{id:'mono',name:'Hitam Putih',css:'grayscale(100%) contrast(120%)'},{id:'cool',name:'Cool / Cinematic',css:'hue-rotate(15deg) saturate(85%) contrast(105%)'},{id:'wedding-cold-wind',name:'Wedding Cold Wind',css:'saturate(78%) hue-rotate(8deg) brightness(1.05)'},{id:'pencil',name:'Sketsa Pensil',css:'grayscale(100%) contrast(185%) brightness(0.92)'},{id:'cartoon',name:'Kartun / Ilustrasi',css:'saturate(165%) contrast(128%)'}];
   if(!filters.some(f=>f.id===photoSession.filter))photoSession.filter='original';
   if(!Number.isInteger(photoSession.previewIndex)||photoSession.previewIndex<0||photoSession.previewIndex>=photos.length)photoSession.previewIndex=photos.length-1;
   const previewIndex=photoSession.previewIndex;
