@@ -814,7 +814,7 @@ public final class TabletActivity extends MainActivity {
             Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/jpeg");i.putExtra(Intent.EXTRA_STREAM,lastResultUri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(i,"Bagikan hasil KACA.ID"));
         });}
-        private void appendGalleryItems(java.util.ArrayList<JSONObject> collected,Uri collection,String[] columns,String selection,String[] args,String mediaType){
+        private void appendGalleryItems(java.util.ArrayList<JSONObject> collected,Uri collection,String[] columns,String selection,String[] args,String mediaType) throws org.json.JSONException{
             try(Cursor cursor=getContentResolver().query(collection,columns,selection,args,MediaStore.MediaColumns.DATE_ADDED+" DESC")){
                 if(cursor==null)return;
                 int idCol=cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID);
