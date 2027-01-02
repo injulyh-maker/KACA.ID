@@ -653,6 +653,7 @@ public final class TabletActivity extends MainActivity {
                 combine(raw); // Existing photo-frame composition, archive and Cloud metadata path.
             }catch(Exception e){
                 notice((capture?"Pemotretan USB/PTP":"Pengujian PTP")+" gagal: "+e.getMessage());
+                if(capture)js("window.kacaAndroid?.onCaptureFailed("+JSONObject.quote("Pemotretan USB/PTP gagal: "+String.valueOf(e.getMessage()))+")");
                 if(raw!=null)try{
                     // Retain successfully-written originals; remove only pending/incomplete images.
                     android.database.Cursor c=getContentResolver().query(raw,new String[]{MediaStore.Images.Media.IS_PENDING},null,null,null);
