@@ -46,7 +46,7 @@ Branch: `feature/android-parity-build884`
 
 - Android now reads the persisted booth PNG through `AndroidBooth.getFramePreview()` and reloads it in the admin Frame & Layout editor after app restart.
 - Starting PHOTO from the dashboard now opens a customer-facing **Pilih Frame Foto** confirmation page before capture. It displays the actual active booth frame, or explicitly shows **Tanpa Frame** when no valid PNG is saved.
-- This is a single active-frame confirmation, **not** a multi-frame customer catalog or selectable frame list. Those remain unimplemented until Android has a real frame catalog and metadata contract.
+- This is a selectable local customer frame catalog (up to 12 PNG frames, with preview and a no-frame choice), backed by `listCustomerFrames()`, `getCustomerFramePreview()`, `selectCustomerFrame()` and `clearCustomerFrame()`. It is not yet equivalent to the full Windows Frame Studio catalog/metadata contract; advanced frame categories, cloud synchronization and exact Windows selection behavior remain open.
 - During filter review, customers can now assign any captured photo to each configured frame slot, including reusing the same photo in multiple slots. The selected mapping is passed to the native composition call. This covers slot-to-photo assignment, but does not yet implement Windows' full framed canvas/text tools.
 - The next capture step begins the Android photo session only after the customer presses **LANJUT KE FOTO**. Transaction/Voucher/QRIS is still not implemented in the Android photo flow; no simulated payment option was added.
 - Changes are committed on `feature/android-parity-build884`; no production deployment or AR branch changes.
@@ -166,3 +166,11 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - The bridge now sends an explicit `onLastPhotoDiscarded` acknowledgement. The WebView removes the final source from its in-memory session and re-enters capture only after native cleanup succeeds; repeated retake taps are ignored while cleanup is pending.
 - On native cleanup failure, the photo list is retained and the user receives an error instead of silently advancing to a new capture.
 - This change is awaiting CI compilation and Android device validation. It does not change the Windows Build 884 branch or production deployment.
+
+### CI verification — Build #470 (2 Januari 2027)
+
+- Commit `50b6f4359f391bc6cdebe4239a8df9d02eddfcf2` completed the Android beta workflow successfully.
+- Packaging, WebView asset checks, renderer/native API audit, responsive-layout checks, Gradle compilation and APK artifact upload all passed.
+- Test-only APK artifact: `KACA-ID-Android-Tablet-0.9.93-beta-APK`, uploaded as artifact ID `18475162125` (1,346,685 bytes; 30-day retention).
+- This is a CI build, not a signed production release. CI does not validate runtime camera behavior, screenshot-level Windows parity, USB/DSLR compatibility, or printer output on a physical device.
+- The earlier customer-frame note above was corrected: Android already has a selectable local PNG catalog; its remaining gap is feature/metadata parity with Windows Frame Studio, not absence of a customer frame list.
