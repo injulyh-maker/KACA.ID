@@ -806,8 +806,10 @@ public final class TabletActivity extends MainActivity {
                 lastResultUri=null;
                 if(lastResult!=null&&!lastResult.isRecycled())lastResult.recycle();
                 lastResult=null;
-                notice("Hasil slot terakhir dihapus. Foto asli tetap ada di arsip.");
-            }catch(Exception e){notice("Gagal menyiapkan retake: "+e.getMessage());}
+                js("window.kacaAndroid?.onLastPhotoDiscarded?.(true,"+JSONObject.quote("Foto terakhir siap diulang.")+")");
+            }catch(Exception e){
+                js("window.kacaAndroid?.onLastPhotoDiscarded?.(false,"+JSONObject.quote("Gagal menyiapkan retake: "+e.getMessage())+")");
+            }
         });}
         @JavascriptInterface public void shareLastPhoto(){runOnUiThread(()->{
             if(lastResultUri==null){notice("Belum ada foto untuk dibagikan.");return;}
