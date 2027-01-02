@@ -247,6 +247,23 @@ public final class TabletActivity extends MainActivity {
             matrix.set(new float[]{1.03f,0,0,0,0,0,1.01f,0,0,0,0,0,1.08f,0,8,0,0,0,1,0});
             return new android.graphics.ColorMatrixColorFilter(matrix);
         }
+        if("wedding-cold-wind".equals(id)){
+            matrix.set(new float[]{0.91f,0.04f,0.02f,0,12,0.02f,0.94f,0.04f,0,13,0.03f,0.08f,0.98f,0,20,0,0,0,0.94f,8});
+            matrix.setSaturation(0.78f);
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        if("pencil".equals(id)){
+            matrix.setSaturation(0f);
+            android.graphics.ColorMatrix contrast=new android.graphics.ColorMatrix(new float[]{1.85f,0,0,0,-105,0,1.85f,0,0,-105,0,0,1.85f,0,-105,0,0,0,1,0});
+            matrix.postConcat(contrast);
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
+        if("cartoon".equals(id)){
+            matrix.setSaturation(1.65f);
+            android.graphics.ColorMatrix contrast=new android.graphics.ColorMatrix(new float[]{1.28f,0,0,0,-28,0,1.28f,0,0,-28,0,0,1.28f,0,-28,0,0,0,1,0});
+            matrix.postConcat(contrast);
+            return new android.graphics.ColorMatrixColorFilter(matrix);
+        }
         return null;
     }
 
@@ -621,7 +638,7 @@ public final class TabletActivity extends MainActivity {
         }
         @JavascriptInterface public void composeSession(String layoutJson,String filterId){
             if(layoutJson==null||layoutJson.length()>20000){notice("Layout sesi tidak valid.");return;}
-            String safeFilter=("sepia".equals(filterId)||"chrome".equals(filterId)||"vintage".equals(filterId)||"mono".equals(filterId)||"cool".equals(filterId))?filterId:"original";
+            String safeFilter=("sepia".equals(filterId)||"chrome".equals(filterId)||"vintage".equals(filterId)||"mono".equals(filterId)||"cool".equals(filterId)||"wedding-cold-wind".equals(filterId)||"pencil".equals(filterId)||"cartoon".equals(filterId))?filterId:"original";
             composePhotoSession(layoutJson,safeFilter);
         }
         @JavascriptInterface public void recordVideo(){runOnUiThread(()->TabletActivity.this.recordVideo());}
