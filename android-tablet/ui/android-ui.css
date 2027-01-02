@@ -363,3 +363,26 @@ body.android-tablet-ui.photo-session-mode .filter-review-panel .android-slot-pic
 body.android-tablet-ui.photo-session-mode .filter-review-panel .android-action-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 @media(max-width:850px){body.android-tablet-ui.photo-session-mode .filter-review-layout{grid-template-columns:minmax(0,1fr)!important}body.android-tablet-ui.photo-session-mode .filter-preview-column .filter-preview-frame{min-height:220px!important;max-height:42vh!important}body.android-tablet-ui.photo-session-mode .filter-preview-column .filter-preview-frame canvas{max-height:39vh!important}}
 @media(max-width:460px){body.android-tablet-ui.photo-session-mode .filter-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.android-tablet-ui.photo-session-mode .filter-review-panel{padding:10px!important}}
+
+
+/* Build 884 parity pass: Android final photo result mirrors the Windows preview/files workspace. */
+body.android-tablet-ui.photo-session-mode .result-card-final{max-width:1320px!important;margin:0 auto 18px!important;padding:clamp(12px,2vw,22px)!important}
+body.android-tablet-ui.photo-session-mode .result-card-final>.result-topline{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--border-color,#334155);margin-bottom:16px}
+body.android-tablet-ui.photo-session-mode .result-card-final>.result-topline b{font-size:15px;letter-spacing:.5px}
+body.android-tablet-ui.photo-session-mode .result-card-final>.result-topline span{font-size:12px;color:var(--muted,#8b9bb5)}
+body.android-tablet-ui.photo-session-mode .result-workspace-final{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(280px,.88fr);gap:clamp(14px,2vw,24px);align-items:start}
+body.android-tablet-ui.photo-session-mode .result-preview-column-final,body.android-tablet-ui.photo-session-mode .result-files-column-final{display:flex;flex-direction:column;gap:12px;min-width:0}
+body.android-tablet-ui.photo-session-mode .result-preview-column-final .result-preview-stage{min-height:clamp(260px,42vh,600px);display:grid;place-items:center;overflow:hidden;padding:10px;border:1px solid var(--border-color,#334155);border-radius:12px;background:var(--panel-bg,#101827)}
+body.android-tablet-ui.photo-session-mode .result-preview-column-final .result-preview-stage img{width:100%;max-width:100%;max-height:58vh;object-fit:contain;margin:auto}
+body.android-tablet-ui.photo-session-mode .result-preview-caption{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--muted,#8b9bb5)}
+body.android-tablet-ui.photo-session-mode .result-source-thumbnails{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;max-height:180px;overflow:auto}
+body.android-tablet-ui.photo-session-mode .result-source-thumbnails figure{min-width:0;margin:0}
+body.android-tablet-ui.photo-session-mode .result-source-thumbnails img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:7px}
+body.android-tablet-ui.photo-session-mode .result-source-thumbnails figcaption{font-size:11px;color:var(--muted,#8b9bb5);margin-top:4px}
+body.android-tablet-ui.photo-session-mode .android-local-result-card{min-height:120px;border:1px solid var(--border-color,#334155);border-radius:12px;padding:16px;background:var(--panel-bg,#101827)}
+body.android-tablet-ui.photo-session-mode .android-local-result-card p{margin:8px 0;font-size:13px;line-height:1.5}
+body.android-tablet-ui.photo-session-mode .android-local-result-state{font-size:12px;color:var(--muted,#8b9bb5)}
+body.android-tablet-ui.photo-session-mode .result-preview-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+body.android-tablet-ui.photo-session-mode .result-preview-controls button{min-width:0;white-space:normal}
+@media(max-width:850px){body.android-tablet-ui.photo-session-mode .result-workspace-final{grid-template-columns:minmax(0,1fr)}body.android-tablet-ui.photo-session-mode .result-preview-column-final .result-preview-stage{min-height:220px;max-height:42vh}body.android-tablet-ui.photo-session-mode .result-preview-column-final .result-preview-stage img{max-height:39vh}}
+@media(max-width:460px){body.android-tablet-ui.photo-session-mode .result-card-final{padding:10px!important}body.android-tablet-ui.photo-session-mode .result-card-final>.result-topline{align-items:flex-start;flex-direction:column}body.android-tablet-ui.photo-session-mode .result-preview-controls{grid-template-columns:minmax(0,1fr)}}
