@@ -92,6 +92,9 @@ jobs:
           # Native camera cancellation must not leave orphaned pending MediaStore rows.
           for required in ('if(pendingCameraUri!=null)', 'void discardPendingCameraPhoto()', 'pendingCameraUri=null;', 'Pemotretan dibatalkan. File sementara dibersihkan.', 'getContentResolver().delete(source,null,null)'):
               assert required in java, 'Missing camera cancellation cleanup: '+required
+          # Video capture must survive Activity recreation, validate output and remove abandoned rows.
+          for required in ('kaca_pending_video_uri', 'onSaveInstanceState(Bundle outState)', 'discardPendingVideo()', 'videoBytes(Uri uri)', 'MediaStore.Video.Media.SIZE', 'videoBytes(completed)>0L', 'File sementara dibersihkan.', 'getContentResolver().delete(completed,null,null)'):
+              assert required in java, 'Missing Android video output verification/cleanup: '+required
           # Photo composition must release temporary decoded bitmaps on both success and failure.
           for required in ('Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();', 'for(Bitmap bitmap:decoded)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();', 'if(frame!=null&&!frame.isRecycled())frame.recycle();', 'if(result!=null&&!result.isRecycled())result.recycle();', 'saved=true;', 'Bitmap previous=lastResult;lastResult=result;result=null;lastResultUri=finalUri;'):
               assert required in java, 'Missing Android composition bitmap cleanup: '+required
