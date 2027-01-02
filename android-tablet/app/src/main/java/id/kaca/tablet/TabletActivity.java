@@ -432,11 +432,15 @@ public final class TabletActivity extends MainActivity {
                 Bitmap previewBitmap=result.getWidth()>maxPreviewWidth
                         ?Bitmap.createScaledBitmap(result,maxPreviewWidth,Math.max(1,(int)((double)result.getHeight()*maxPreviewWidth/result.getWidth())),true)
                         :result;
-                ByteArrayOutputStream previewBytes=new ByteArrayOutputStream();
-                if(!previewBitmap.compress(Bitmap.CompressFormat.JPEG,78,previewBytes))
-                    throw new IOException("Preview komposisi gagal dibuat.");
-                String encodedPreview=Base64.encodeToString(previewBytes.toByteArray(),Base64.NO_WRAP);
-                if(previewBitmap!=result)previewBitmap.recycle();
+                String encodedPreview;
+                try{
+                    ByteArrayOutputStream previewBytes=new ByteArrayOutputStream();
+                    if(!previewBitmap.compress(Bitmap.CompressFormat.JPEG,78,previewBytes))
+                        throw new IOException("Preview komposisi gagal dibuat.");
+                    encodedPreview=Base64.encodeToString(previewBytes.toByteArray(),Base64.NO_WRAP);
+                }finally{
+                    if(previewBitmap!=result&&!previewBitmap.isRecycled())previewBitmap.recycle();
+                }
 
                 ContentValues values=new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
