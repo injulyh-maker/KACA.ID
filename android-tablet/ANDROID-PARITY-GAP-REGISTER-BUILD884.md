@@ -153,3 +153,10 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Filter review was restructured into a Windows-style preview column and a separate controls column. The preview includes the selected source-photo picker; the controls retain filter choices, per-slot photo mapping, text overlay editing, and apply/skip actions. Phone layouts collapse to one column.
 - The final Android result remains a local composition / share / Android Print Framework screen. Windows QR publishing, cloud gallery, Live Photo/WebM and full output pipeline are not yet implemented in Android.
 - Remaining verification: inspect the new GitHub Actions run, install the artifact on a physical Android tablet, compare screenshots at matching aspect ratio/resolution against Windows Build 884, and test each button transition. Do not claim pixel-identical parity until those checks pass.
+### Result workspace verification — 2 Januari 2027
+
+- Build #452 (`80b7ab4`) completed successfully. The Android responsive-layout check and APK packaging step both passed; artifact `KACA-ID-Android-Tablet-0.9.93-beta-APK` is 1,346,774 bytes and expires 1 Februari 2027.
+- The result screen's action row remains wired to the Android bridge: new session, retake last photo, retry composition, share result, dashboard, and print 4R / 2R / 2R Strip. Print requests are routed to Android Print Framework, not the Windows printer driver.
+- The native composition path writes result JPEGs to MediaStore under `Pictures/KACA-ID/Results`; original USB/PTP JPEGs use `Pictures/KACA-ID/Originals`. The result UI is therefore accurately describing Android local storage, not cloud/QR availability.
+- A follow-up UI polish removes the generic panel eyebrow, heading, and duplicate notice when the dedicated result workspace is assembled. This keeps one clear result header and avoids repeating the same storage status.
+- CI success does not prove that every action works on all Android devices. Physical testing is still required for share chooser, retake lifecycle, print-service discovery, printer margins, and final image output. Visual parity against Windows Build 884 also remains pending.
