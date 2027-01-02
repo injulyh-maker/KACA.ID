@@ -120,6 +120,7 @@ jobs:
           # Text preview must retain continuous vertical drag coordinates through native composition.
           for required in ('overlay.y=previewY;overlay.dragged=true;', "preview.style.top=(overlay.y*100)+'%'", "textPreview.style.top=(overlay.y*100)+'%'", 'textPreview.setPointerCapture(event.pointerId)'):
               assert required in ui_source, 'Missing free-position Android frame text behavior: '+required
+          assert "if(id==='androidFramePosition')overlay.dragged=false;" in ui_source, 'Editing text/font/color/size must preserve manually dragged text position'
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
           for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
               assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
