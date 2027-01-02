@@ -82,6 +82,9 @@ jobs:
               assert required in java, 'Missing Windows-compatible settings/events bridge: '+required
           for required in ("typeof native?.readUiSettings==='function'?native.readUiSettings():'{}'", "native.saveUiSettings(raw)", "let settings={...defaultSettings,...storedSettings}"):
               assert required in ui_source, 'Missing WebView/native settings integration: '+required
+          # WebView getUserMedia permission must be completed after Android's runtime prompt.
+          for required in ('onPermissionRequestCanceled(PermissionRequest req)', 'onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults)', 'request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE})', 'request.deny();', 'webCameraRequest=null;'):
+              assert required in java, 'Missing WebView camera permission lifecycle: '+required
           # Native camera cancellation must not leave orphaned pending MediaStore rows.
           for required in ('if(pendingCameraUri!=null)', 'void discardPendingCameraPhoto()', 'pendingCameraUri=null;', 'Pemotretan dibatalkan. File sementara dibersihkan.', 'getContentResolver().delete(source,null,null)'):
               assert required in java, 'Missing camera cancellation cleanup: '+required
