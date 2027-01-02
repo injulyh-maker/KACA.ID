@@ -93,8 +93,30 @@ public final class TabletActivity extends MainActivity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        if(state!=null){
+            String pending=state.getString("kaca_pending_video_uri","");
+            if(!pending.isEmpty())try{lastVideoUri=Uri.parse(pending);}catch(Exception ignored){}
+        }
         registerReceiver(ptpUsbPermissionReceiver,new IntentFilter(PTP_PERMISSION_ACTION),Context.RECEIVER_NOT_EXPORTED);
         usbReceiverRegistered=true;
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState){
+        if(lastVideoUri!=null)outState.putString("kaca_pending_video_uri",lastVideoUri.toString());
+        super.onSaveInstanceState(outState);
+    }
+
+    private void discardPendingVideo(){
+        Uri pending=lastVideoUri;
+        lastVideoUri=null;
+        if(pending!=null)try{getContentResolver().delete(pending,null,null);}catch(Exception ignored){}
+    }
+
+    private long videoBytes(Uri uri){
+        if(uri==null)return 0L;
+        try(Cursor cursor=getContentResolver().query(uri,new String[]{MediaStore.Video.Media.SIZE},null,null,null)){
+            return cursor!=null&&cursor.moveToFirst()?cursor.getLong(0):0L;
+        }catch(Exception ignored){return 0L;}
     }
 
 
@@ -445,17 +467,22 @@ public final class TabletActivity extends MainActivity {
     private void recordVideo(){
         try{
             verifiedLicense();
+            if(lastVideoUri!=null)discardPendingVideo();
             ContentValues values=new ContentValues();
             values.put(MediaStore.Video.Media.DISPLAY_NAME,"KACA-VIDEO-"+System.currentTimeMillis()+".mp4");
             values.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");
             values.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/KACA-ID");
             lastVideoUri=getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values);
+            if(lastVideoUri==null)throw new IOException("MediaStore tidak dapat menyiapkan file video.");
             Intent intent=new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
             intent.putExtra(MediaStore.EXTRA_OUTPUT,lastVideoUri);
             intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT,prefs.getInt("video_duration_seconds",30));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(intent,VIDEO_CAPTURE_REQUEST);
-        }catch(Exception e){notice("Video tidak dapat dimulai: "+e.getMessage());}
+        }catch(Exception e){
+            discardPendingVideo();
+            notice("Video tidak dapat dimulai: "+e.getMessage());
+        }
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
@@ -464,8 +491,15 @@ public final class TabletActivity extends MainActivity {
             return;
         }
         if(requestCode==VIDEO_CAPTURE_REQUEST){
-            if(resultCode==Activity.RESULT_OK)notice("Video tersimpan di Movies/KACA-ID.");
-            else notice("Perekaman video dibatalkan.");
+            Uri completed=lastVideoUri;
+            lastVideoUri=null;
+            if(resultCode==Activity.RESULT_OK&&videoBytes(completed)>0L){
+                notice("Video berhasil disimpan di Movies/KACA-ID.");
+            }else{
+                if(completed!=null)try{getContentResolver().delete(completed,null,null);}catch(Exception ignored){}
+                if(resultCode==Activity.RESULT_OK)notice("Kamera tidak menghasilkan file video yang valid. File sementara dibersihkan.");
+                else notice("Perekaman video dibatalkan. File sementara dibersihkan.");
+            }
             return;
         }
         super.onActivityResult(requestCode,resultCode,data);
