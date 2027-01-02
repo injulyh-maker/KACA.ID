@@ -134,3 +134,12 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Workspace capture Android sekarang memiliki panel kamera dan panel SESSION PHOTOS terpisah, indikator jumlah/progres, thumbnail foto yang telah diambil, dan RETAKE. Setelah satu foto berhasil, Android kembali ke workspace capture yang sama sampai jumlah foto sesi terpenuhi, bukan berpindah ke halaman konfirmasi terpisah untuk setiap foto.
 - Perubahan ini memperbaiki struktur dan alur tampilan yang sebelumnya berbeda. Ini **belum** berarti identik 100%: tahap transaksi Voucher/QRIS belum tersedia di Android, frame selector Android masih memakai katalog lokal yang lebih sederhana daripada Frame Studio Windows, filter/editor masih subset Android, dan komposisi/hasil masih memakai kontrol native Android.
 - Build CI hanya memvalidasi sintaks dan paket. Perbandingan visual akhir tetap perlu dilakukan pada browser/WebView dengan resolusi ponsel dan tablet, termasuk tema Modern, dan pengujian perangkat fisik.
+
+### Penyelarasan layout tahap sesi foto — lanjutan 2 Januari 2027
+
+- Root konten Android kini membawa `data-flow-step` yang sama dengan Windows (Frame=2, Foto=3, Filter=4, Hasil=5), sehingga selector tahap pada stylesheet Windows dapat diterapkan secara konsisten.
+- Pemilih frame Android diberi struktur/kelas `flow-frame-panel`, `flow-frame-grid`, dan `flow-frame-choice` agar mengikuti layout Frame Studio Windows, dengan preview gambar lokal tetap dipakai.
+- Tahap Filter dan Hasil memakai kelas komponen Windows `filter-review-panel`, `filter-preview-frame`, `filter-picker-grid`, `result-card-final`, dan `result-preview-stage`; aturan responsif Android memastikan preview tetap satu kolom pada layar kecil.
+- Mode sesi Android menyembunyikan sidebar/header operator dan menggunakan lebar serta padding halaman khusus sesi, sesuai shell Windows. Indikator tahap mengikuti perilaku Windows yang menyembunyikan bar tahap pada layar pelanggan.
+- Perbaikan alur pembayaran: jika Voucher atau QRIS aktif tetapi checkout Android belum tersedia, sesi ditolak sebelum halaman pilih frame dibuka. Sesi gratis hanya tersedia ketika kedua metode pembayaran dinonaktifkan.
+- Pemeriksaan statis workflow untuk UI retake kembali lolos pada Build #443. APK Build #443 masih dalam proses build ketika catatan ini ditulis; Build #444 juga sedang berjalan untuk perubahan styling tahap hasil. Belum ada validasi visual pada perangkat fisik.
