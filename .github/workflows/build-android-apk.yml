@@ -102,10 +102,10 @@ jobs:
           for required in ('Math.min(250,queue.size())', 'accepted!=count', 'queue.remove(0)', 'persistQueue();', 'Antrean lokal kosong.', 'Sisa "+queue.size()+" sesi tetap tersimpan.', '0.9.93-beta'):
               assert required in java, 'Missing safe batched Cloud sync behavior: '+required
           # Failed Android image composition must remove only its incomplete result row.
-          for required in ('Uri dest=null;boolean saved=false;', 'Uri finalUri=dest;', 'synchronized(sessionSources){sessionIntermediateResults.clear();sessionIntermediateResults.add(finalUri);}', 'if(dest!=null&&!saved)', 'getContentResolver().delete(dest,null,null)'):
+          for required in ('Uri dest=null;boolean saved=false;', 'Uri finalUri=dest;', 'synchronized(sessionSources){sessionIntermediateResults.clear();sessionIntermediateResults.add(finalUri);}', 'if(dest!=null&&!saved)', 'getContentResolver().delete(dest,null,null)', 'values.put(MediaStore.Images.Media.IS_PENDING,1);', 'ready.put(MediaStore.Images.Media.IS_PENDING,0);', 'getContentResolver().update(dest,ready,null,null)!=1'):
               assert required in java, 'Missing incomplete result cleanup: '+required
           # Native operator gallery includes app-owned photos and recorded videos, with scoped playback/sharing.
-          for required in ('String listGallery(String filter)', 'Pictures/KACA-ID/%', 'Pictures/KACA-ID/Originals/', 'Pictures/KACA-ID/Results/', 'Movies/KACA-ID/%', 'MediaStore.Video.Media.EXTERNAL_CONTENT_URI', 'items.length()<60', 'loadThumbnail(uri', 'shareGalleryItem(String rawUri)', 'openGalleryItem(String rawUri,boolean video)', 'folder.startsWith(expected)', '"mediaType",mediaType'):
+          for required in ('String listGallery(String filter)', 'Pictures/KACA-ID/%', 'Pictures/KACA-ID/Originals/', 'Pictures/KACA-ID/Results/', 'Movies/KACA-ID/%', 'MediaStore.Video.Media.EXTERNAL_CONTENT_URI', 'i<collected.size()&&i<60', 'loadThumbnail(uri', 'shareGalleryItem(String rawUri)', 'openGalleryItem(String rawUri,boolean video)', 'folder.startsWith(expected)', '"mediaType",mediaType'):
               assert required in java, 'Missing or unsafe native photo/video gallery behavior: '+required
           for required in ("function archive(){", "native.listGallery(filter)", "load('originals')", "load('results')", "load('videos')", "native.shareGalleryItem(button.dataset.uri||'')", "native.openGalleryItem(item.uri,true)", "Semua Media"):
               assert required in ui_source, 'Missing Android photo/video archive UI: '+required
@@ -143,7 +143,7 @@ jobs:
               assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
           packaged=Path('android-tablet/app/src/main/assets/www/index.html').read_text()
           assert packaged.index('android-platform-adapter.js') < packaged.index('android-ui.js'), 'Android adapter must load before Android UI'
-          print('Android operator gallery filtering, thumbnail loading and scoped sharing verified')
+          print('Android operator photo/video archive, thumbnails, playback and scoped sharing verified')
           print('Explicit Android platform facade and adapter load order verified')
           print('UI settings migration and SharedPreferences persistence verified')
           print('Session PHOTO/VIDEO enablement guards verified')
