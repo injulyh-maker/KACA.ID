@@ -160,3 +160,9 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - The native composition path writes result JPEGs to MediaStore under `Pictures/KACA-ID/Results`; original USB/PTP JPEGs use `Pictures/KACA-ID/Originals`. The result UI is therefore accurately describing Android local storage, not cloud/QR availability.
 - A follow-up UI polish removes the generic panel eyebrow, heading, and duplicate notice when the dedicated result workspace is assembled. This keeps one clear result header and avoids repeating the same storage status.
 - CI success does not prove that every action works on all Android devices. Physical testing is still required for share chooser, retake lifecycle, print-service discovery, printer margins, and final image output. Visual parity against Windows Build 884 also remains pending.
+### Retake sequencing hardening — 2 Januari 2027
+
+- A race was identified in the retake path: JavaScript requested native deletion of the last composed/intermediate result, but immediately reopened capture before the Android UI-thread deletion had acknowledged completion.
+- The bridge now sends an explicit `onLastPhotoDiscarded` acknowledgement. The WebView removes the final source from its in-memory session and re-enters capture only after native cleanup succeeds; repeated retake taps are ignored while cleanup is pending.
+- On native cleanup failure, the photo list is retained and the user receives an error instead of silently advancing to a new capture.
+- This change is awaiting CI compilation and Android device validation. It does not change the Windows Build 884 branch or production deployment.
