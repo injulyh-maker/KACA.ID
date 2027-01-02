@@ -564,7 +564,6 @@ function showPhotoSessionResult(completedComposition=false){
   filesColumn.append(localCard);
   resultActions.classList.add('result-preview-controls');filesColumn.append(resultActions);
   workspace.append(previewColumn,filesColumn);
-  if(resultNotice)resultPanel.insertBefore(resultNotice,topline);
   resultPanel.append(topline,workspace);
  }
  $('#again').onclick=()=>capture();if($('#retakeLast'))$('#retakeLast').onclick=retakeSessionPhoto;if($('#retryCompose'))$('#retryCompose').onclick=()=>{photoSession.composed=false;photoSession.filterConfirmed=true;showPhotoSessionResult();};$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=()=>{photoSession=null;dashboard();};
