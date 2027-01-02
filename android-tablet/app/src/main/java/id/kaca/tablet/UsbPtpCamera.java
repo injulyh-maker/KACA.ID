@@ -213,8 +213,10 @@ final class UsbPtpCamera implements AutoCloseable {
                 if(before.contains(handle))continue;
                 if(!jpegObject(handle))continue;
                 byte[] image=command(GET_OBJECT,true,handle);
-                if(image.length<100||image[0]!=(byte)0xff||image[1]!=(byte)0xd8)
-                    throw new IOException("Objek kamera bukan JPEG. Atur kamera RAW+JPEG/JPEG.");
+                if(image.length<100||image.length>MAX_PAYLOAD
+                        ||image[0]!=(byte)0xff||image[1]!=(byte)0xd8
+                        ||image[image.length-2]!=(byte)0xff||image[image.length-1]!=(byte)0xd9)
+                    throw new IOException("Objek kamera bukan JPEG lengkap/valid. Atur kamera JPEG atau RAW+JPEG.");
                 return image;
             }
         }
