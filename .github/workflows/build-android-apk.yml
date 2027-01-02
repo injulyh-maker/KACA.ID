@@ -61,6 +61,8 @@ jobs:
           for required in ('PrintManager', 'PrintDocumentAdapter', 'PdfDocument', '"KACA_4R"', '"2R"', '"2R_STRIP"'):
               assert required in printer, 'Missing Print Framework support: '+required
           ptp=Path('android-tablet/app/src/main/java/id/kaca/tablet/UsbPtpCamera.java').read_text()
+          for required in ('image.length>MAX_PAYLOAD', 'image[0]!=(byte)0xff', 'image[1]!=(byte)0xd8', 'image[image.length-2]!=(byte)0xff', 'image[image.length-1]!=(byte)0xd9'):
+              assert required in ptp, 'Missing complete JPEG validation for USB camera: '+required
           for required in ('INITIATE_CAPTURE=0x100E', 'GET_OBJECT_HANDLES=0x1007', 'GET_OBJECT=0x1009', 'GET_OBJECT_INFO=0x1008', 'MAX_PAYLOAD', 'UsbDeviceConnection', 'byte[] captureJpeg()'):
               assert required in ptp, 'Missing USB PTP support: '+required
           for required in ('captureUsbPtp(int id)', 'probeUsbPtp(int id)', 'UsbManager.EXTRA_PERMISSION_GRANTED', 'requestPermission', 'combine(raw)', 'verifiedLicense()'):
