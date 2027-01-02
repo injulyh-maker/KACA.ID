@@ -886,6 +886,24 @@ public final class TabletActivity extends MainActivity {
                 }catch(Exception e){notice("Media tidak dapat dibagikan: "+e.getMessage());}
             });
         }
+        @JavascriptInterface public void printGalleryItem(String rawUri,String media,String fitting){
+            runOnUiThread(()->{
+                try{
+                    if(!"4R".equals(media)&&!"2R".equals(media)&&!"2R_STRIP".equals(media))throw new IllegalArgumentException("Ukuran cetak tidak valid.");
+                    if(!"fit".equals(fitting)&&!"fill".equals(fitting))throw new IllegalArgumentException("Mode gambar tidak valid.");
+                    Uri uri=Uri.parse(rawUri);
+                    if(!"content".equals(uri.getScheme())||!MediaStore.Images.Media.EXTERNAL_CONTENT_URI.getAuthority().equals(uri.getAuthority()))throw new IllegalArgumentException("Sumber cetak bukan foto.");
+                    String folder=null;int width=0,height=0;
+                    try(Cursor c=getContentResolver().query(uri,new String[]{MediaStore.MediaColumns.RELATIVE_PATH,MediaStore.Images.Media.WIDTH,MediaStore.Images.Media.HEIGHT},null,null,null)){
+                        if(c!=null&&c.moveToFirst()){folder=c.getString(0);width=c.getInt(1);height=c.getInt(2);}
+                    }
+                    if(folder==null||!folder.startsWith("Pictures/KACA-ID/"))throw new IllegalArgumentException("Foto bukan bagian dari arsip KACA.ID.");
+                    if(width<=0||height<=0){android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){if(in!=null)android.graphics.BitmapFactory.decodeStream(in,null,bounds);}width=bounds.outWidth;height=bounds.outHeight;}
+                    if(width<=0||height<=0)throw new IllegalArgumentException("Ukuran foto tidak dapat dibaca.");
+                    AndroidPhotoPrinter.print(TabletActivity.this,uri,media,fitting,width>height);
+                }catch(Exception e){notice("Gagal membuka cetak arsip: "+e.getMessage());}
+            });
+        }
         @JavascriptInterface public void openGalleryItem(String rawUri,boolean video){
             runOnUiThread(()->{
                 try{
