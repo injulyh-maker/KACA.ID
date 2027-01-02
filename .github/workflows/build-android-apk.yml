@@ -70,10 +70,10 @@ jobs:
           assert 'usbPrinters' in printer, 'Missing attached USB printer discovery'
           # Camera preview recovery must be wired from both WebView visibility and Activity resume.
           ui_source=Path('android-tablet/ui/android-ui.js').read_text()
-          for required in ('function resumeAndroidPreview()', 'onHostResume:()=>{setTimeout(resumeAndroidPreview,180);}', "document.addEventListener('visibilitychange'"):
-              assert required in ui_source, 'Missing camera resume recovery: '+required
-          for required in ('protected void onResume()', 'window.kacaAndroid?.onHostResume?.()'):
-              assert required in java, 'Missing Activity resume bridge: '+required
+          for required in ('function resumeAndroidPreview()', 'onHostPause:()=>{stopPreview();}', 'onHostResume:()=>{setTimeout(resumeAndroidPreview,180);}', "if(document.visibilityState==='hidden')stopPreview()", "document.addEventListener('visibilitychange'"):
+              assert required in ui_source, 'Missing camera pause/resume recovery: '+required
+          for required in ('protected void onPause()', 'window.kacaAndroid?.onHostPause?.()', 'protected void onResume()', 'window.kacaAndroid?.onHostResume?.()'):
+              assert required in java, 'Missing Activity camera lifecycle bridge: '+required
           for required in ("function capture(video=false,preserveSession=false){if(video&&!settings.enableVideoMode)", "if(!video&&!settings.enablePhotoMode)"):
               assert required in ui_source, 'Capture flow does not enforce disabled session modes: '+required
           for required in ('readUiSettings(){', 'saveUiSettings(String raw){', 'ui_settings_json'):
