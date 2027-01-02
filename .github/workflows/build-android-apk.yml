@@ -121,6 +121,8 @@ jobs:
           for required in ('function renderAndroidArtisticPreview(canvas,source,filterId,cssFilter=', "const gx=-tl+tr-2*ml+2*mr-bl+br", "edge=Math.min(255,Math.sqrt(gx*gx+gy*gy)*.9)", "Math.round(input[p]/51)*51", "renderAndroidArtisticPreview($('#androidFilterPreview'),photos[previewIndex],photoSession.filter"):
               assert required in ui_source, 'Missing native-matched artistic filter preview: '+required
           assert '<canvas id="androidFilterPreview"' in ui_source, 'Artistic filter preview canvas missing'
+          for required in ('const token=Number(canvas.dataset.renderToken||0)+1;', 'if(Number(canvas.dataset.renderToken)!==token)return;'):
+              assert required in ui_source, 'Missing stale artistic preview render protection: '+required
           # Text preview must retain continuous vertical drag coordinates through native composition.
           for required in ('overlay.y=previewY;overlay.dragged=true;', "preview.style.top=(overlay.y*100)+'%'", "textPreview.style.top=(overlay.y*100)+'%'", 'textPreview.setPointerCapture(event.pointerId)'):
               assert required in ui_source, 'Missing free-position Android frame text behavior: '+required
