@@ -267,12 +267,60 @@ public final class TabletActivity extends MainActivity {
         return null;
     }
 
+    private static boolean isArtisticSessionFilter(String id){
+        return "pencil".equals(id)||"cartoon".equals(id);
+    }
+
+    // Android-native artistic effects. These use luminance edges and tonal
+    // quantization rather than a simple global color tint, so the saved image
+    // has a real sketch/cartoon treatment even without the Windows OpenCV service.
+    private Bitmap createArtisticSessionBitmap(Bitmap source,String filterId)throws IOException{
+        int width=source.getWidth(),height=source.getHeight();
+        long count=(long)width*height;
+        if(width<1||height<1||count>3_000_000L)throw new IOException("Resolusi foto terlalu besar untuk filter artistik Android.");
+        int size=(int)count;
+        int[] input=new int[size],output=new int[size];
+        byte[] luminance=new byte[size];
+        source.getPixels(input,0,width,0,0,width,height);
+        for(int i=0;i<size;i++){
+            int c=input[i],r=Color.red(c),g=Color.green(c),b=Color.blue(c);
+            luminance[i]=(byte)((77*r+150*g+29*b)>>8);
+        }
+        boolean pencil="pencil".equals(filterId);
+        for(int y=0;y<height;y++){
+            int ym=Math.max(0,y-1),yp=Math.min(height-1,y+1);
+            for(int x=0;x<width;x++){
+                int xm=Math.max(0,x-1),xp=Math.min(width-1,x+1);
+                int tl=luminance[ym*width+xm]&255,tc=luminance[ym*width+x]&255,tr=luminance[ym*width+xp]&255;
+                int ml=luminance[y*width+xm]&255,mr=luminance[y*width+xp]&255;
+                int bl=luminance[yp*width+xm]&255,bc=luminance[yp*width+x]&255,br=luminance[yp*width+xp]&255;
+                int gx=-tl+tr-2*ml+2*mr-bl+br;
+                int gy=-tl-2*tc-tr+bl+2*bc+br;
+                int edge=Math.min(255,(int)(Math.sqrt((double)gx*gx+(double)gy*gy)*.9));
+                int original=input[y*width+x],alpha=Color.alpha(original),value;
+                if(pencil){
+                    int tone=luminance[y*width+x]&255;
+                    value=Math.max(0,Math.min(255,255-edge-(255-tone)/5));
+                    output[y*width+x]=Color.argb(alpha,value,value,value);
+                }else{
+                    int r=Color.red(original),g=Color.green(original),b=Color.blue(original);
+                    int qr=Math.min(255,Math.round(r/51f)*51),qg=Math.min(255,Math.round(g/51f)*51),qb=Math.min(255,Math.round(b/51f)*51);
+                    if(edge>92){qr=(int)(qr*.28);qg=(int)(qg*.28);qb=(int)(qb*.28);}
+                    output[y*width+x]=Color.argb(alpha,qr,qg,qb);
+                }
+            }
+        }
+        Bitmap filtered=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        filtered.setPixels(output,0,width,0,0,width,height);
+        return filtered;
+    }
+
     private void composePhotoSession(String rawLayout,String filterId){
         worker.execute(()->{
             ArrayList<Uri> sources;
             ArrayList<Uri> oldResults;
             synchronized(sessionSources){sources=new ArrayList<>(sessionSources);oldResults=new ArrayList<>(sessionIntermediateResults);}
-            Uri dest=null;boolean saved=false;Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();
+            Uri dest=null;boolean saved=false;Bitmap frame=null,result=null;ArrayList<Bitmap> decoded=new ArrayList<>();java.util.HashMap<Integer,Bitmap> artisticCache=new java.util.HashMap<>();
             try{
                 if(sources.isEmpty())throw new IOException("Belum ada foto pada sesi.");
                 JSONObject request=new JSONObject(rawLayout==null||rawLayout.isEmpty()?"{}":rawLayout);
@@ -316,8 +364,14 @@ public final class TabletActivity extends MainActivity {
                     float w=clampSize(slot.optDouble("w",1)),h=clampSize(slot.optDouble("h",1));
                     RectF target=new RectF(x*width,y*height,Math.min(width,(x+w)*width),Math.min(height,(y+h)*height));
                     if(target.width()<1||target.height()<1)continue;
-                    Bitmap photo=decoded.get(photoIndex);Rect crop=centerCropRect(photo,target.width()/target.height());
-                    paint.setColorFilter(createSessionColorFilter(filterId));
+                    Bitmap photo=decoded.get(photoIndex);
+                    if(isArtisticSessionFilter(filterId)){
+                        Bitmap filtered=artisticCache.get(photoIndex);
+                        if(filtered==null){filtered=createArtisticSessionBitmap(photo,filterId);artisticCache.put(photoIndex,filtered);}
+                        photo=filtered;
+                    }
+                    Rect crop=centerCropRect(photo,target.width()/target.height());
+                    paint.setColorFilter(isArtisticSessionFilter(filterId)?null:createSessionColorFilter(filterId));
                     canvas.drawBitmap(photo,crop,target,paint);
                     paint.setColorFilter(null);
                 }
@@ -369,6 +423,7 @@ public final class TabletActivity extends MainActivity {
                 js("window.kacaAndroid?.onSessionComposeFailed("+JSONObject.quote(e.getMessage()==null?"Kesalahan komposisi":e.getMessage())+")");
             }finally{
                 for(Bitmap bitmap:decoded)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
+                for(Bitmap bitmap:artisticCache.values())if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
                 if(frame!=null&&!frame.isRecycled())frame.recycle();
                 if(result!=null&&!result.isRecycled())result.recycle();
             }
