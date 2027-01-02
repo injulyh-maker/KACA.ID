@@ -60,6 +60,8 @@ jobs:
               assert required in java, 'Missing Android hardware bridge: '+required
           for required in ('PrintManager', 'PrintDocumentAdapter', 'PdfDocument', '"KACA_4R"', '"2R"', '"2R_STRIP"'):
               assert required in printer, 'Missing Print Framework support: '+required
+          for required in ('range.contains(0)', 'new android.print.PageRange(0,0)', 'new android.print.PageRange[0]', '!newAttributes.equals(oldAttributes)'):
+              assert required in printer, 'Missing Android print spooler page/layout handling: '+required
           ptp=Path('android-tablet/app/src/main/java/id/kaca/tablet/UsbPtpCamera.java').read_text()
           for required in ('image.length>MAX_PAYLOAD', 'image[0]!=(byte)0xff', 'image[1]!=(byte)0xd8', 'image[image.length-2]!=(byte)0xff', 'image[image.length-1]!=(byte)0xd9'):
               assert required in ptp, 'Missing complete JPEG validation for USB camera: '+required
