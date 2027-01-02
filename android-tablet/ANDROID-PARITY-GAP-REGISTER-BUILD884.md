@@ -126,3 +126,11 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Batas parity yang masih terbuka setelah audit terhadap galeri Windows: Windows operator gallery dapat memutar Live Photo WebM dan menyediakan unduhan ZIP sesi; Android archive saat ini belum mengarsipkan/menampilkan Live Photo WebM, GIF, atau membuat unduhan ZIP sesi. Sinkronisasi cloud/QR juga belum dinyatakan selesai.
 - Print Service Android berbeda dari driver printer Windows. Pengujian printer fisik, margin tanpa border, jumlah salinan, custom paper, dan model USB masih diperlukan.
 - Semua perubahan tetap di `feature/android-parity-build884`; tidak ada perubahan pada `main`, VPS produksi, atau branch AR Beta.
+
+### Penyesuaian kerangka visual sesi pelanggan — 2 Januari 2027
+
+- Android customer frame, capture, review/filter, composition, dan result screens sekarang memakai shell sesi foto Windows yang sama: `photo-session-mode`, `#content.photo-session-content`, `.photo-flow-head`, `.photo-flow-steps`, dan `.flow-step`. Tujuannya agar aturan layout dan tema Windows Build 884 yang sudah dibundel menjadi sumber styling, bukan membuat indikator tahap Android versi sendiri.
+- Header sesi dan tombol keluar sekarang berada di dalam shell customer-session; halaman sesi menyembunyikan sidebar/header operator sebagaimana mode sesi foto Windows.
+- Workspace capture Android sekarang memiliki panel kamera dan panel SESSION PHOTOS terpisah, indikator jumlah/progres, thumbnail foto yang telah diambil, dan RETAKE. Setelah satu foto berhasil, Android kembali ke workspace capture yang sama sampai jumlah foto sesi terpenuhi, bukan berpindah ke halaman konfirmasi terpisah untuk setiap foto.
+- Perubahan ini memperbaiki struktur dan alur tampilan yang sebelumnya berbeda. Ini **belum** berarti identik 100%: tahap transaksi Voucher/QRIS belum tersedia di Android, frame selector Android masih memakai katalog lokal yang lebih sederhana daripada Frame Studio Windows, filter/editor masih subset Android, dan komposisi/hasil masih memakai kontrol native Android.
+- Build CI hanya memvalidasi sintaks dan paket. Perbandingan visual akhir tetap perlu dilakukan pada browser/WebView dengan resolusi ponsel dan tablet, termasuk tema Modern, dan pengujian perangkat fisik.
