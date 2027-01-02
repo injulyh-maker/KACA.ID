@@ -114,3 +114,15 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - The packaging script excludes sample photos, GIFs, video files, and dashboard background media; it copies only top-level files from `src/assets`.
 - The APK size gap is therefore not evidence that the full Windows runtime is present on Android. Windows Python/OpenCV and desktop hardware runtimes are not packaged in this WebView APK. Native Android equivalents and full session-flow parity remain separate work.
 - Do not resolve the size gap by blindly copying `src/app.js` or large Windows runtime binaries. First complete and verify the Android bridge contract, then package only Android-compatible assets and dependencies.
+
+
+
+### Arsip foto/video dan cetak langsung — 2 Januari 2027
+
+- Android kini membaca arsip foto asli, hasil frame, dan video dari folder aplikasi KACA.ID di MediaStore; menampilkan thumbnail, tanggal, dan ukuran file.
+- Video dapat diputar melalui aplikasi Android yang menangani video. Foto dan video dapat dibagikan dengan validasi URI, jenis media, dan folder arsip.
+- Foto di arsip sekarang memiliki aksi **Cetak Foto**. Bridge native hanya menerima foto MediaStore di bawah `Pictures/KACA-ID/`, memeriksa ukuran gambar, lalu meneruskan ke Android Print Framework dengan ukuran 4R, 2R, atau 2R Strip dan mode fit/fill.
+- Build #428, #429, #430 dan pemeriksaan #431 berhasil. Build #430 menghasilkan artifact APK beta sebesar 1.341.434 byte; artifact berlaku sampai 1 Februari 2027. Ini adalah APK uji beta, bukan bukti parity penuh atau sertifikasi printer.
+- Batas parity yang masih terbuka setelah audit terhadap galeri Windows: Windows operator gallery dapat memutar Live Photo WebM dan menyediakan unduhan ZIP sesi; Android archive saat ini belum mengarsipkan/menampilkan Live Photo WebM, GIF, atau membuat unduhan ZIP sesi. Sinkronisasi cloud/QR juga belum dinyatakan selesai.
+- Print Service Android berbeda dari driver printer Windows. Pengujian printer fisik, margin tanpa border, jumlah salinan, custom paper, dan model USB masih diperlukan.
+- Semua perubahan tetap di `feature/android-parity-build884`; tidak ada perubahan pada `main`, VPS produksi, atau branch AR Beta.
