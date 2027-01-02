@@ -426,6 +426,18 @@ public final class TabletActivity extends MainActivity {
                     textPaint.setShadowLayer(Math.max(1f,width/900f),0,Math.max(1f,width/900f),Color.argb(150,0,0,0));
                     canvas.drawText(overlayText,drawX,drawY,textPaint);
                 }
+                // Build the WebView preview before publishing the MediaStore result.
+                // If preview encoding fails, the pending output is never marked as complete.
+                int maxPreviewWidth=960;
+                Bitmap previewBitmap=result.getWidth()>maxPreviewWidth
+                        ?Bitmap.createScaledBitmap(result,maxPreviewWidth,Math.max(1,(int)((double)result.getHeight()*maxPreviewWidth/result.getWidth())),true)
+                        :result;
+                ByteArrayOutputStream previewBytes=new ByteArrayOutputStream();
+                if(!previewBitmap.compress(Bitmap.CompressFormat.JPEG,78,previewBytes))
+                    throw new IOException("Preview komposisi gagal dibuat.");
+                String encodedPreview=Base64.encodeToString(previewBytes.toByteArray(),Base64.NO_WRAP);
+                if(previewBitmap!=result)previewBitmap.recycle();
+
                 ContentValues values=new ContentValues();
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
@@ -445,14 +457,7 @@ public final class TabletActivity extends MainActivity {
                 if(previous!=null&&!previous.isRecycled())previous.recycle();
                 for(Uri old:oldResults)if(!old.equals(finalUri))try{getContentResolver().delete(old,null,null);}catch(Exception ignored){}
                 synchronized(sessionSources){sessionIntermediateResults.clear();sessionIntermediateResults.add(finalUri);}
-                Bitmap output=lastResult;int maxWidth=960;
-                Bitmap scaled=output.getWidth()>maxWidth?Bitmap.createScaledBitmap(output,maxWidth,Math.max(1,(int)((double)output.getHeight()*maxWidth/output.getWidth())),true):output;
-                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                if(scaled.compress(Bitmap.CompressFormat.JPEG,78,bytes)){
-                    String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
-                    js("window.kacaAndroid?.onSessionComposed("+JSONObject.quote(encoded)+")");
-                }else throw new IOException("Preview komposisi gagal dibuat.");
-                if(scaled!=output)scaled.recycle();
+                js("window.kacaAndroid?.onSessionComposed("+JSONObject.quote(encodedPreview)+")");
             }catch(Exception e){
                 if(dest!=null&&!saved)try{getContentResolver().delete(dest,null,null);}catch(Exception ignored){}
                 notice("Komposisi multi-slot gagal: "+e.getMessage());
