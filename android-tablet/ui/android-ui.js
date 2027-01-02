@@ -538,7 +538,35 @@ function showPhotoSessionResult(completedComposition=false){
  }
  photoSession.composed=completedComposition||photoSession?.composed||false;
  display('output',androidPhotoFlowSteps(5)+panel('Hasil Sesi Foto',`<div class="notice">${count} foto sesi tersimpan di Pictures/KACA-ID. ${photoSession?.composed?'Komposisi multi-slot berhasil dibuat.':'Komposisi belum berhasil; foto individual tetap tersedia.'}</div><div class="android-result"><img src="${lastPhoto}" alt="Hasil komposisi sesi" style="max-width:100%;max-height:420px;object-fit:contain"></div><div class="android-session-thumbnails">${photos.map((src,i)=>`<figure><img src="${src}" alt="Foto sumber ${i+1}"><figcaption>Foto ${i+1}</figcaption></figure>`).join('')}</div><div class="android-action-row"><button class="btn" id="again">Sesi Baru</button>${settings.retakeEnabled===false?'':'<button class="btn secondary" id="retakeLast">Ulangi Foto Terakhir</button>'}${photoSession?.composed?'':'<button class="btn secondary" id="retryCompose">Susun Ulang</button>'}<button class="btn secondary" id="share">Bagikan Hasil Sesi</button><button class="btn secondary" id="home">Dashboard</button><button class="btn secondary" id="androidQuickPrint4R">Cetak 4R</button><button class="btn secondary" id="androidQuickPrint2R">Cetak 2R</button><button class="btn secondary" id="androidQuickPrintStrip">Cetak Strip</button></div>`),true,5);
- $('#content .panel')?.classList.add('result-card-final');$('#content .android-result')?.classList.add('result-preview-stage');$('#content .android-action-row')?.classList.add('result-preview-controls');
+ const resultPanel=$('#content .panel');
+ resultPanel?.classList.add('result-card-final');
+ const resultNotice=resultPanel?.querySelector(':scope > .notice');
+ const resultPreview=resultPanel?.querySelector(':scope > .android-result');
+ const resultThumbs=resultPanel?.querySelector(':scope > .android-session-thumbnails');
+ const resultActions=resultPanel?.querySelector(':scope > .android-action-row');
+ if(resultPanel&&resultPreview&&resultActions&&!resultPanel.querySelector('.result-workspace-final')){
+  const topline=document.createElement('div');topline.className='result-topline';
+  const toplineTitle=document.createElement('b');toplineTitle.textContent='HASIL SESI KACA.ID';
+  const toplineMeta=document.createElement('span');toplineMeta.textContent=count+' foto · '+(photoSession?.composed?'Komposisi selesai':'Foto tersimpan lokal');
+  topline.append(toplineTitle,toplineMeta);
+  const workspace=document.createElement('div');workspace.className='result-workspace-final';
+  const previewColumn=document.createElement('section');previewColumn.className='result-preview-column-final';
+  const previewCaption=document.createElement('div');previewCaption.className='result-preview-caption';previewCaption.textContent='PREVIEW HASIL FOTO';
+  resultPreview.classList.add('result-preview-stage');previewColumn.append(resultPreview,previewCaption);
+  if(resultThumbs){resultThumbs.classList.add('result-source-thumbnails');previewColumn.append(resultThumbs);}
+  const filesColumn=document.createElement('section');filesColumn.className='result-files-column-final';
+  const localCard=document.createElement('section');localCard.className='drive-qr-card android-local-result-card';
+  const localCopy=document.createElement('div');localCopy.className='drive-qr-copy';
+  const localTitle=document.createElement('b');localTitle.textContent='HASIL TERSIMPAN DI PERANGKAT';
+  const localText=document.createElement('p');localText.textContent='Foto sesi disimpan di Pictures/KACA-ID. Bagikan atau cetak melalui tombol di bawah.';
+  const localState=document.createElement('span');localState.className='android-local-result-state';localState.textContent=photoSession?.composed?'Komposisi foto berhasil dibuat.':'Foto individual tersedia; komposisi belum berhasil.';
+  localCopy.append(localTitle,localText,localState);localCard.append(localCopy);
+  filesColumn.append(localCard);
+  resultActions.classList.add('result-preview-controls');filesColumn.append(resultActions);
+  workspace.append(previewColumn,filesColumn);
+  if(resultNotice)resultPanel.insertBefore(resultNotice,topline);
+  resultPanel.append(topline,workspace);
+ }
  $('#again').onclick=()=>capture();if($('#retakeLast'))$('#retakeLast').onclick=retakeSessionPhoto;if($('#retryCompose'))$('#retryCompose').onclick=()=>{photoSession.composed=false;photoSession.filterConfirmed=true;showPhotoSessionResult();};$('#share').onclick=()=>native.shareLastPhoto();$('#home').onclick=()=>{photoSession=null;dashboard();};
  $('#androidQuickPrint4R').onclick=()=>native.printLastPhoto('4R',settings.printFit);$('#androidQuickPrint2R').onclick=()=>native.printLastPhoto('2R',settings.printFit);$('#androidQuickPrintStrip').onclick=()=>native.printLastPhoto('2R_STRIP',settings.printFit);
 }
