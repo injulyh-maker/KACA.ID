@@ -339,3 +339,7 @@ body.android-tablet-ui.photo-session-mode .result-preview-controls{display:flex;
  body.android-tablet-ui.photo-session-mode #content[data-flow-step="3"] .shot-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
  body.android-tablet-ui.photo-session-mode .filter-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+body.android-tablet-ui.photo-session-mode .filter-review-panel .filter-preview-frame{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:1fr;min-height:240px}
+body.android-tablet-ui.photo-session-mode .filter-review-panel .filter-preview-frame canvas{width:100%;max-width:100%;max-height:52vh}
+body.android-tablet-ui.photo-session-mode .result-preview-stage{grid-template-columns:minmax(0,1fr)!important}
+body.android-tablet-ui.photo-session-mode .result-preview-stage img{display:block;width:100%;margin:auto}
