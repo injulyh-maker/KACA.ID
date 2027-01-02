@@ -541,10 +541,14 @@ function showPhotoSessionResult(completedComposition=false){
  const resultPanel=$('#content .panel');
  resultPanel?.classList.add('result-card-final');
  const resultNotice=resultPanel?.querySelector(':scope > .notice');
+ const resultEyebrow=resultPanel?.querySelector(':scope > .eyebrow2');
+ const resultHeading=resultPanel?.querySelector(':scope > h3');
  const resultPreview=resultPanel?.querySelector(':scope > .android-result');
  const resultThumbs=resultPanel?.querySelector(':scope > .android-session-thumbnails');
  const resultActions=resultPanel?.querySelector(':scope > .android-action-row');
  if(resultPanel&&resultPreview&&resultActions&&!resultPanel.querySelector('.result-workspace-final')){
+  // Replace the generic panel heading/notice with the dedicated result workspace header.
+  resultNotice?.remove();resultEyebrow?.remove();resultHeading?.remove();
   const topline=document.createElement('div');topline.className='result-topline';
   const toplineTitle=document.createElement('b');toplineTitle.textContent='HASIL SESI KACA.ID';
   const toplineMeta=document.createElement('span');toplineMeta.textContent=count+' foto · '+(photoSession?.composed?'Komposisi selesai':'Foto tersimpan lokal');
