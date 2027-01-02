@@ -104,6 +104,27 @@ public final class TabletActivity extends MainActivity {
         super.onPause();
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode!=CAMERA_PERMISSION_REQUEST)return;
+        PermissionRequest request=webCameraRequest;
+        webCameraRequest=null;
+        if(request==null)return;
+        boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED
+                &&checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;
+        try{
+            if(granted&&!isFinishing()&&web!=null){
+                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            }else{
+                request.deny();
+                notice("Izin kamera tidak diberikan. Aktifkan izin Kamera Android untuk menggunakan preview.");
+            }
+        }catch(Exception error){
+            try{request.deny();}catch(Exception ignored){}
+            notice("Izin kamera WebView gagal diterapkan: "+error.getMessage());
+        }
+    }
+
     @Override protected void onResume(){
         super.onResume();
         // WebView camera streams can be revoked while the tablet sleeps or the app is backgrounded.
@@ -155,11 +176,15 @@ public final class TabletActivity extends MainActivity {
                     if(origin==null || !"https".equals(origin.getScheme()) || !"appassets.androidplatform.net".equals(origin.getHost()) || !Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
                         req.deny();return;
                     }
+                    if(webCameraRequest!=null){try{webCameraRequest.deny();}catch(Exception ignored){}}
                     webCameraRequest=req;
                     if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
                         req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});webCameraRequest=null;
                     } else requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA_PERMISSION_REQUEST);
                 });
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest req){
+                if(webCameraRequest==req)webCameraRequest=null;
             }
         });
         setContentView(web);
