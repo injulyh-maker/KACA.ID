@@ -82,6 +82,11 @@ jobs:
               assert required in java, 'Missing Activity camera lifecycle bridge: '+required
           for required in ("function capture(video=false,preserveSession=false){if(video&&!settings.enableVideoMode)", "if(!video&&!settings.enablePhotoMode)"):
               assert required in ui_source, 'Capture flow does not enforce disabled session modes: '+required
+          # Capture requests stay single-flight until a native success/failure callback.
+          for required in ('capturePending=false,capturePendingTimer=null', 'if(busy||capturePending)return;', 'capturePending=true;', 'onCaptureFailed:(message)=>', 'onPhotoReady:(base64)=>{capturePending=false;'):
+              assert required in ui_source, 'Missing Android capture single-flight protection: '+required
+          for required in ('onCaptureFailed(', 'if(capture)js('):
+              assert required in java, 'Missing native camera failure callback to release capture lock: '+required
           for required in ('readUiSettings(){', 'saveUiSettings(String raw){', 'ui_settings_json'):
               assert required in java, 'Missing native settings persistence: '+required
           for required in ('readSettings(){return readUiSettings();}', 'writeSettings(String raw){return saveUiSettings(raw);}', 'readEvents(){', 'writeEvents(String raw){', 'event_store_json', '2000000', 'data.opt("events")'):
