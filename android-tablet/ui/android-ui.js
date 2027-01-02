@@ -446,7 +446,7 @@ function showPhotoSessionResult(completedComposition=false){
    const preview=$('#androidFrameTextPreview'),canvas=$('#androidTextCanvas');if(preview){preview.textContent=overlay.value||'Pratinjau teks';preview.style.color=overlay.color;preview.style.fontSize=(overlay.size*(canvas?.clientWidth||320)/1000)+'px';preview.style.left=(overlay.x*100)+'%';preview.style.top=(overlay.y*100)+'%';}
    const sizeLabel=$('#androidFrameSizeValue');if(sizeLabel)sizeLabel.textContent=String(overlay.size);
   };
-  ['androidFrameText','androidFrameFont','androidFrameColor','androidFrameSize','androidFramePosition'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',()=>{overlay.dragged=false;syncTextOverlay();});});
+  ['androidFrameText','androidFrameFont','androidFrameColor','androidFrameSize','androidFramePosition'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('input',()=>{if(id==='androidFramePosition')overlay.dragged=false;syncTextOverlay();});});
   const textCanvas=$('#androidTextCanvas'),textPreview=$('#androidFrameTextPreview');
   syncTextOverlay();
   if(textCanvas&&textPreview){
