@@ -104,27 +104,6 @@ public final class TabletActivity extends MainActivity {
         super.onPause();
     }
 
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode!=CAMERA_PERMISSION_REQUEST)return;
-        PermissionRequest request=webCameraRequest;
-        webCameraRequest=null;
-        if(request==null)return;
-        boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED
-                &&checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;
-        try{
-            if(granted&&!isFinishing()&&web!=null){
-                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            }else{
-                request.deny();
-                notice("Izin kamera tidak diberikan. Aktifkan izin Kamera Android untuk menggunakan preview.");
-            }
-        }catch(Exception error){
-            try{request.deny();}catch(Exception ignored){}
-            notice("Izin kamera WebView gagal diterapkan: "+error.getMessage());
-        }
-    }
-
     @Override protected void onResume(){
         super.onResume();
         // WebView camera streams can be revoked while the tablet sleeps or the app is backgrounded.
@@ -493,10 +472,22 @@ public final class TabletActivity extends MainActivity {
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==CAMERA_PERMISSION_REQUEST&&webCameraRequest!=null){
-            PermissionRequest pending=webCameraRequest;webCameraRequest=null;
-            if(grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            else pending.deny();
+        if(requestCode!=CAMERA_PERMISSION_REQUEST)return;
+        PermissionRequest request=webCameraRequest;
+        webCameraRequest=null;
+        if(request==null)return;
+        boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED
+                &&checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;
+        try{
+            if(granted&&!isFinishing()&&web!=null){
+                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            }else{
+                request.deny();
+                notice("Izin kamera tidak diberikan. Aktifkan izin Kamera Android untuk menggunakan preview.");
+            }
+        }catch(Exception error){
+            try{request.deny();}catch(Exception ignored){}
+            notice("Izin kamera WebView gagal diterapkan: "+error.getMessage());
         }
     }
 
