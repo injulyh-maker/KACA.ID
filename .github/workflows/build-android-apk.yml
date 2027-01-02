@@ -42,6 +42,8 @@ jobs:
           test -s android-tablet/app/src/main/assets/www/modern-ui-motion.js
           test -s android-tablet/app/src/main/assets/www/interactive-guide.js
           test -s android-tablet/app/src/main/assets/www/operator_gallery.js
+      - name: Audit Windows renderer and Android native API parity
+        run: python3 android-tablet/tools/audit_renderer_contract.py
       - name: Check Android responsive layout and settings
         run: |
           python3 - <<'PY'
