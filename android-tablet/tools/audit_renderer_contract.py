@@ -29,8 +29,8 @@ if missing_native:
     raise SystemExit("Android facade has missing native implementations: " + ", ".join(missing_native))
 if "app.js" not in packager or "android-ui.js" not in packager:
     raise SystemExit("Unexpected Android packaging entrypoint.")
-if "app.js', 'sounds.js'" not in packager:
-    raise SystemExit("Windows renderer exclusion guard was removed; parity audit required.")
+if not re.search(r'if rel in \("app\\.js",\s*"sounds\\.js"\)', packager):
+    raise SystemExit("Windows app.js/sounds.js exclusion guard was removed; parity audit required.")
 
 unsupported = sorted(renderer_calls - facade_methods)
 print("Windows renderer API calls:", len(renderer_calls))
