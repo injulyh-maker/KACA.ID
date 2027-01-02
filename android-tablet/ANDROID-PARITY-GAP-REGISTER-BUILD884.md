@@ -143,3 +143,13 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Mode sesi Android menyembunyikan sidebar/header operator dan menggunakan lebar serta padding halaman khusus sesi, sesuai shell Windows. Indikator tahap mengikuti perilaku Windows yang menyembunyikan bar tahap pada layar pelanggan.
 - Perbaikan alur pembayaran: jika Voucher atau QRIS aktif tetapi checkout Android belum tersedia, sesi ditolak sebelum halaman pilih frame dibuka. Sesi gratis hanya tersedia ketika kedua metode pembayaran dinonaktifkan.
 - Pemeriksaan statis workflow untuk UI retake kembali lolos pada Build #443. APK Build #443 masih dalam proses build ketika catatan ini ditulis; Build #444 juga sedang berjalan untuk perubahan styling tahap hasil. Belum ada validasi visual pada perangkat fisik.
+
+
+### Latest implementation note — customer flow UI parity pass (2027-01-02)
+
+- Build #447 completed successfully for commit `bc6909b`; the APK artifact was produced (1,344,491 bytes). This confirms packaging and the static Android layout checks only, not visual or functional parity on a physical device.
+- The customer frame stage now lays out the available local frame catalog beside a dedicated selected-frame preview, with the continue action inside the preview area. The mirror-camera SVG is included by the existing asset-copy step, which copies non-photo assets from `src/assets` into the WebView bundle.
+- The camera stage has a persisted mirror-preview toggle and a two-area capture / SESSION PHOTOS layout. Android camera resume and USB/PTP remain platform-specific and are not equivalent to Windows multi-camera live view.
+- Filter review was restructured into a Windows-style preview column and a separate controls column. The preview includes the selected source-photo picker; the controls retain filter choices, per-slot photo mapping, text overlay editing, and apply/skip actions. Phone layouts collapse to one column.
+- The final Android result remains a local composition / share / Android Print Framework screen. Windows QR publishing, cloud gallery, Live Photo/WebM and full output pipeline are not yet implemented in Android.
+- Remaining verification: inspect the new GitHub Actions run, install the artifact on a physical Android tablet, compare screenshots at matching aspect ratio/resolution against Windows Build 884, and test each button transition. Do not claim pixel-identical parity until those checks pass.
