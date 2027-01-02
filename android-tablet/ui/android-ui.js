@@ -188,27 +188,34 @@ function sessionSettings(){
 }
 function archive(){
  const pending=Number(status().pending||0);
- display('archive',panel('Arsip Sesi',`<p class="muted">Katalog foto KACA.ID dari folder <b>Pictures/KACA-ID</b>. Foto asli dan hasil berbingkai tetap tersimpan di tablet. Sesi menunggu Cloud: <b>${pending}</b>.</p><div class="android-action-row"><button class="btn secondary" id="archiveAll">Semua Foto</button><button class="btn secondary" id="archiveOriginals">Foto Asli</button><button class="btn secondary" id="archiveResults">Hasil Frame</button><button class="btn secondary" id="archiveRefresh">Muat Ulang</button></div><div class="android-action-row"><button class="btn" id="syncSessions">Sinkronkan Cloud</button><button class="btn secondary" id="openGallery">Galeri Android</button>${lastPhoto?'<button class="btn secondary" id="sharePhoto">Bagikan Hasil Terakhir</button>':''}</div><div id="archiveStatus" class="notice">Memuat katalog foto…</div><div id="archiveItems" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:14px"></div>${lastPhoto?`<img style="max-height:260px;max-width:100%;object-fit:contain;margin-top:16px" src="${lastPhoto}" alt="Hasil terakhir">`:''}`));
+ display('archive',panel('Arsip Sesi',`<p class="muted">Katalog foto dan video KACA.ID dari folder <b>Pictures/KACA-ID</b> dan <b>Movies/KACA-ID</b>. Foto asli, hasil berbingkai, dan rekaman video tetap tersimpan di tablet. Sesi menunggu Cloud: <b>${pending}</b>.</p><div class="android-action-row"><button class="btn secondary" id="archiveAll">Semua Media</button><button class="btn secondary" id="archiveOriginals">Foto Asli</button><button class="btn secondary" id="archiveResults">Hasil Frame</button><button class="btn secondary" id="archiveVideos">Video</button><button class="btn secondary" id="archiveRefresh">Muat Ulang</button></div><div class="android-action-row"><button class="btn" id="syncSessions">Sinkronkan Cloud</button><button class="btn secondary" id="openGallery">Galeri Android</button>${lastPhoto?'<button class="btn secondary" id="sharePhoto">Bagikan Hasil Terakhir</button>':''}</div><div id="archiveStatus" class="notice">Memuat katalog media…</div><div id="archiveItems" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:14px"></div>${lastPhoto?`<img style="max-height:260px;max-width:100%;object-fit:contain;margin-top:16px" src="${lastPhoto}" alt="Hasil terakhir">`:''}`));
  let current='all';
  const load=(filter)=>{
   current=filter;
   const statusEl=$('#archiveStatus'),grid=$('#archiveItems');
-  if(statusEl)statusEl.textContent='Membaca foto dari penyimpanan tablet…';
+  if(statusEl)statusEl.textContent='Membaca foto dan video dari penyimpanan tablet…';
   if(grid)grid.innerHTML='';
   try{
    if(typeof native.listGallery!=='function')throw Error('Bridge katalog belum tersedia. Perbarui APK.');
    const response=JSON.parse(native.listGallery(filter)||'{}');
    if(!response.ok)throw Error(response.error||'Penyimpanan tidak dapat dibaca.');
    const items=Array.isArray(response.items)?response.items:[];
-   if(statusEl)statusEl.textContent=items.length?`Menampilkan ${items.length} foto terbaru (maksimal 60).`:'Belum ada foto pada kategori ini.';
+   if(statusEl)statusEl.textContent=items.length?`Menampilkan ${items.length} media terbaru (maksimal 60).`:'Belum ada media pada kategori ini.';
    if(!grid)return;
-   grid.innerHTML=items.map((item,i)=>`<article style="min-width:0;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;padding:8px;background:var(--panel-bg,#fff)"><img src="${item.thumbnail||''}" alt="Foto ${i+1}" style="width:100%;height:145px;object-fit:contain;background:#101b2d;border-radius:8px"><div style="font-size:12px;font-weight:600;overflow-wrap:anywhere;margin-top:7px">${esc(item.name||'Foto KACA.ID')}</div><small class="muted">${esc((item.folder||'').includes('/Originals/')?'Foto asli':'Hasil frame')} · ${item.date?esc(new Date(Number(item.date)*1000).toLocaleString('id-ID')):'Tanggal tidak tersedia'}</small><button type="button" class="btn secondary archive-share" data-uri="${esc(item.uri||'')}" style="width:100%;margin-top:8px">Bagikan</button></article>`).join('');
+   grid.innerHTML=items.map((item,i)=>{
+    const video=item.mediaType==='video';
+    const kind=video?'Video':'Foto';
+    const folderLabel=video?'Rekaman video':((item.folder||'').includes('/Originals/')?'Foto asli':'Hasil frame');
+    return `<article style="min-width:0;border:1px solid var(--border-color,#dbe3ef);border-radius:12px;padding:8px;background:var(--panel-bg,#fff)"><div style="position:relative"><img src="${item.thumbnail||''}" alt="${kind} ${i+1}" style="width:100%;height:145px;object-fit:contain;background:#101b2d;border-radius:8px">${video?'<span style="position:absolute;left:8px;bottom:8px;background:#102b50;color:white;border-radius:6px;padding:3px 7px;font-size:11px">▶ VIDEO</span>':''}</div><div style="font-size:12px;font-weight:600;overflow-wrap:anywhere;margin-top:7px">${esc(item.name||kind+' KACA.ID')}</div><small class="muted">${folderLabel} · ${item.date?esc(new Date(Number(item.date)*1000).toLocaleString('id-ID')):'Tanggal tidak tersedia'}</small>${video?'<button type="button" class="btn archive-play" style="width:100%;margin-top:8px">Putar Video</button>':''}<button type="button" class="btn secondary archive-share" data-uri="${esc(item.uri||'')}" style="width:100%;margin-top:8px">Bagikan ${kind}</button></article>`;
+   }).join('');
    grid.querySelectorAll('.archive-share').forEach(button=>button.addEventListener('click',()=>native.shareGalleryItem(button.dataset.uri||'')));
+   grid.querySelectorAll('.archive-play').forEach(button=>button.addEventListener('click',()=>{const card=button.closest('article');const share=card?.querySelector('.archive-share');const item=items.find(x=>x.uri===share?.dataset.uri);if(item)native.openGalleryItem(item.uri,true);}));
   }catch(error){if(statusEl)statusEl.textContent='Katalog gagal dimuat: '+error.message;}
  };
  $('#archiveAll').onclick=()=>load('all');
  $('#archiveOriginals').onclick=()=>load('originals');
  $('#archiveResults').onclick=()=>load('results');
+ $('#archiveVideos').onclick=()=>load('videos');
  $('#archiveRefresh').onclick=()=>load(current);
  $('#syncSessions').onclick=()=>native.sync();
  $('#openGallery').onclick=()=>native.openGallery();
