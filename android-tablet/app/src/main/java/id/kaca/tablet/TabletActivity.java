@@ -628,15 +628,15 @@ public final class TabletActivity extends MainActivity {
         @JavascriptInterface public void sync(){runOnUiThread(()->TabletActivity.this.sync());}
         @JavascriptInterface public String getFramePreview(){
             try{
-                File file=new File(getFilesDir(),"customer-frame.png");
-                if(!file.isFile()||file.length()<8||file.length()>6L*1024*1024)return "";
-                byte[] bytes=new byte[(int)file.length()];
-                try(java.io.FileInputStream input=new java.io.FileInputStream(file)){
-                    int offset=0,read;
-                    while(offset<bytes.length&&(read=input.read(bytes,offset,bytes.length-offset))>0)offset+=read;
-                    if(offset!=bytes.length)return "";
+                Uri selected=frameUri;
+                if(selected==null){File legacy=new File(getFilesDir(),"customer-frame.png");if(!legacy.isFile())return "";selected=Uri.fromFile(legacy);}
+                byte[] bytes;
+                try(java.io.InputStream input=getContentResolver().openInputStream(selected);ByteArrayOutputStream output=new ByteArrayOutputStream()){
+                    if(input==null)return "";byte[] chunk=new byte[8192];int read,total=0;
+                    while((read=input.read(chunk))!=-1){total+=read;if(total>6*1024*1024)return "";output.write(chunk,0,read);}
+                    bytes=output.toByteArray();
                 }
-                if(bytes[0]!=(byte)0x89||bytes[1]!=0x50||bytes[2]!=0x4e||bytes[3]!=0x47)return "";
+                if(bytes.length<8||bytes[0]!=(byte)0x89||bytes[1]!=0x50||bytes[2]!=0x4e||bytes[3]!=0x47)return "";
                 return "data:image/png;base64,"+Base64.encodeToString(bytes,Base64.NO_WRAP);
             }catch(Exception e){return "";}
         }
