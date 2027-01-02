@@ -430,11 +430,15 @@ public final class TabletActivity extends MainActivity {
                 values.put(MediaStore.Images.Media.DISPLAY_NAME,"KACA-SESSION-"+System.currentTimeMillis()+".jpg");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
                 values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/KACA-ID/Results");
+                values.put(MediaStore.Images.Media.IS_PENDING,1);
                 dest=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
                 if(dest==null)throw new IOException("Tidak dapat membuat file hasil komposisi.");
                 try(OutputStream out=getContentResolver().openOutputStream(dest)){
                     if(out==null||!result.compress(Bitmap.CompressFormat.JPEG,prefs.getInt("jpeg_quality",95),out))throw new IOException("Hasil komposisi gagal disimpan.");
                 }
+                ContentValues ready=new ContentValues();
+                ready.put(MediaStore.Images.Media.IS_PENDING,0);
+                if(getContentResolver().update(dest,ready,null,null)!=1)throw new IOException("Hasil foto tidak dapat dipublikasikan ke galeri.");
                 saved=true;
                 Uri finalUri=dest;
                 Bitmap previous=lastResult;lastResult=result;result=null;lastResultUri=finalUri;
