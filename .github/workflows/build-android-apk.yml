@@ -117,6 +117,9 @@ jobs:
               assert required in java+ui_source, 'Missing Android frame text composition: '+required
           for required in ('function androidSessionPhotoSources()', 'filterConfirmed:false', 'data-android-filter', 'id="applyAndroidFilter"', 'id="skipAndroidFilter"'):
               assert required in ui_source, 'Missing Android session filter selection: '+required
+          # Text preview must retain continuous vertical drag coordinates through native composition.
+          for required in ('overlay.y=previewY;overlay.dragged=true;', "preview.style.top=(overlay.y*100)+'%'", "textPreview.style.top=(overlay.y*100)+'%'", 'textPreview.setPointerCapture(event.pointerId)'):
+              assert required in ui_source, 'Missing free-position Android frame text behavior: '+required
           adapter=Path('android-tablet/ui/android-platform-adapter.js').read_text()
           for required in ('readSettings:async', 'writeSettings:async', 'readEvents:async', 'writeEvents:async', 'capabilities:Object.freeze', 'windowsDesktopCameraBackend:false'):
               assert required in adapter, 'Missing explicit Android platform adapter contract: '+required
