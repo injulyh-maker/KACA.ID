@@ -103,3 +103,14 @@ The Android Gradle module is a small native WebView shell with two AndroidX depe
 - Native text baseline is now vertically centered around the selected preview anchor using Android font metrics, rather than treating the anchor as a raw baseline.
 - Text is constrained horizontally and vertically to the final image bounds to reduce clipping near edges.
 - This improves coordinate/scale consistency; device-specific font rasterization and print validation are still required.
+
+
+### APK size and packaging audit (Build #388)
+
+- GitHub Actions run #388 completed successfully for commit `d9d0e5f9362285fa260a6e6823ea4a122eee85db`.
+- Debug APK artifact size reported by GitHub: 1,332,973 bytes (about 1.27 MiB); artifact is a test-only build, not a production release.
+- The Windows frontend source contains `src/app.js` at 513,957 bytes. The Android packaging script deliberately excludes it and loads `android-ui.js` instead because the Android native adapter does not yet implement the complete `window.kaca` API contract. Enabling the Windows script now would risk calling unsupported desktop features.
+- Windows `src/style.css` (245,998 bytes), `src/neo-blue.css` (101,719 bytes), and the linked guide/gallery/motion assets are packaged through the WebView preparation step.
+- The packaging script excludes sample photos, GIFs, video files, and dashboard background media; it copies only top-level files from `src/assets`.
+- The APK size gap is therefore not evidence that the full Windows runtime is present on Android. Windows Python/OpenCV and desktop hardware runtimes are not packaged in this WebView APK. Native Android equivalents and full session-flow parity remain separate work.
+- Do not resolve the size gap by blindly copying `src/app.js` or large Windows runtime binaries. First complete and verify the Android bridge contract, then package only Android-compatible assets and dependencies.
