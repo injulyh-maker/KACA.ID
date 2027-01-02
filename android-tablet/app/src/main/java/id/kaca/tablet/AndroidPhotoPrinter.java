@@ -114,7 +114,7 @@ final class AndroidPhotoPrinter {
                     try{
                         if(cancel.isCanceled()){callback.onWriteCancelled();return;}
                         boolean pageRequested=false;
-                        if(pages!=null)for(android.print.PageRange range:pages)if(range.contains(0)){pageRequested=true;break;}
+                        if(pages!=null)for(android.print.PageRange range:pages)if(range.getStart()<=0&&range.getEnd()>=0){pageRequested=true;break;}
                         if(!pageRequested){callback.onWriteFinished(new android.print.PageRange[0]);return;}
                         BitmapFactory.Options bounds=new BitmapFactory.Options();
                         bounds.inJustDecodeBounds=true;
