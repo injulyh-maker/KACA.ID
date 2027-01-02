@@ -413,8 +413,10 @@ function androidSessionLayout(){
 }
 function renderAndroidArtisticPreview(canvas,source,filterId,cssFilter='none'){
  if(!canvas||!source)return;
+ const token=Number(canvas.dataset.renderToken||0)+1;canvas.dataset.renderToken=String(token);
  const image=new Image();
  image.onload=()=>{
+  if(Number(canvas.dataset.renderToken)!==token)return;
   const scale=Math.min(1,720/Math.max(image.naturalWidth,image.naturalHeight));
   const width=Math.max(1,Math.round(image.naturalWidth*scale)),height=Math.max(1,Math.round(image.naturalHeight*scale));
   canvas.width=width;canvas.height=height;
@@ -433,7 +435,7 @@ function renderAndroidArtisticPreview(canvas,source,filterId,cssFilter='none'){
   }
   frame.data.set(output);ctx.putImageData(frame,0,0);canvas.style.filter='none';
  };
- image.onerror=()=>{canvas.width=1;canvas.height=1;};
+ image.onerror=()=>{if(Number(canvas.dataset.renderToken)!==token)return;canvas.width=1;canvas.height=1;};
  image.src=source;
 }
 function showPhotoSessionResult(completedComposition=false){
